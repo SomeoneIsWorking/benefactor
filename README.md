@@ -5,6 +5,7 @@ A work-in-progress native PC port of the Amiga game *Benefactor* (1994, Psygnosi
 <p align="center">
   <img src="screenshots/cavern.png" alt="[quote removed]" width="320" />
   <img src="screenshots/level-complete.png" alt="[quote removed]" width="320" />
+  <img src="screenshots/level-2.png" alt="[quote removed]" width="320" />
   <img src="screenshots/game-over.png" alt="[quote removed]" width="320" />
 </p>
 
