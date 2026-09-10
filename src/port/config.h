@@ -18,6 +18,10 @@
  */
 #pragma once
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void pc_config_load(void); /* load benefactor.json / $BENEFACTOR_CONFIG */
 
 /* Unified resolvers (ENV > REPL > JSON > def). Use these for all settings. */
@@ -26,7 +30,7 @@ int pc_cfg_bool(const char *key, int def);
 int pc_cfg_string(const char *key, const char *def, char *out, int cap);
 void pc_cfg_set(const char *key, const char *val); /* REPL/session override; val=NULL clears */
 /* Resolve to a display string + report which source won ("env"/"repl"/"json"/
- * "default"[quote removed]"default", out=""). */
+ * "default"). Returns 1 if a value was found (else *src="default", out=""). */
 int pc_cfg_show(const char *key, char *out, int cap, const char **src);
 /* Persist a knob to the config file (benefactor.json / $BENEFACTOR_CONFIG),
  * creating the file if needed, and apply it live (session layer). `json_val` is
@@ -62,3 +66,6 @@ PcRenderMode pc_render_mode(void);
 int pc_config_int(const char *key, int def);            /* number, or def if absent  */
 int pc_config_bool(const char *key, int def);           /* true/false/1/0, or def    */
 int pc_config_str(const char *key, char *out, int cap); /* quoted string → out; 1 if found */
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
