@@ -162,33 +162,33 @@ if(ANDROID)
     list(APPEND CMAKE_PREFIX_PATH "${BENEFACTOR_SDL3_PREFIX}")
 endif()
 set(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DEFAULT}"
-    CACHE PATH "[quote removed]")
+    CACHE PATH "Path to the setup-ui library")
 if("${BENEFACTOR_SETUP_UI_DIR}" STREQUAL "")
     # A configure that ran before the checkout existed cached an empty path.
     # Re-resolve it, so checking the tree out is enough to recover.
     set(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DEFAULT}"
-        CACHE PATH "[quote removed]" FORCE)
+        CACHE PATH "Path to the setup-ui library" FORCE)
 endif()
 # An empty path resolves to this source directory, which is a directory, so it
 # would pass the check below and add Benefactor to itself as a subdirectory.
 # That reports duplicate binary directories and targets instead of the miss.
 if("${BENEFACTOR_SETUP_UI_DIR}" STREQUAL "")
     message(FATAL_ERROR
-        "[quote removed]"
+        "Benefactor requires shared/setup-ui; tried "
         "${BENEFACTOR_SETUP_UI_CANDIDATES}. "
-        "[quote removed]"
-        "[quote removed]"
-        "[quote removed]")
+        "Run ./run.sh, which checks the pinned shared trees out, or provide "
+        "-DBENEFACTOR_SETUP_UI_DIR=<checkout> (and set SETUP_UI_RMLUI_DIR to "
+        "an RmlUi checkout).")
 endif()
 get_filename_component(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DIR}"
     ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 if(NOT IS_DIRECTORY "${BENEFACTOR_SETUP_UI_DIR}")
     message(FATAL_ERROR
-        "[quote removed]"
+        "Benefactor requires shared/setup-ui; tried "
         "${BENEFACTOR_SETUP_UI_CANDIDATES}. "
-        "[quote removed]"
-        "[quote removed]"
-        "[quote removed]")
+        "Run ./run.sh, which checks the pinned shared trees out, or provide "
+        "-DBENEFACTOR_SETUP_UI_DIR=<checkout> (and set SETUP_UI_RMLUI_DIR to "
+        "an RmlUi checkout).")
 endif()
 set(SETUP_UI_LUCENT_DIR "${BENEFACTOR_LUCENT_DIR}" CACHE PATH "" FORCE)
 add_subdirectory("${BENEFACTOR_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui")
@@ -235,6 +235,7 @@ set(BENEFACTOR_SOURCES
     src/engine/hw_watchdog.c
     src/engine/overlay_load.c
     src/port/config.c
+    src/port/crash_report.c
     src/port/freecam.c
     src/port/frame_accounting.cpp
     src/port/frame_signature.c
@@ -392,7 +393,7 @@ if(BENEFACTOR_WEB)
     set(BENEFACTOR_WEB_FONT
         "${CMAKE_CURRENT_SOURCE_DIR}/platforms/web/fonts/LiberationSans-Regular.ttf")
     if(NOT EXISTS "${BENEFACTOR_WEB_FONT}")
-        message(FATAL_ERROR "[quote removed]")
+        message(FATAL_ERROR "the browser product needs its setup font at ${BENEFACTOR_WEB_FONT}")
     endif()
     # Embedded, not preloaded: the package stays the two files the browser
     # deployment publishes, with no separate data file to fetch and cache.
