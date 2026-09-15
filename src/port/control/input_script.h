@@ -2,7 +2,7 @@
  *
  * The debug channel could only HOLD a button: set it, and set it back later.
  * At fifty frames a second that makes a press an unrepeatable race against two
- * round trips, so "[quote removed]" was not expressible and every
+ * round trips, so "press fire for three frames" was not expressible and every
  * attempt to drive the game through a menu was a guess.
  *
  * This owns the three things a player (or a test) actually needs:
@@ -34,7 +34,9 @@ struct Buttons {
     bool drop = false;
     bool hop = false;
 
-    bool any() const { return up || down || left || right || fire || interact || drop || hop; }
+    bool any() const {
+        return up || down || left || right || fire || interact || drop || hop;
+    }
 };
 
 class InputScript {
