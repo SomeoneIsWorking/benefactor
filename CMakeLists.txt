@@ -162,15 +162,33 @@ if(ANDROID)
     list(APPEND CMAKE_PREFIX_PATH "${BENEFACTOR_SDL3_PREFIX}")
 endif()
 set(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DEFAULT}"
-    CACHE PATH "Path to the setup-ui library")
+    CACHE PATH "[quote removed]")
+if("${BENEFACTOR_SETUP_UI_DIR}" STREQUAL "")
+    # A configure that ran before the checkout existed cached an empty path.
+    # Re-resolve it, so checking the tree out is enough to recover.
+    set(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DEFAULT}"
+        CACHE PATH "[quote removed]" FORCE)
+endif()
+# An empty path resolves to this source directory, which is a directory, so it
+# would pass the check below and add Benefactor to itself as a subdirectory.
+# That reports duplicate binary directories and targets instead of the miss.
+if("${BENEFACTOR_SETUP_UI_DIR}" STREQUAL "")
+    message(FATAL_ERROR
+        "[quote removed]"
+        "${BENEFACTOR_SETUP_UI_CANDIDATES}. "
+        "[quote removed]"
+        "[quote removed]"
+        "[quote removed]")
+endif()
 get_filename_component(BENEFACTOR_SETUP_UI_DIR "${BENEFACTOR_SETUP_UI_DIR}"
     ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 if(NOT IS_DIRECTORY "${BENEFACTOR_SETUP_UI_DIR}")
     message(FATAL_ERROR
-        "Benefactor requires shared/setup-ui; tried "
+        "[quote removed]"
         "${BENEFACTOR_SETUP_UI_CANDIDATES}. "
-        "Provide -DBENEFACTOR_SETUP_UI_DIR=<checkout> (and set "
-        "SETUP_UI_RMLUI_DIR to an RmlUi checkout).")
+        "[quote removed]"
+        "[quote removed]"
+        "[quote removed]")
 endif()
 set(SETUP_UI_LUCENT_DIR "${BENEFACTOR_LUCENT_DIR}" CACHE PATH "" FORCE)
 add_subdirectory("${BENEFACTOR_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui")
