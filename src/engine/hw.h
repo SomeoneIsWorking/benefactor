@@ -37,7 +37,11 @@ void hw_report_guest_state(const char *why);
 
 /* Frame watchdog: arm before a single-frame step; if the frame hangs longer than
  * `seconds`, the platform timer reports the likely cause (last hw register read
- * + cop1lc) and kills the app. Disarm after the frame returns. */
+ * + cop1lc) and kills the app. Disarm after the frame returns.
+ *
+ * `what` is the report's first line, and a watchdog trip is written by the same
+ * signal-safe writer as a fault, so make it a sentence that says a frame hung.
+ * A bare tag there is indistinguishable from a crash in the log. */
 void hw_watchdog_arm(const char *what, int seconds);
 void hw_watchdog_disarm(void);
 void hw_watchdog_rearm(void);
@@ -61,7 +65,7 @@ int hw_present_paused_frame(void);
 /* Get pointer to the internal ARGB8888 framebuffer (HW_DISPLAY_W × HW_DISPLAY_H pixels). */
 const uint32_t *hw_get_framebuffer(void);
 
-/* There is no "[quote removed]" here any more. The display path counts the
+/* There is no "the frame number" here any more. The display path counts the
  * frames it SHOWED and the frames the guest PRODUCED separately, and a caller
  * says which one it means: pc_presented_frame_num() / pc_game_frame_num() in
  * port/frame_accounting.h. Beam-frame boundaries are g_hw_beam_crossed below. */
