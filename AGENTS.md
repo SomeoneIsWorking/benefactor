@@ -113,7 +113,7 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
 - `version.txt` is the single version. CMake, the Android package, and
   `tools/publish_release.py` all read it.
 - Release check: `src/port/update_check.*` owns what an answer means (a check
-  that could not run is never "[quote removed]"); each host fetches through
+  that could not run is never "up to date"); each host fetches through
   `platform_update_check_begin` with its own client: libcurl, WinHTTP, the
   Android activity, or the page's `fetch`. Windows uses WinHTTP so its package
   stays one executable. Nothing else performs network I/O.
@@ -241,3 +241,5 @@ resolved paths and aligns them to the pins.
   speed barely changes, so on 60 and 120 Hz panels it needs `always`.
   `/pacing?reset=1` reports and then clears.
 - `/update?tag=…|error=…` injects an update-check result to drive its panel.
+
+- Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.
