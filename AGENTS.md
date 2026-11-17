@@ -241,3 +241,5 @@ resolved paths and aligns them to the pins.
   speed barely changes, so on 60 and 120 Hz panels it needs `always`.
   `/pacing?reset=1` reports and then clears.
 - `/update?tag=…|error=…` injects an update-check result to drive its panel.
+
+- Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.
