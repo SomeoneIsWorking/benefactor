@@ -41,7 +41,7 @@ long g_diag_objwalk = 0, g_diag_objdraw = 0, g_diag_char = 0; /* per-frame call 
  *   $1E == 8 → $578C46 → jmp $57731C — and $57731C currently HANGS in our port (HTTP
  *              goes unresponsive; not a clean reload). Do NOT route game-over here.
  * pc_debug_game_over (O key) enters $578C3E with $1E ALREADY = 2, so the old
- * "[quote removed]" did nothing → the menu still appeared (the user's bug).
+ * "if $1E==8 set 2" did nothing → the menu still appeared (the user's bug).
  *
  * TODO (game-over → level card): make the $578C74 path take its lives-left RELOAD
  * branch on game-over. Find the lives/continue check inside $578C74's subtree
@@ -78,8 +78,8 @@ void native_end_of_level(M68KCtx *ctx) {
  * our threaded model (rt_jump is a same-frame trampoline, it can't unwind the C
  * stack the way a real m68k jmp does).
  *
- * Port the transition to the engine-faithful destination — "[quote removed]"
-— via the clean PC re-entry we already own: respawn the game thread at
+ * Port the transition to the engine-faithful destination — "reload the current
+ * level" — via the clean PC re-entry we already own: respawn the game thread at
  * $577000 for the current $20.w level (pc_request_level_restart, the same call
  * the pause-menu Retry uses → level card → cavern). We take it the moment the
  * game-over screen begins, so the player goes straight to the level card to retry
@@ -170,7 +170,7 @@ void native_gameplay_input(M68KCtx *ctx) {
      * wrappers can't reach it. Bridge it the same way as drop: on the FIRST
      * frame of an interact press (ONE-SHOT — a held key must never keep
      * presenting fire, or the press that follows a pickup throws the carried
-     * man, the "[quote removed]" bug) while standing still and carrying
+     * man, the bug where a carried merry man stays suspended in the air) while standing still and carrying
      * nothing (item $1094 OR merry man $fa2 bit15), present FIRE for that one
      * frame and let the engine's own pose machine perform the pickup (it edge-
      * detects via $f7e/$f80). No directions held → the presented fire can't
@@ -350,7 +350,7 @@ void native_level_setup(M68KCtx *ctx) {
  * offset, A1=object handler ptr. From A1: MOD=MR32(A1-$10), SIZE=MR16(A1-$C) =
  * (height<<6)|width_words, gfxBase=MR32(A1-$A); gfx src = gfxBase + (int16)D5.
  * Sprite is 5-plane plane-major, plane stride $2A0C, w words x h rows.
- * Full RE: instructions/widescreen-plan.md "[quote removed]". */
+ * Full RE: instructions/widescreen-plan.md "Phase 4 RE — object draw path". */
 typedef struct {
     int x, y, w, h;
     uint32_t src, mod;

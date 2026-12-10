@@ -122,9 +122,9 @@ by frame instead of jumping.
 
 ## Follow-up (2026-09-10): blit time, and never parking mid-blit
 
-Two more faults, from the same four-item report ("[quote removed]"
-
-).
+Two more faults, from the same four-item report: the music started late against
+the crawl, the crawl ran too fast, text was cut off abruptly on some frames, and
+the speed jumped when the crawl ended.
 
 5. **A blit cost the guest nothing.** The crawl paces itself entirely on
    `WaitBlit` (`btst #6,$DFF002`) with no beam sync at all, so with an instant

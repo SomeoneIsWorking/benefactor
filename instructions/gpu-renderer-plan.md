@@ -11,7 +11,7 @@ impossible by construction, because every sprite is already flattened into one i
 before any backend code runs.
 
 The user's actual ask (multiple sessions): **each sprite is a drawable that the SDL or
-Vulkan backend renders itself**, so it "[quote removed]" — and per-character
+Vulkan backend renders itself**, so it renders the way a native PC game does — and per-character
 lighting has per-sprite quads to attach to.
 
 ## Two renderer modes (2026-06-09) — Vanilla | BenRen
@@ -90,7 +90,7 @@ Consumers (each verified headless via offscreen readback — the dev box display
         Verify recipe: build HEAD ref binary (stash the seam edits) and the new binary;
         `printf 'load <abs>/logs/savestate.bin\npc 1\nfbw <tag>\nq\n' | BENEFACTOR_SKIP_PUAE=1
         BENEFACTOR_RENDERER=benren ./build/benefactor-harness Disk.1 Disk.2 Disk.3`; `cmp`.
-- [~] **P2 SDL per-sprite consumer** (user: "[quote removed]").
+- [~] **P2 SDL per-sprite consumer** (the user's priority: finish SDL before Vulkan).
       - DONE + VERIFIED: `render/scene_sdl.c` — `scene_draw_sdl()` draws each quad as its own
         SDL texture via `SDL_RenderTexture` (real per-sprite, not a blit). SDL3 has no fragment
         shader, so the per-row palette is CPU-resolved when baking each quad's texture

@@ -25,7 +25,7 @@
   background everywhere + engine's center buffer for objects). The native background
   renderer is the shared foundation; build it first.
   - **Camera X = `$57FDBA` (a5+$0FA8)** — screen-left world coord, engine-clamped to the
-    level's real edges (this is "[quote removed]"). camera_tile =
+    level's real edges (this is "camera stops where a normal camera would"). camera_tile =
     `$0FA8`>>4, fine = `$0FA8`&15. Found via `scratch/camhunt.py` (differential scan).
     `scratch/camedge.py` drives to edges to read the clamp range (= level edges) — but
     walking LEFT off the start-area edge on the test save kills the player; drive RIGHT.
@@ -269,7 +269,7 @@ off `0x5D0+addr`); live dump `scratch/bin/gm_obj.bin` (cam=881, playerX=1056, le
     `{wxleft, wytop, dbase, mbase}` then super-calls; `native_wsplayer_compose`
     (native_renderer.c) cookie-cuts it into `s_objlayer` at absolute world X. ⚠️ the table
     addresses MUST be `A5 + disp` (let the compiler add) — hand hex-arithmetic of them was
-    the bug that made the player "[quote removed]" (wrong table base → garbage frameoff/xoff).
+    the bug that made the player jump erratically around the screen (wrong table base → garbage frameoff/xoff).
 ### Phase 4 — COMPLETE sprite-routine MAP (2026-06-04, verified via BLIT_LOG grouped by fn=)
 
 The remaining widescreen issues (Marry Men / banners / decorations / damage-blink invisible)
@@ -343,7 +343,7 @@ torch at worldX 912 stays out to screenX −131 (was culled at −49). Multi-til
 
 **Damage-blink — DONE & PORTED (2026-06-04).** The blink is NOT a skipped draw and NOT a
 palette flash — the engine draws the player EVERY frame, alternating normal and a solid BLACK
-silhouette (user: "[quote removed]"). RE of `$57A666`: `d4` = player state word
+silhouette (as the user saw it, the player alternates between solid black and normal). RE of `$57A666`: `d4` = player state word
 `$57FEBE`; if flag byte `$57FEBF` bit7 set (invincible, sets on damage, clears when the counter
 hits 0 at `$57A6A8 bclr #7`), the draw takes the NORMAL cookie-cut path (`$57A73E`, con0 minterm
 `$CA`) only when bit2 of the invincibility counter `$f9f(a5)`=`$57FDB1` is set, else the BLACK
@@ -424,8 +424,8 @@ in line with the port's direction (own the rendering; don't emulate the hardware
 ## Why this is feasible (and the one thing to verify)
 
 The game's simulation is **camera-independent**: objects/enemies update and events fire
-regardless of what's on screen — there are no "[quote removed]" or
-"[quote removed]" triggers (user is nearly certain; **verify before building**).
+regardless of what's on screen — there are no "activate when near the viewport" or
+"cull when off-screen" triggers (user is nearly certain; **verify before building**).
 That means a wider view shows *more of an already-correct simulation* — we don't have
 to fork or re-time game logic.
 
@@ -551,7 +551,7 @@ instead of reading ground truth:
   `d5`=anim frame offset, `a1`=descriptor.
 - **Descriptor `a1`:** maskoff=`MR16(a1+0)`; BMOD=`(int16)MR16(a1+2)` (modulos hi word);
   SIZE=`MR16(a1+8)` → w=`&$3F` words, h=`>>6`; gfxBase=`MR32(a1+$A)`.
-- **BUG 1 (was "[quote removed]") — DATA base = gfxBase + 5·d5, not +d5.** The builder
+- **BUG 1 (was "DATA plane decode OPEN") — DATA base = gfxBase + 5·d5, not +d5.** The builder
   does `add.l d5,d1` (data=base+d5) then `add.w d5,d5`(×2) twice + `add.l d5,d1` again →
   base + 5·d5 (×5 for the 5 planes); MASK uses base+d5 (×1) + maskoff. The reverted attempt
   used base+d5 (×1) for DATA → scattered checkerboard noise. **DATA plane stride = h·rowstride**

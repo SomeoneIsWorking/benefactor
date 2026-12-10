@@ -78,8 +78,8 @@ static int t_gravity(void) {
 static int t_jump_vy(void) {
     return pc_cfg_int("pf_jump_vy", -768);
 } /* initial vy.
--640 (~11px apex) felt like "barely leaves the
-ground" (user, 2026-06-12); -768 ≈ 18px. */
+-640 (~11px apex) felt too close to the
+ground (user, 2026-06-12); -768 ≈ 18px. */
 static int t_air_acc(void) {
     return pc_cfg_int("pf_air_accel", 256);
 } /* px/f^2 *256.
@@ -256,8 +256,8 @@ static void phys_jump_cut(void) {
  * per-column HEIGHT PROFILES (slopes, step-up) — a flat `tile word != 0`
  * probe cannot reproduce that: the SURFACE row itself is a nonzero profile
  * tile, so any leading-edge probe at body height reads "solid" while merely
- * standing on the ground and zeroes vx (the "[quote removed]"
- * bug, user 2026-06-12; the first fix attempt — raising the probe offsets
+ * standing on the ground and zeroes vx (the bug where a jump hardly
+ * travelled sideways, user 2026-06-12; the first fix attempt — raising the probe offsets
  * off the floor — still hit the surface-row profile tile). Instead the
  * caller detects the pass's clamp (actual X != the X we emitted last frame)
  * and zeroes vx then. */

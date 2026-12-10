@@ -130,7 +130,7 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   held; defaults Tab / RightTrigger, in the bindings pages). TAB no longer
   cycles speeds — it IS the fast-forward hold via the binding. Speed is in
   percent (`hw_speed_eff_pct`, µs pacing accumulator so 120% paces exactly).
-  Two root causes of the old "finicky turbo" fixed: (1) audio was
+  Two root causes of the old unreliable turbo fixed: (1) audio was
   rendered+queued PER GAME FRAME — `pc_step`'s music-tick + PCM block is now
   gated on `hw_audio_frame_due()` (always true at 100% = deterministic harness
   path unchanged; wall-clock 20ms grid otherwise) so **speed never affects
@@ -153,8 +153,8 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   overrides pan together; engine level clamps still apply; toggle-off snaps
   back. While active all engine input is zeroed (player idles) and LEFT/RIGHT
   pan (6px, 16px with FFWD held; ticked in `hw_present_frame` so it works in
-  pause mode too). `freecam_pause` knob (OPTIONS "[quote removed]"
-, default runs) freezes pc_step like the pause menu. HUD status icons
+  pause mode too). `freecam_pause` knob (OPTIONS "FREE CAM: GAME RUNS|PAUSES
+  GAME", default runs) freezes pc_step like the pause menu. HUD status icons
   (`src/port/hud_icons.c`, vector-rasterised, top-left): fast-forward ▶▶
   while PI_FFWD held, camera while free cam active. Icons are LIGHT overlays
   (2026-07-07): they register `hw_overlay_rect()` regions and the per-sprite
@@ -189,8 +189,8 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   per-frame decrement), scoped to empty-handed bare modern fire. **MM-carried
   = bit14 of `$10AC(a5)`** (mirror `$10B6`): `$0002` free → `$4002` across the
   lift → `$0002` after the fire-drop (verified live 2026-06-10, savestate on
-  top of an idle MM). FALSIFIED (2026-06-10, was the "[quote removed]"
-bug): **`$109c` is NOT a carry flag** — it is the LIFT-CANDIDATE
+  top of an idle MM). FALSIFIED (2026-06-10, was the bug where the pickup key
+  inverted after a drop): **`$109c` is NOT a carry flag** — it is the LIFT-CANDIDATE
   descriptor, set (`$580118`) by the idle-MM handler `$57C13A` while a
   liftable MM overlaps the player and **0 while the man is carried**; reading
   it as hands-full inverted both modern gates exactly when a fresh MM was
@@ -316,7 +316,7 @@ After the car demo the flow reaches the **title/cover-art screen** cop1lc=**$008
 
 ### Bug 1 (FIXED, commit 3d0fa98): cover-art bottom half never drew
 Symptom: only the TOP ~128 logical rows of the cover art drew; bottom stayed black.
-**Root cause was the BLITTER, not the gp reveal logic** (my earlier "[quote removed]" theory was WRONG — the $47B0/$4534 reveal routines animate the RIGHT-panel title text, not the cover art). The cover art routine at `$003330` loads BLTAPT=$975A / BLTDPT=$49000 once ($3414/$341C) then triggers BLTSIZE=$C00D **twice** ($3424, $3430), relying on OCS auto-advancing the channel pointers so the 2nd blit continues into the bottom half ($50800+). `hw_do_blit()` advanced its *local* apt/bpt/cpt/dpt but never wrote them back to the BLTxPT shadow registers, so the 2nd blit restarted at $49000 → bottom half all zeros. FIX: write the advanced pointers back to s_regs at the end of hw_do_blit (`src/engine/hw_blitter.c`). Verified: full art + title matched the captured PUAE reference; no intro/credits regression.
+**Root cause was the BLITTER, not the gp reveal logic** (my earlier "reveal index doesn't advance" theory was WRONG — the $47B0/$4534 reveal routines animate the RIGHT-panel title text, not the cover art). The cover art routine at `$003330` loads BLTAPT=$975A / BLTDPT=$49000 once ($3414/$341C) then triggers BLTSIZE=$C00D **twice** ($3424, $3430), relying on OCS auto-advancing the channel pointers so the 2nd blit continues into the bottom half ($50800+). `hw_do_blit()` advanced its *local* apt/bpt/cpt/dpt but never wrote them back to the BLTxPT shadow registers, so the 2nd blit restarted at $49000 → bottom half all zeros. FIX: write the advanced pointers back to s_regs at the end of hw_do_blit (`src/engine/hw_blitter.c`). Verified: full art + title matched the captured PUAE reference; no intro/credits regression.
 
 ### Bug 2 (FIXED): leaderboard ($00844A) water-reflection animation missing on PC
 The reflection is a copper-driven per-scanline effect: ~78 per-line re-points of BPL2PT ($00E4/$00E6) + BPLCON1 ($0102) horizontal wobble + COLOR09 ($0192) shimmer (confirmed in PC's copper — it animates frame-to-frame). The native renderer (`native_renderer.c`) capped BPL-pointer anchors at `MAX_ANCHORS=16`, silently dropping reflection lines past ~16 → only the top of the mirror tracked, rest was static/wrong. FIX: raise `MAX_ANCHORS` to `HW_DISPLAY_H + 8` (one re-point per scanline). Reflection now renders fully and ripples.
@@ -333,7 +333,7 @@ Pressing fire on the title transitions to the **menu** (cop1lc=**$008302**, set 
 1. **byte/word add/sub flags**: result truncated before the flag macro → carry/X always 0; byte ops used 16-bit N/Z/V. Broke the decruncher's `add.b d3,d3`→`bcc` bit-reader.
 2. **`move X,-(An)` missing predecrement**: `wr()` only special-cased `(An)+`; `-(An)` wrote to `A[n]-sz` without decrementing `A[n]`. The decruncher's `move.b -(a3),-(a4)` literal copy left `a4` frozen → never terminated.
 With those semantics corrected, the menu reached and rendered (left
-"BENEFACTOR"[quote removed]"NORMAL"
+"BENEFACTOR" panel, green textured background, beach scene, and a "NORMAL"
 option). Preserve both cases as interpreter conformance tests.
 
 ### Menu → gameplay (NEXT PHASE — input model mapped, not yet launching)
@@ -353,9 +353,9 @@ Empirical oracle REPL evidence: idling the menu with NO fire stays rendered inde
 
 ## Confirmed Fixes Applied
 
-- **Blitter: byte-odd channel pointers not word-aligned — FIXED (2026-05-28)** (`hw_blitter.c`, where `apt/bpt/cpt/dpt` are read from `BLT*PT`). The OCS blitter is WORD-addressed — it ignores bit 0 of the channel pointers (chip-RAM DMA is word-granular). The PC blitter honored a byte-odd pointer, writing the data 8px off. The title-car bob ($91D0) computes `dpt = $73680 + (carX>>3)` — a *byte* offset that is odd whenever `carX>>3` is odd — and puts the fine sub-word X in `BLTCON1` BSH (0-15). On hardware the odd byte is dropped and BSH supplies the fine position, so X = carX (smooth). On PC the odd byte shifted the car 8px on those frames → the car LURCHED (smooth −10px/frame on PUAE became −18,−3,−18,−3… on PC, i.e. the "[quote removed]"). FIX: mask bit 0 off all four pointers (`& ~1u`). Verified: car buffer `$73680-$77000` is now **0-diff (bit-exact)** vs PUAE on every frame (was oscillating 2200/0/0), leading-edge motion is smooth −10→−6/frame matching PUAE; title ($86CC) unchanged. ROOT-CAUSED with the lockstep REPL: `dc` of the car buffer with PUAE advanced +1 frame (`su 1`) showed the offset oscillating 0/2200 (matched 2 of 3 frames, jumped the 3rd) → not a phase/render issue but a position bug on the odd-`carX>>3` frames. A native motion-player experiment was unnecessary: the original `$003488` routine plus the word-aligned blitter was bit-exact. The motion table lives at `a5-$2082` (64-word ease-in/center-pause/ease-out X path), phase at `a5-$2084` (+2/frame), and cell toggle at `a5-$2088 ^= $f1e`.
+- **Blitter: byte-odd channel pointers not word-aligned — FIXED (2026-05-28)** (`hw_blitter.c`, where `apt/bpt/cpt/dpt` are read from `BLT*PT`). The OCS blitter is WORD-addressed — it ignores bit 0 of the channel pointers (chip-RAM DMA is word-granular). The PC blitter honored a byte-odd pointer, writing the data 8px off. The title-car bob ($91D0) computes `dpt = $73680 + (carX>>3)` — a *byte* offset that is odd whenever `carX>>3` is odd — and puts the fine sub-word X in `BLTCON1` BSH (0-15). On hardware the odd byte is dropped and BSH supplies the fine position, so X = carX (smooth). On PC the odd byte shifted the car 8px on those frames → the car LURCHED (smooth −10px/frame on PUAE became −18,−3,−18,−3… on PC, i.e. the "car animation stutter"). FIX: mask bit 0 off all four pointers (`& ~1u`). Verified: car buffer `$73680-$77000` is now **0-diff (bit-exact)** vs PUAE on every frame (was oscillating 2200/0/0), leading-edge motion is smooth −10→−6/frame matching PUAE; title ($86CC) unchanged. ROOT-CAUSED with the lockstep REPL: `dc` of the car buffer with PUAE advanced +1 frame (`su 1`) showed the offset oscillating 0/2200 (matched 2 of 3 frames, jumped the 3rd) → not a phase/render issue but a position bug on the odd-`carX>>3` frames. A native motion-player experiment was unnecessary: the original `$003488` routine plus the word-aligned blitter was bit-exact. The motion table lives at `a5-$2082` (64-word ease-in/center-pause/ease-out X path), phase at `a5-$2084` (+2/frame), and cell toggle at `a5-$2088 ^= $f1e`.
 
-- **Blitter: B-channel not shifted in ASCENDING mode — FIXED (2026-05-27)** (`hw_blitter.c`, the `else` branch of the per-word shift). The ascending path shifted A by ASH (`a = ((prev_a<<16)|a_masked) >> a_shift`) but set `b = b_raw` (UNSHIFTED), while the descending path shifted B correctly. The car-demo bob ($91D0) is an ascending cookie-cut (con0=`$XFCA`, con1=`$X000`): A=mask, B=data, both want the same sub-pixel shift X. With B unshifted, the mask and data misaligned by X; since X cycles 0–15 every frame (the moving car's fine position), the car garbled DIFFERENTLY each frame → looked "stuttery / glitchy / incorrect"[quote removed]"car renders clean"[quote removed]"the B-shift lead was wrong"[quote removed]"one cell off" apt was `BLTAMOD×height`), (3) `dc` of the car buffer `$73680-$77000` showed PC `80 00` where PUAE had `87 FC` — PC losing the bits a right-shift spills into the next word.
+- **Blitter: B-channel not shifted in ASCENDING mode — FIXED (2026-05-27)** (`hw_blitter.c`, the `else` branch of the per-word shift). The ascending path shifted A by ASH (`a = ((prev_a<<16)|a_masked) >> a_shift`) but set `b = b_raw` (UNSHIFTED), while the descending path shifted B correctly. The car-demo bob ($91D0) is an ascending cookie-cut (con0=`$XFCA`, con1=`$X000`): A=mask, B=data, both want the same sub-pixel shift X. With B unshifted, the mask and data misaligned by X; since X cycles 0–15 every frame (the moving car's fine position), the car garbled DIFFERENTLY each frame → looked "stuttery / glitchy / incorrect" in motion (driver flickered in/out, edges fringed). Fix: `b = ((prev_b<<16)|b_raw) >> b_shift` (mirrors A, and the descending path). Verified frame-by-frame: PC car now matches PUAE (e.g. f707/f710 zoomed identical modulo the constant ~2px capture offset); title screen unaffected (only blits with `b_shift != 0` change; `b_shift==0` is identity). FALSIFIES the line-85 claim "car renders clean" and the line-89 note "the B-shift lead was wrong" — those were about the GREEN-BOX symptom (con1 mode, fixed by `ror`); the B-channel-shift bug was a SEPARATE, still-present defect that the green-px-count check didn't catch. Diagnosed by: (1) per-frame state vars `-$2088/-$2084(a5)` MATCH PUAE, (2) blit params MATCH PUAE once you account for PUAE logging pointers POST-blit vs PC PRE-blit (the apparent "one cell off" apt was `BLTAMOD×height`), (3) `dc` of the car buffer `$73680-$77000` showed PC `80 00` where PUAE had `87 FC` — PC losing the bits a right-shift spills into the next word.
 
 - **Required `ror`/`rol` semantics — fixes the car-demo green box.** The car-demo draw at `$3604` does `ror.w #4,d2` to move the bob's sub-pixel shift into `BLTCON1` bits 15-12 (BSH). A historical CPU path treated the rotate as a no-op, leaving the shift in the descending/fill bits and producing a bright-green `$1F1` box plus a duplicate fragment. PUAE reported `BLTCON1=$1000/$2000/...`; the failing path reported `$0001/$0006/$000E...`. The maintained interpreter must implement 8/16/32-bit register and memory rotates with correct C/N/Z results. The native blitter's descending mode is independently covered by descending-copy and cookie-cut oracle cases.
 
@@ -411,7 +411,7 @@ draws in PC at the chamber, matching the PUAE reference.
 
 LESSON (per user): audit which blitter MODES the game uses vs what our blitter
 implements (env `BLT_MODES` on the PUAE side logs con0/con1 incl. LINE/fill) —
-don't chase one hypothesis at a time. My first "[quote removed]" was WRONG
+don't chase one hypothesis at a time. My first "ruled out line mode" was WRONG
 because I tested at level *start* where the chain is off-screen; the oracle at the
 actual chamber settled it. Candidate next: the **gameover-screen cursor** image is
 missing — possibly another mode/feature our blitter or sprite path lacks.
@@ -420,7 +420,7 @@ missing — possibly another mode/feature our blitter or sprite path lacks.
 
 **Root cause + fix below; confirmed by the user's ear.** The SFX streamer
 ($586612/$58684C) feeds Paula one ~1-frame CHUNK per frame (DMA necessity);
-`hw_audio`'s continuous-DMA "[quote removed]" mis-followed those per-frame
+`hw_audio`'s continuous-DMA "reload at loop boundary" mis-followed those per-frame
 AUDxLC/LEN swaps and intermittently truncated/dropped grunts to near-silence
 (~1/3 of jumps, holding fire+left). FIX (commit 2cd9e73): a **native SFX voice** —
 `native_sfx_trigger` hands the whole sample (from descriptor `$57fe50`) to
@@ -488,14 +488,14 @@ GAMEPLAY AUDIO ARCHITECTURE (RE'd 2026-06-02, verified via SFX_TRACE+fn column):
 The gameplay (gpl bank) audio is a COMBINED music+SFX player whose hardware output
 is a single CIA-B timer ISR, delivered via `pc_music_tick` (the `$78`/LVL6 vector):
   - `$59BF3E` — DMA-RETRIGGER stage. Reads an enable-mask (`$59d240`) + per-channel
-    "[quote removed]" flags (`$59cf1c` ch0, `$59cf1d` ch1, bit1 of `$57fea5`), then
+    "new sample ready" flags (`$59cf1c` ch0, `$59cf1d` ch1, bit1 of `$57fea5`), then
     does the classic disable-then-enable DMACON write (`$dff096`) to retrigger the
     ready channels. EVERY DMACON audio-enable (music note-on AND SFX) goes through
     here — confirmed: 100% of SFX_TRACE `fn=` are `$59BF3E`.
   - `$59BFA6` — HARDWARE-COPY stage. Copies precomputed AUDxLC/AUDxLEN from a buffer
     at `$59d14e` into Paula `$a0/$b0/$c0/$d0(a5)` for the ready channels.
-CONSEQUENCE (corrects the old plan): there is NO separate "[quote removed]"
-path. SFX is injected into the SAME player's voice table; an ISR-level
+CONSEQUENCE (corrects the old plan): there is NO separate "SFX writes Paula
+directly" path. SFX is injected into the SAME player's voice table; an ISR-level
 kill-switch (BENEFACTOR_MUTE_MUSIC / REPL `mute`, gating `pc_music_tick`) mutes BOTH
 music AND SFX — VERIFIED: 0 DMACON enables after the mute frame, jumps included.
 NOTE: `$07AE94` (len `$004C`) is NOT an "idle grunt" (per user: there is no idle
@@ -521,7 +521,7 @@ grunt-selection (same technique as the RT_SET_NZ bug).
 ## OPEN: gameover-screen cursor missing = native hardware-SPRITE rendering unimplemented
 
 The CONTINUE/GAME OVER menu (cop1lc=$003914 after death; reach it in PUAE via
-`pugoto 3` → walk right into the water of "[quote removed]", or `pc`-side
+`pugoto 3` → walk right into the water of "Keep Your Feet Dry", or `pc`-side
 `gameover`) shows a white selector dot left of CONTINUE in PUAE but NOT in PC.
 Root cause: the gameover copper activates **hardware sprite 0** (SPR0PT=$0000EE2E,
 sprite palette COLOR16-31 at copper $1A0-$1BE), but `native_render_frame`
@@ -575,7 +575,7 @@ test harness documentation, not this evidence notebook.
 - At that bad launch, PC writes `BLTDPT=$0007030C` and enters blitter with `d2=$7D60`, `a1=$0007030C`, and `a2=$00004218` (`[BLTDPT_LIVE_PC]`), which means `(a2)+` has advanced outside the intended `$4166..$4178` word table and is feeding an invalid height/size into `$56(a6)`.
 - Root cause confirmed in the retired CPU path: temporary-name collisions produced undefined flag results at `$004212 cmpa.l` and made `$004218 bne` branch when `a2==$417A`. The shipping interpreter must execute the architectural compare and branch directly. The discriminator is absence of the bad `BLTSIZE=$7D60` / `BLTDPT=$07030C` launch.
 - Post-fix behavior: PUAE and PC blit-launch streams now match exactly after the known startup-only PUAE launch (`$0031BA`, `BLTSIZE=$803C`, `dpt=$070930`) is skipped.
-- The current runtime still executes blits synchronously on `BLTSIZE` writes. A first deferred-blit experiment did **not** remove or move the frame-1 diff, so "[quote removed]" is not yet proven as the full root cause.
+- The current runtime still executes blits synchronously on `BLTSIZE` writes. A first deferred-blit experiment did **not** remove or move the frame-1 diff, so "simple late completion" is not yet proven as the full root cause.
 - The `st.b -$1cb4(a5)` at `$0052CA` targets byte `$003668`, which stayed `00` in boot, PUAE, and PC snapshots for this frame and was **not** the controlling difference here.
 - In PC frame 0, timer interrupt path `$0055A0` writes `$0069DC=$00DFF002` (`[STATE_CPU32]`), while sync/PUAE keep `$0069DC=$000622DA`. This pointer feeds `movea.l $69dc(pc),a6` in the same routine and is upstream of `$0069F0-$006A70` state-table updates.
 - Sprite base pointers are not the missing display surface for the current frame-1 diff: harness snapshots now capture `sprpt[8]` on both sides, and the failing 2-frame run reports `[sprite-ptrs] all 8 match` while the `6.7%` pixel diff remains.
@@ -625,7 +625,7 @@ test harness documentation, not this evidence notebook.
 	- With `SKIP_Y` disabled (`-1`), `MASK=11`, and full 4200 window (`END=63`), only `SKIP_LINE=43` changes behavior; neighboring lines (`41,42,44,45`) do not.
 	- At `SKIP_LINE=43`, removing line-offset from plane-1 on that line (`SKIP_LINE_MASK=2`, or `10`) drops diff to `4857` (best current measured metric) and reduces `y=60` row count to `19`.
 	- Removing offset from all masked planes on that line (`SKIP_LINE_MASK=15`) gives `4887` with `y=60=49`.
-	- This indicates the high-impact correction is specifically "[quote removed]"
+	- This indicates the high-impact correction is specifically "no 4200 line-offset for plane 1 at transition line index 43."
 - Top-border cross-check: the `SKIP_LINE=43` fix is highly effective under the working `TOP=17` branch but not under `TOP=16` (which remains worse overall), so all active narrowing remains anchored to the `TOP=17` mapping branch.
 - Semantic candidate added in renderer probe path: `BENEFACTOR_RULE_4200_PLANE1_TRANSITION=1` now applies the discovered rule directly (`mode $4200`, line index `43`: suppress plane-1 line-offset). Under the same base tuning (`TOP=17`, `XDELTA_4200=-6`, `XDELTA_3600=10`, `BPL_LINE_OFFSET_4200=1`, `MASK=11`, no skip-line probes), this reproduces `4857` and `y=60=19`; with the rule off, it returns to `4998` and `y=60=160`.
 - Safety re-check after semantic-candidate code addition: default run still unchanged (`5499`, first mismatch `(120,17)`).
@@ -689,7 +689,7 @@ test harness documentation, not this evidence notebook.
 	- `PF1_SHIFT=-12`: `4853 / 81920`
 	- `PF1_SHIFT=-16`: `4834 / 81920`
 	This beats the base branch and matches/exceeds earlier global x-shift gains, which strongly suggests the residual lives in the `pf1` fetch alignment rather than the whole renderer.
-- Per-pixel comparison shows the `PF1_SHIFT=-16` probe is still translational, but specifically for `pf1`: on representative rows (`y=116`, `y=93`) it turns the early wrong `$04/$05` islands into zeros at the correct pixels, then reintroduces the same kind of islands about 16 pixels later. Interpreted semantically, the remaining hypothesis is no longer "[quote removed]"; it is "[quote removed]"
+- Per-pixel comparison shows the `PF1_SHIFT=-16` probe is still translational, but specifically for `pf1`: on representative rows (`y=116`, `y=93`) it turns the early wrong `$04/$05` islands into zeros at the correct pixels, then reintroduces the same kind of islands about 16 pixels later. Interpreted semantically, the remaining hypothesis is no longer "global x-origin is wrong"; it is "`pf1` is sampled with a constant ~2-byte / 16-pixel horizontal misalignment in `$3600` mode."
 - Follow-up base-pointer probe shows the effect is tied to the `pf1` fetch base as well, but the sign is opposite of the first guess. Global `BENEFACTOR_PF1_BASE_BYTES_3600` results:
 	- `+1`: `4869 / 81920`
 	- `+2`: `4858 / 81920`
@@ -735,7 +735,7 @@ test harness documentation, not this evidence notebook.
 - **DEHOP (codename, user 2026-06-13): decouple hop from UP** — a hop input
   separate from the Up direction (UP keeps doors/ladders/menus only). Like
   BENMOTION this needs **full RE + port, no suppression/input-remap hacks**
-  (see feedback: "[quote removed]"). The work:
+  (per the user's feedback, suppressing behaviour like that was never acceptable). The work:
   RE the grounded UP handler `$57E43C` (ladder/door tile checks FIRST, then the
   hop commit at `$57E526`) and the diagonal committers `$57E7B6`/`$57EA0E`, then
   natively own the decision so a hop input can jump WITHOUT Up (reusing the
@@ -787,7 +787,7 @@ identity).
 at $577452 defines 6 extra-world slots (7..12 = levels 61..90, 5 each, names+
 data on Disk.4 at fixed offsets $F500/$13E80/$18800/$1D180/$21B00/$26480);
 the fan BenDisk4 fills 2 (61-70: UNDERWORLD + TOMBS OF EGYPT extras). Its
-blobs are "IMP!"[quote removed]"ATN!", only
+blobs are "IMP!"-crunched — same Imploder container/bitstream as "ATN!", only
 the magic differs — so atn_decrunch accepts both and native_level_decrunch
 overrides the engine decruncher $577E96. The original ATN path remains available
 through the interpreter; the older non-ATN path returned without decoding, which left the blob crunched and
@@ -801,7 +801,7 @@ Disk.4 location: gitignored ./Disk.4 (user's copy was in ~/Downloads/BenDisk4).
 it will start, drawn as page text after the 10-char item string — STRICT
 budget: an 11-char item-0 string NULs item 1's page-dest pointer at a5-$699),
 LEVEL SELECT, OPTIONS (opens the pause-menu options page; replaces LOAD
-EXTRA LEVELS — Disk.4 is auto-detected, "[quote removed]" is drawn on the menu
+EXTRA LEVELS — Disk.4 is auto-detected, "DISK.4 LOADED" is drawn on the menu
 art above the beach window). Menu glyph facts: the engine draws items ONLY on
 page 1 with d6=1601 (+8 rows +1 col engraved shadow — d6=1 renders a
 malformed glyph with a ghost column); native page text via menu_page_text
@@ -819,7 +819,7 @@ looked selected — user-reported). OPTIONS-row return + picker ESC-cancel both
 use $39BE now; cursor + highlight stay in sync. CONTINUE shows a small-font
 subtext "<WORLD> - <LEVEL NAME> (W#L#)" (pc_menu_subtext_overlay,
 g_pc_menu_visible gate; replaced the on-page L<n>).
-**PLATFORMER jump physics (opt-in, OPTIONS "[quote removed]",
+**PLATFORMER jump physics (opt-in, OPTIONS "JUMP PHYSICS: CLASSIC|PLATFORMER",
 knob platformer_physics; src/port/overrides/platformer.c):** the three AIR
 action handlers ($579D84 hop / $579DDC long-jump / $579F3A fall) call the
 original gameplay-image routines through the scoped interpreter path and
@@ -921,7 +921,7 @@ play, USER FEEL PASS pending. Stage 4 (grounded movement) not started.
     - CAVEAT (unresolved): forcing obj 7 to re-blit (scroll off→on) did NOT produce
       any captured blit with apt/bpt near `$0609C8`/`$060A08` — its draw path/
       pointer isn't yet pinned (objects draw via `$57D282`/`$57D6C4`; con0=$09F0).
-      So "[quote removed]" is inferred, not yet directly observed.
+      So "engine blits from $060A08" is inferred, not yet directly observed.
   - **Next step:** get PUAE's `d5` for obj 7 (instruction trace `$59ACxx`→`$57D8D0`,
     or HW-trace the blit pointer on a forced re-entry) → the correct frame offset.
     Then compare the interpreter's effective address and `d5` against PUAE. DO
@@ -960,7 +960,7 @@ stream-advanced) on each trigger. Over 43 jumps (sustained fire+left):
 - PUAE bases: `{$5B0BE4 ×21, $5B41B6 ×20, $5AEF08 ×1}` (the extra is a PUAE-position
   context sound).
 PC's set is a strict SUBSET of PUAE's — PC NEVER plays a unique/garbage sample. So
-grunt SELECTION is definitively correct. => the audible "bad sound" is in PCM
+grunt SELECTION is definitively correct. => the audible wrong sound is in PCM
 RENDERING (`hw_audio.c`), not selection.
 
 Rendering notes (`hw_audio.c` / `hw.c` DMACON): PC models continuous DMA streaming —

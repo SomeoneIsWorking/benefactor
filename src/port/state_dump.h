@@ -6,7 +6,7 @@
  * `tools/state_diff.py` diffs the two images and reports the addresses that
  * differ. An address is a lead a person can act on — it can be looked up in
  * the disassembly, watched with a breakpoint, or read as a game variable —
- * where "[quote removed]" cannot.
+ * where a report of glitchy-looking gameplay cannot.
  *
  * The moment is anchored to a SCREEN, not to a frame number, because the two
  * products do not agree on frame numbers: gameplay begins at frame 7608 in the

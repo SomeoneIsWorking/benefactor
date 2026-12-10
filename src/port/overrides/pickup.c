@@ -3,8 +3,8 @@
  * Vanilla: each collectible's per-frame handler collects it only when the player
  * presses FIRE alone ($f80(a5)==$20) AND the player's screen pos is within a tiny,
  * ONE-SIDED window of the item — e.g. X in [objX, objX+$a] (≤10px, one side). That
- * ~10px one-sided horizontal window is why "[quote removed]"
-
+ * ~10px one-sided horizontal window is why the player could not pick up a key they were
+ * touching unless standing right on top of it.
  *
  * There are ~19 collectible handlers (all play the $6c24 "item collected" sound),
  * and they differ a lot past the proximity test: simple ones just clr the object,
@@ -45,7 +45,7 @@ unsigned long g_native_pickup_hits = 0;
  * with d0 = objX + bias (bias = the addq/subq applied to d0 after its last load).
  * So the handler passes iff  playerX in [objX+bias, objX+bias+range].
  * A NUDGE TO objX IS OUTSIDE THE WINDOW whenever bias > 0 — that was the
- * "[quote removed]" bug: pulling the player onto objX
+ * "window moves instead of widening" bug: pulling the player onto objX
  * overshot past the lower edge, so only players approaching from ≥extend px
  * right got clamped INTO the window. The nudge must target the NEAREST EDGE
  * of the real window, and never move a player who is already inside it.
@@ -297,7 +297,7 @@ IK(59B0B0)
 /* ── $57EA76 — MERRY-MAN pickup pose-action ──────────────────────────────────
  * Reached from the player handler $579690's FIRE pose dispatch (verified live:
  * `pcwatch $57FD82` at the pickup attributes the $f70 lift-action install
- * ($57A018) to this function). Gates on d4 bit14 — the "[quote removed]"
+ * ($57A018) to this function). Gates on d4 bit14 — the "merry man here"
  * collision flag the player handler computes. The carry STATE is $109c(a5)
  * (see native_hands_full below); the held MM record handler becomes $57C4E2
  * and tracks the player. NOTE: $1094(a5) is the ITEM carry only — a held
@@ -321,7 +321,7 @@ IK(59B0B0)
  * MM handler ($57C13A) while a liftable MM overlaps the player, and 0 WHILE
  * the man is actually carried. Reading it as "hands full" inverted both
  * modern-control gates (interact pickup blocked / bare fire allowed exactly
- * when a fresh MM was underfoot — the "[quote removed]" bug).
+ * when a fresh MM was underfoot — the bug where the pickup key inverted after a drop).
  * The engine also consumes $109c as the lift linkage: poking it to 0 before
  * a lift produced a frozen, detached MM record. Do not write it.
  * ($1094 covers only items; $fa2 bit15 latches on first lift, never clears.) */
