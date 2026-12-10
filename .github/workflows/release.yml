@@ -57,7 +57,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 9b3b2b661cfa92d2539c39df1c97f92c1bdf142b
+          ref: 48acee8e8c317a28ed3026d952183e705f5838dd
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -148,7 +148,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 9b3b2b661cfa92d2539c39df1c97f92c1bdf142b
+          ref: 48acee8e8c317a28ed3026d952183e705f5838dd
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -226,7 +226,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 9b3b2b661cfa92d2539c39df1c97f92c1bdf142b
+          ref: 48acee8e8c317a28ed3026d952183e705f5838dd
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -331,7 +331,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 9b3b2b661cfa92d2539c39df1c97f92c1bdf142b
+          ref: 48acee8e8c317a28ed3026d952183e705f5838dd
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared touch controls
@@ -424,7 +424,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 9b3b2b661cfa92d2539c39df1c97f92c1bdf142b
+          ref: 48acee8e8c317a28ed3026d952183e705f5838dd
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
