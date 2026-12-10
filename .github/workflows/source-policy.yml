@@ -28,7 +28,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           persist-credentials: false
       - name: Check out pinned SDL3 headers

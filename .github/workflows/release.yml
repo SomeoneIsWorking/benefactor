@@ -40,7 +40,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
@@ -98,6 +98,8 @@ jobs:
           "CC=C:\msys64\mingw64\bin\gcc.exe" >> $env:GITHUB_ENV
           "CXX=C:\msys64\mingw64\bin\g++.exe" >> $env:GITHUB_ENV
           "CMAKE_PREFIX_PATH=C:\msys64\mingw64" >> $env:GITHUB_ENV
+          # cc1.exe finds its DLLs (zstd, gmp, isl) only through PATH.
+          "C:\msys64\mingw64\bin" >> $env:GITHUB_PATH
       - name: Build Windows package
         run: uv run --frozen python -m tools.build_desktop --platform windows --output build/release/Benefactor-windows-x86_64.zip
       - name: Verify the Windows update transport
@@ -113,7 +115,7 @@ jobs:
 
   macos:
     name: macOS app
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
@@ -129,7 +131,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
@@ -207,7 +209,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
@@ -312,7 +314,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
@@ -376,6 +378,8 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.12
         with:
           version: "0.10.12"
+      - name: Install the pinned Android NDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"'
       - name: Build Android APK
         run: uv run --frozen python -m tools.build_android --release
       - name: Upload Android APK
@@ -403,7 +407,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/amigaport
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 724411733b59c313c7ca0afb906bb4ebe7f4a8fc
+          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
