@@ -2,7 +2,7 @@
  *
  * Instead of compositing every sprite into one surface and blitting that, this
  * draws EACH quad as its own SDL texture via SDL_RenderTexture — a real per-sprite
- * renderer ("functions like a real PC game"). It's the SDL counterpart of the
+ * renderer, the way a native PC game draws. It's the SDL counterpart of the
  * Vulkan per-quad path, and the routine the windowed SDL present will call once
  * the whole frame is on the draw list.
  *

@@ -269,7 +269,7 @@ off `0x5D0+addr`); live dump `scratch/bin/gm_obj.bin` (cam=881, playerX=1056, le
     `{wxleft, wytop, dbase, mbase}` then super-calls; `native_wsplayer_compose`
     (native_renderer.c) cookie-cuts it into `s_objlayer` at absolute world X. ⚠️ the table
     addresses MUST be `A5 + disp` (let the compiler add) — hand hex-arithmetic of them was
-    the bug that made the player "fly all over" (wrong table base → garbage frameoff/xoff).
+    the bug that made the player jump erratically around the screen (wrong table base → garbage frameoff/xoff).
 ### Phase 4 — COMPLETE sprite-routine MAP (2026-06-04, verified via BLIT_LOG grouped by fn=)
 
 The remaining widescreen issues (Marry Men / banners / decorations / damage-blink invisible)

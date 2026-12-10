@@ -2,8 +2,8 @@
 
 ## Why
 
-"The intro crawl is too fast" is not a measurement. Neither is "it was working
-fine before". Both were true, and neither said by how much, or which screens.
+A report that the intro crawl runs too fast is not a measurement. Neither is a
+report that it used to be right. Both were true, and neither said by how much, or which screens.
 
 The product that ran the game before this one — the retired offline-translation
 build, last on commit `028be16` — is the only artefact that knows the answer: it
@@ -284,7 +284,7 @@ The per-screen frame counts said the crawl was correct (6290 frames, matching).
 A one-shot register snapshot said audio channel 0 was playing. Both were true
 and both were useless. What found it:
 
-1. **The frame signature** (above) turned "the music doesn't progress" into
+1. **The frame signature** (above) turned the report that the music did not advance into
    259 tune advances in the reference against 2 in ours.
 2. **The hot-PC profiler** (`src/port/guest_profile.h`) attributed guest time
    per owner and named `$003732 82%` under the level-6 vector — the game
@@ -449,7 +449,7 @@ pushed".
 Every table above stops at the attract loop, because neither product was ever
 told to press anything: the reference build understood a single
 `BENEFACTOR_PRESS=<frame>`, and one press only gets as far as the main menu.
-So "gameplay is broken" had no measurement behind it at all — the screen the
+So the report of broken gameplay had no measurement behind it at all — the screen the
 tables called `$0081D2` is the credits scroller, not the game.
 
 Reaching gameplay takes three presses (credits → menu → level intro → playing),

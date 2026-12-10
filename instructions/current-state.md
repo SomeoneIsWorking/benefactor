@@ -130,7 +130,7 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   held; defaults Tab / RightTrigger, in the bindings pages). TAB no longer
   cycles speeds — it IS the fast-forward hold via the binding. Speed is in
   percent (`hw_speed_eff_pct`, µs pacing accumulator so 120% paces exactly).
-  Two root causes of the old "finicky turbo" fixed: (1) audio was
+  Two root causes of the old unreliable turbo fixed: (1) audio was
   rendered+queued PER GAME FRAME — `pc_step`'s music-tick + PCM block is now
   gated on `hw_audio_frame_due()` (always true at 100% = deterministic harness
   path unchanged; wall-clock 20ms grid otherwise) so **speed never affects
@@ -189,8 +189,8 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   per-frame decrement), scoped to empty-handed bare modern fire. **MM-carried
   = bit14 of `$10AC(a5)`** (mirror `$10B6`): `$0002` free → `$4002` across the
   lift → `$0002` after the fire-drop (verified live 2026-06-10, savestate on
-  top of an idle MM). FALSIFIED (2026-06-10, was the "pickup key flips after a
-  drop" bug): **`$109c` is NOT a carry flag** — it is the LIFT-CANDIDATE
+  top of an idle MM). FALSIFIED (2026-06-10, was the bug where the pickup key
+  inverted after a drop): **`$109c` is NOT a carry flag** — it is the LIFT-CANDIDATE
   descriptor, set (`$580118`) by the idle-MM handler `$57C13A` while a
   liftable MM overlaps the player and **0 while the man is carried**; reading
   it as hands-full inverted both modern gates exactly when a fresh MM was
@@ -735,7 +735,7 @@ test harness documentation, not this evidence notebook.
 - **DEHOP (codename, user 2026-06-13): decouple hop from UP** — a hop input
   separate from the Up direction (UP keeps doors/ladders/menus only). Like
   BENMOTION this needs **full RE + port, no suppression/input-remap hacks**
-  (see feedback: "it was never ok to suppress something like that"). The work:
+  (per the user's feedback, suppressing behaviour like that was never acceptable). The work:
   RE the grounded UP handler `$57E43C` (ladder/door tile checks FIRST, then the
   hop commit at `$57E526`) and the diagonal committers `$57E7B6`/`$57EA0E`, then
   natively own the decision so a hop input can jump WITHOUT Up (reusing the
@@ -960,7 +960,7 @@ stream-advanced) on each trigger. Over 43 jumps (sustained fire+left):
 - PUAE bases: `{$5B0BE4 ×21, $5B41B6 ×20, $5AEF08 ×1}` (the extra is a PUAE-position
   context sound).
 PC's set is a strict SUBSET of PUAE's — PC NEVER plays a unique/garbage sample. So
-grunt SELECTION is definitively correct. => the audible "bad sound" is in PCM
+grunt SELECTION is definitively correct. => the audible wrong sound is in PCM
 RENDERING (`hw_audio.c`), not selection.
 
 Rendering notes (`hw_audio.c` / `hw.c` DMACON): PC models continuous DMA streaming —

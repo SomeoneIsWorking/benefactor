@@ -3,8 +3,8 @@
  * Vanilla: each collectible's per-frame handler collects it only when the player
  * presses FIRE alone ($f80(a5)==$20) AND the player's screen pos is within a tiny,
  * ONE-SIDED window of the item — e.g. X in [objX, objX+$a] (≤10px, one side). That
- * ~10px one-sided horizontal window is why "even when you're touching the key you
- * can't pick it up unless you're right on top of it."
+ * ~10px one-sided horizontal window is why the player could not pick up a key they were
+ * touching unless standing right on top of it.
  *
  * There are ~19 collectible handlers (all play the $6c24 "item collected" sound),
  * and they differ a lot past the proximity test: simple ones just clr the object,
@@ -321,7 +321,7 @@ IK(59B0B0)
  * MM handler ($57C13A) while a liftable MM overlaps the player, and 0 WHILE
  * the man is actually carried. Reading it as "hands full" inverted both
  * modern-control gates (interact pickup blocked / bare fire allowed exactly
- * when a fresh MM was underfoot — the "pickup key flips after a drop" bug).
+ * when a fresh MM was underfoot — the bug where the pickup key inverted after a drop).
  * The engine also consumes $109c as the lift linkage: poking it to 0 before
  * a lift produced a frozen, detached MM record. Do not write it.
  * ($1094 covers only items; $fa2 bit15 latches on first lift, never clears.) */

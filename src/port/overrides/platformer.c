@@ -256,8 +256,8 @@ static void phys_jump_cut(void) {
  * per-column HEIGHT PROFILES (slopes, step-up) — a flat `tile word != 0`
  * probe cannot reproduce that: the SURFACE row itself is a nonzero profile
  * tile, so any leading-edge probe at body height reads "solid" while merely
- * standing on the ground and zeroes vx (the "jump barely moves sideways"
- * bug, user 2026-06-12; the first fix attempt — raising the probe offsets
+ * standing on the ground and zeroes vx (the bug where a jump hardly
+ * travelled sideways, user 2026-06-12; the first fix attempt — raising the probe offsets
  * off the floor — still hit the surface-row profile tile). Instead the
  * caller detects the pass's clamp (actual X != the X we emitted last frame)
  * and zeroes vx then. */
