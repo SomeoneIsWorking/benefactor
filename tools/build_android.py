@@ -16,6 +16,7 @@ from pathlib import Path
 from tools.launcher import runtime_blocker
 from tools.paths import BESIDE, setup_ui_dir
 from tools.product_version import read_version, version_code
+from tools.release_common import refuse
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,10 +26,6 @@ MIN_API = 21
 BUILD_TOOLS = "35.0.0"
 # Public signer of the already published v0.1.0 APK; updates must retain it.
 PUBLISHED_CERT_SHA256 = "DE34DE30538BE4197BC56196F9999D20BBFA11A8E15832D6B44D02BDBF730BF1"
-
-
-def refuse(message: str) -> None:
-    raise SystemExit(f"android: {message}")
 
 
 def run(command: list[str], *, cwd: Path = ROOT, environment: dict[str, str] | None = None) -> None:
@@ -41,12 +38,12 @@ def resolve_lucent_dir() -> Path:
     if value:
         candidate = Path(value).expanduser().resolve()
         if not candidate.is_dir():
-            refuse(f"BENEFACTOR_LUCENT_DIR is not a directory: {candidate}")
+            refuse("android", f"BENEFACTOR_LUCENT_DIR is not a directory: {candidate}")
         return candidate
     candidate = (BESIDE / "lucent").resolve()
     if candidate.is_dir():
         return candidate
-    refuse("BENEFACTOR_LUCENT_DIR must name its source checkout")
+    refuse("android", "BENEFACTOR_LUCENT_DIR must name its source checkout")
 
 
 def android_sdk() -> Path:
@@ -54,13 +51,13 @@ def android_sdk() -> Path:
         value = os.environ.get(variable)
         if value and Path(value).is_dir():
             return Path(value).resolve()
-    refuse("set ANDROID_SDK_ROOT to a complete Android SDK")
+    refuse("android", "set ANDROID_SDK_ROOT to a complete Android SDK")
 
 
 def android_ndk(sdk: Path) -> Path:
     expected = sdk / "ndk" / "28.2.13676358"
     if not expected.is_dir():
-        refuse(f"Android NDK 28.2.13676358 is missing: {expected}")
+        refuse("android", f"Android NDK 28.2.13676358 is missing: {expected}")
     return expected
 
 
@@ -81,8 +78,9 @@ def shared_android_port_tool():
         specification.loader.exec_module(module)
         return module
     refuse(
+        "android",
         "cannot find shared Android packaging tool; tried: "
-        + ", ".join(str(path) for path in candidates)
+        + ", ".join(str(path) for path in candidates),
     )
 
 
@@ -122,13 +120,13 @@ def configure_native(ndk: Path, profile, lucent: Path) -> Path:
     run(["cmake", "--build", str(native), "--target", "benefactor_product", "--parallel"])
     library = native / "libmain.so"
     if not library.is_file():
-        refuse(f"native build did not produce {library}")
+        refuse("android", f"native build did not produce {library}")
     return library
 
 
 def copy_required(source: Path, destination: Path) -> None:
     if not source.is_file():
-        refuse(f"required build output is missing: {source}")
+        refuse("android", f"required build output is missing: {source}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
 
@@ -160,17 +158,17 @@ def prepare_signing_environment(environment: dict[str, str], jdk: Path) -> Path 
     encoded_keystore = environment.pop("BENEFACTOR_ANDROID_KEYSTORE_B64", "")
     if encoded_keystore:
         if environment.get("BENEFACTOR_ANDROID_KEYSTORE"):
-            refuse("provide either a keystore path or base64 keystore, not both")
+            refuse("android", "provide either a keystore path or base64 keystore, not both")
         if environment.get("BENEFACTOR_ANDROID_EPHEMERAL_SIGNING") == "1":
-            refuse("persistent and ephemeral signing cannot be selected together")
+            refuse("android", "persistent and ephemeral signing cannot be selected together")
         if not all(environment.get(name) for name in signing_names[1:]):
-            refuse("base64 keystore requires alias, store password, and key password")
+            refuse("android", "base64 keystore requires alias, store password, and key password")
         try:
             decoded = base64.b64decode(encoded_keystore, validate=True)
         except binascii.Error:
-            refuse("BENEFACTOR_ANDROID_KEYSTORE_B64 is not valid base64")
+            refuse("android", "BENEFACTOR_ANDROID_KEYSTORE_B64 is not valid base64")
         if not decoded:
-            refuse("BENEFACTOR_ANDROID_KEYSTORE_B64 decoded to an empty keystore")
+            refuse("android", "BENEFACTOR_ANDROID_KEYSTORE_B64 decoded to an empty keystore")
         keystore = BUILD / "release.keystore"
         keystore.parent.mkdir(parents=True, exist_ok=True)
         keystore.write_bytes(decoded)
@@ -180,19 +178,22 @@ def prepare_signing_environment(environment: dict[str, str], jdk: Path) -> Path 
     configured = [environment.get(name) for name in signing_names]
     if all(configured):
         if environment.get("BENEFACTOR_ANDROID_EPHEMERAL_SIGNING") == "1":
-            refuse("persistent and ephemeral signing cannot be selected together")
+            refuse("android", "persistent and ephemeral signing cannot be selected together")
         return None
     if any(configured):
-        refuse("all BENEFACTOR_ANDROID_KEY_* and password variables are required together")
+        refuse(
+            "android", "all BENEFACTOR_ANDROID_KEY_* and password variables are required together"
+        )
     if environment.get("BENEFACTOR_ANDROID_EPHEMERAL_SIGNING") != "1":
         refuse(
+            "android",
             "release APK assembly needs maintainer signing variables or explicit "
-            "BENEFACTOR_ANDROID_EPHEMERAL_SIGNING=1"
+            "BENEFACTOR_ANDROID_EPHEMERAL_SIGNING=1",
         )
 
     keytool = jdk / "bin" / "keytool"
     if not keytool.is_file():
-        refuse(f"JDK keytool is missing: {keytool}")
+        refuse("android", f"JDK keytool is missing: {keytool}")
     keystore = BUILD / "ci-test.keystore"
     password = "benefactor-ci-only"
     if not keystore.is_file():
@@ -236,7 +237,7 @@ def prepare_signing_environment(environment: dict[str, str], jdk: Path) -> Path 
 
 def inspect_apk(apk: Path, sdk: Path, *, release: bool, ephemeral_signing: bool) -> None:
     if not apk.is_file():
-        refuse(f"Gradle did not produce {apk}")
+        refuse("android", f"Gradle did not produce {apk}")
     names = shared_android_port_tool().inspect_apk_runtime(apk, ABI)
     forbidden = [name for name in names if Path(name).name.lower().startswith("disk.")]
     required = {
@@ -247,17 +248,18 @@ def inspect_apk(apk: Path, sdk: Path, *, release: bool, ephemeral_signing: bool)
     }
     missing = sorted(required.difference(names))
     if forbidden:
-        refuse("APK contains prohibited disk image paths: " + ", ".join(forbidden))
+        refuse("android", "APK contains prohibited disk image paths: " + ", ".join(forbidden))
     if missing:
-        refuse("APK is missing required contents: " + ", ".join(missing))
+        refuse("android", "APK is missing required contents: " + ", ".join(missing))
     if release:
         fingerprint = shared_android_port_tool().verify_apk_signature(
             apk, sdk, BUILD_TOOLS, MIN_API
         )
         if not ephemeral_signing and fingerprint != PUBLISHED_CERT_SHA256:
             refuse(
+                "android",
                 "release APK signer differs from the published Benefactor signing identity: "
-                + fingerprint
+                + fingerprint,
             )
 
 
@@ -269,7 +271,7 @@ def main() -> int:
     args = parser.parse_args()
     blocker = runtime_blocker()
     if blocker:
-        refuse(f"Benefactor gameplay product unavailable: {blocker}")
+        refuse("android", f"Benefactor gameplay product unavailable: {blocker}")
     sdk = android_sdk()
     ndk = android_ndk(sdk)
     jdk = required_jdk()
@@ -280,8 +282,9 @@ def main() -> int:
     )
     if profile.abi != ABI or profile.api != MIN_API:
         refuse(
+            "android",
             "Android profile must target "
-            f"{ABI}/android-{MIN_API}, found {profile.abi}/android-{profile.api}"
+            f"{ABI}/android-{MIN_API}, found {profile.abi}/android-{profile.api}",
         )
     android_port.build_native_dependencies(
         android_port.native_dependency_request_for_profile(profile, ndk),
@@ -290,8 +293,9 @@ def main() -> int:
     native = configure_native(ndk, profile, lucent)
     if native != profile.native_library:
         refuse(
+            "android",
             "Android profile package.nativeLibrary must point at the configured native build: "
-            f"{native}"
+            f"{native}",
         )
     project = stage_gradle_project(profile)
     android_port.stage_package_runtime(profile)

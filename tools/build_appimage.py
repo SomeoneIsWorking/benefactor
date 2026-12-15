@@ -11,15 +11,11 @@ from pathlib import Path
 from tools.release_common import (
     ROOT,
     ensure_disk_free,
+    refuse,
     replace_directory,
     require_runtime,
     run,
 )
-
-
-def refuse(message: str) -> None:
-    raise SystemExit(f"appimage: {message}")
-
 
 DESKTOP_NAME = "io.github.SomeoneIsWorking.benefactor"
 DESKTOP_FILE = ROOT / f"platforms/freedesktop/{DESKTOP_NAME}.desktop"
@@ -47,7 +43,7 @@ def main() -> int:
         "appimage", ["cmake", "--build", str(build), "--target", "benefactor_product", "--parallel"]
     )
     if not (build / "benefactor-pc").is_file():
-        refuse(f"{build}/benefactor-pc is missing after the native build")
+        refuse("appimage", f"{build}/benefactor-pc is missing after the native build")
     appdir = ROOT / "build/appimage/Benefactor.AppDir"
     replace_directory(appdir)
     environment = dict(os.environ)
@@ -68,11 +64,11 @@ def main() -> int:
         print(f"appimage: staged {appdir}")
         return 0
     if not args.appimagetool or not args.appimagetool.is_file():
-        refuse("--appimagetool must name a verified appimagetool executable")
+        refuse("appimage", "--appimagetool must name a verified appimagetool executable")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     run("appimage", [str(args.appimagetool.resolve()), str(appdir), str(args.output.resolve())])
     if not args.output.is_file():
-        refuse("appimagetool reported success but did not create an artifact")
+        refuse("appimage", "appimagetool reported success but did not create an artifact")
     ensure_disk_free(appdir, "appimage")
     print(f"appimage: wrote {args.output}")
     return 0

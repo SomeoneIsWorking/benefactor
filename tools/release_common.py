@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from tools.launcher import runtime_blocker
@@ -10,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def refuse(prefix: str, message: str) -> None:
+    # stdout is block-buffered in a pipe; flush it so the refusal follows the progress lines
+    sys.stdout.flush()
     raise SystemExit(f"{prefix}: {message}")
 
 
