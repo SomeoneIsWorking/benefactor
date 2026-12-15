@@ -17,6 +17,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE void benefactor_web_update_result(const char *ta
     pc_update_report(have_tag ? tag : nullptr, have_error ? error : nullptr);
 }
 
+/* Called by the page when the release service answered with HTTP `status`. */
+extern "C" EMSCRIPTEN_KEEPALIVE void benefactor_web_update_refused(int status) {
+    pc_update_report_refused(status);
+}
+
 /* The block below becomes JavaScript source. It spells the two-character
  * operator deliberately: a three-character JavaScript operator cannot be written
  * in a C++ source at all — the preprocessor scans it as two tokens and the

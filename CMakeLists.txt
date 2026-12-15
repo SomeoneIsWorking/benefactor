@@ -411,7 +411,7 @@ if(BENEFACTOR_WEB)
         "-sALLOW_MEMORY_GROWTH=1"
         "-sNO_EXIT_RUNTIME=1"
         "-sENVIRONMENT=web,worker"
-        "-sEXPORTED_FUNCTIONS=['_main','_benefactor_web_pick_begin','_benefactor_web_pick_add','_benefactor_web_pick_end','_benefactor_web_update_result']"
+        "-sEXPORTED_FUNCTIONS=['_main','_benefactor_web_pick_begin','_benefactor_web_pick_add','_benefactor_web_pick_end','_benefactor_web_update_result','_benefactor_web_update_refused']"
         "-sEXPORTED_RUNTIME_METHODS=['ccall','FS']")
 elseif(NOT MSVC)
     target_compile_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE -Wall -Wextra)

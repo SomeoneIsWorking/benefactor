@@ -61,16 +61,18 @@ test("a release document answers with its tag", async () => {
   assert.deepEqual([...answer.args], ["v0.4.0", ""], "the tag, and no reason");
 });
 
-test("a refused request is a reason, never a tag", async () => {
+test("a refused request hands the product its status, never a tag", async () => {
   const answers = await answerFor(releaseResponse({}, { ok: false }));
   assert.equal(answers.length, 1, "every check answers exactly once");
-  assert.equal(answers[0].name, "benefactor_web_update_result");
-  assert.equal(answers[0].args[0], "", "no tag");
-  assert.match(
-    answers[0].args[1],
-    /refused/,
-    "the reason names what happened so the product reports a failure",
-  );
+  assert.equal(answers[0].name, "benefactor_web_update_refused");
+  assert.deepEqual([...answers[0].signature], ["number"]);
+  assert.deepEqual([...answers[0].args], [403], "the service's own status");
+});
+
+test("the refusal the page reports is one the module exports", () => {
+  const cmake = readFileSync(new URL("../CMakeLists.txt", import.meta.url), "utf8");
+  assert.ok(nativeSource.includes("void benefactor_web_update_refused(int status)"));
+  assert.ok(cmake.includes("'_benefactor_web_update_refused'"));
 });
 
 test("a body that cannot be read is a reason", async () => {

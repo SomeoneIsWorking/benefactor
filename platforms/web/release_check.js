@@ -18,6 +18,19 @@
     signature: ["string", "string"],
   });
 
+  // The service's status goes in as it came, so the product alone says what it means.
+  const REFUSED = Object.freeze({
+    name: "benefactor_web_update_refused",
+    signature: ["number"],
+  });
+
+  function refused(status) {
+    if (typeof Module === "undefined" || typeof Module.ccall !== "function") {
+      return;
+    }
+    Module.ccall(REFUSED.name, null, REFUSED.signature, [status]);
+  }
+
   function answer(tag, error) {
     if (typeof Module === "undefined" || typeof Module.ccall !== "function") {
       return;
@@ -41,7 +54,7 @@
       return;
     }
     if (!response.ok) {
-      answer(null, "the release service refused the request");
+      refused(response.status);
       return;
     }
     let release;

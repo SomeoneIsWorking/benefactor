@@ -109,6 +109,21 @@ void test_begin_clears_a_previous_answer() {
     pc_update_tick();
     check(pc_update_state() == PC_UPDATE_CHECKING, "the stale report is dropped");
 }
+// A refusal is a failure whose reason comes from the status: GitHub's rate limit
+// (403, 429) says to try later, anything else names the status.
+void test_refusal_says_why() {
+    pc_update_report_refused(403);
+    pc_update_tick();
+    check(pc_update_state() == PC_UPDATE_FAILED, "a refusal is a failure");
+    check(line_contains("hourly limit"), "403 is GitHub's rate limit");
+    pc_update_report_refused(429);
+    pc_update_tick();
+    check(line_contains("try again later"), "429 is GitHub's rate limit");
+    pc_update_report_refused(503);
+    pc_update_tick();
+    check(line_contains("HTTP 503"), "another status is named");
+    check(!line_contains("UP TO DATE"), "a refusal is not up to date");
+}
 
 } // namespace
 
@@ -117,6 +132,7 @@ int main() {
     test_newer_release_is_available();
     test_same_or_older_release_is_current();
     test_failures_never_claim_current();
+    test_refusal_says_why();
     test_result_from_another_thread();
     test_begin_clears_a_previous_answer();
     if (failures != 0) {

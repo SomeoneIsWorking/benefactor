@@ -51,7 +51,7 @@ void run_check() {
         return;
     }
     if (status != 200) {
-        pc_update_report(nullptr, "the release service refused the request");
+        pc_update_report_refused(static_cast<int>(status));
         return;
     }
     const auto tag = lucent::version::tag_from_release_json(body);

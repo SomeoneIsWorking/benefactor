@@ -37,6 +37,11 @@ void pc_update_begin_checking(void);
  * result for pc_update_tick(). */
 void pc_update_report(const char *tag, const char *error);
 
+/* The release service answered with HTTP `status` instead of the release. The
+ * one place a status gets its meaning: 403 and 429 are GitHub's per-address
+ * limit on unauthenticated requests, which clears within the hour. Any thread. */
+void pc_update_report_refused(int status);
+
 /* Adopt a reported result. Called once per frame on the main thread, so every
  * value the UI reads was written by the thread that reads it. */
 void pc_update_tick(void);

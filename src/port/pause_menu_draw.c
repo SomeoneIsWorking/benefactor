@@ -79,10 +79,48 @@ static void draw_submenu_arrow(uint32_t *fb, int px, int pw, int y, int selected
     }
 }
 
-/* The update check's state as one line under the panel. A check that could not
- * run says so: "up to date" is a claim this port only makes when it has an
- * answer, and the player can turn the check off, in which case there is no
- * line at all. */
+/* The update check's state under the panel. A check that could not run says
+ * so: "up to date" is a claim this port only makes when it has an answer, and
+ * the player can turn the check off, in which case there is nothing at all. A
+ * failure's reason can be longer than the screen is wide, so it wraps at a word
+ * onto a second line rather than losing its end. */
+enum { kStatusLines = 2, kStatusLineHeight = 11 };
+
+/* Splits `text` into at most kStatusLines lines of `width` characters, breaking
+ * at spaces; a last line that still does not fit ends in "...". */
+static int wrap_status(const char *text, int width, char lines[kStatusLines][96]) {
+    int count = 0;
+    while (*text != '\0' && count < kStatusLines) {
+        int length = (int)strlen(text);
+        int take = length;
+        if (take > width) {
+            take = width;
+            if (count < kStatusLines - 1) {
+                while (take > 0 && text[take] != ' ') {
+                    take--;
+                }
+                if (take == 0) {
+                    take = width;
+                }
+            }
+        }
+        if (take > 95) {
+            take = 95;
+        }
+        memcpy(lines[count], text, (size_t)take);
+        lines[count][take] = '\0';
+        if (count == kStatusLines - 1 && take < length && take >= 3) {
+            memcpy(lines[count] + take - 3, "...", 3);
+        }
+        text += take;
+        while (*text == ' ') {
+            text++;
+        }
+        count++;
+    }
+    return count;
+}
+
 static void draw_update_status(uint32_t *fb) {
     if (!pc_cfg_bool("update_check", 1)) {
         return;
@@ -92,26 +130,19 @@ static void draw_update_status(uint32_t *fb) {
         return;
     }
     const int ow = pc_overlay_w(), oh = pc_overlay_h();
-    /* A failure carries its reason, which can be longer than the screen; the
-     * sentence is clipped to what fits rather than drawn off the edge. */
-    char clipped[64];
-    const int max_chars = (ow - 16) / 6;
-    snprintf(clipped, sizeof clipped, "%s", line);
-    if ((int)strlen(clipped) > max_chars) {
-        clipped[max_chars] = '\0';
-        if (max_chars >= 3) {
-            clipped[max_chars - 3] = '.';
-            clipped[max_chars - 2] = '.';
-            clipped[max_chars - 1] = '.';
-        }
+    char lines[kStatusLines][96];
+    const int count = wrap_status(line, (ow - 16) / 6, lines);
+    int widest = 0;
+    for (int i = 0; i < count; i++) {
+        const int width = text_width(lines[i]);
+        widest = width > widest ? width : widest;
     }
-    line = clipped;
-    const int width = text_width(line);
-    const int x = (ow - width) / 2;
-    const int y = oh - 22;
-    pc_fill_rect(fb, x - 6, y - 4, width + 12, 15, 0xFF101830);
-    pc_fill_rect(fb, x - 6, y - 4, width + 12, 1, 0xFF35516A);
-    pc_fill_rect(fb, x - 6, y + 10, width + 12, 1, 0xFF35516A);
+    const int x = (ow - widest) / 2;
+    const int top = oh - 22 - (count - 1) * kStatusLineHeight;
+    const int height = 15 + (count - 1) * kStatusLineHeight;
+    pc_fill_rect(fb, x - 6, top - 4, widest + 12, height, 0xFF101830);
+    pc_fill_rect(fb, x - 6, top - 4, widest + 12, 1, 0xFF35516A);
+    pc_fill_rect(fb, x - 6, top - 4 + height - 1, widest + 12, 1, 0xFF35516A);
     const PcUpdateState state = pc_update_state();
     uint32_t colour = 0xFF90A0D0;
     if (state == PC_UPDATE_AVAILABLE) {
@@ -121,7 +152,10 @@ static void draw_update_status(uint32_t *fb) {
     } else if (state == PC_UPDATE_CURRENT) {
         colour = 0xFF80D090;
     }
-    pc_draw_text(fb, x, y, line, 1, colour);
+    for (int i = 0; i < count; i++) {
+        pc_draw_text(fb, (ow - text_width(lines[i])) / 2, top + i * kStatusLineHeight, lines[i], 1,
+                     colour);
+    }
 }
 
 /* Panel width per page. Each is sized for the widest thing its page draws, so

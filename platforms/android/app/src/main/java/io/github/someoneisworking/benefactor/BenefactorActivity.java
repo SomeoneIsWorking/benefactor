@@ -52,6 +52,8 @@ public final class BenefactorActivity extends AndroidActivity {
     /* Latest release tag, or a reason the check could not run. */
     private static native void nativeUpdateResult(String tag, String error);
 
+    private static native void nativeUpdateRefused(int status);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -115,13 +117,14 @@ public final class BenefactorActivity extends AndroidActivity {
                 connection.setRequestProperty("User-Agent", "benefactor-update-check");
                 int status = connection.getResponseCode();
                 if (status != 200) {
-                    error = "the release service refused the request";
-                } else {
-                    String body = readAll(connection.getInputStream());
-                    tag = releaseTag(body);
-                    if (tag == null) {
-                        error = "no release tag in the response";
-                    }
+                    // The product says what the status means.
+                    nativeUpdateRefused(status);
+                    return;
+                }
+                String body = readAll(connection.getInputStream());
+                tag = releaseTag(body);
+                if (tag == null) {
+                    error = "no release tag in the response";
                 }
             } catch (IOException | SecurityException failure) {
                 // A refused permission must not take the game down with it: the

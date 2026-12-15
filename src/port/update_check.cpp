@@ -92,6 +92,17 @@ extern "C" void pc_update_report(const char *tag, const char *error) {
     copy(s_pending_detail, sizeof s_pending_detail, error);
 }
 
+extern "C" void pc_update_report_refused(int status) {
+    char reason[kDetailCapacity];
+    if (status == 403 || status == 429) {
+        std::snprintf(reason, sizeof reason,
+                      "GitHub's hourly limit for this network is used up, try again later");
+    } else {
+        std::snprintf(reason, sizeof reason, "GitHub answered HTTP %d", status);
+    }
+    pc_update_report(nullptr, reason);
+}
+
 extern "C" void pc_update_tick(void) {
     bool have_tag = false;
     char tag[kTagCapacity];

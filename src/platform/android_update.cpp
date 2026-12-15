@@ -64,6 +64,15 @@ extern "C" void platform_update_check_begin(void) {
     environment->DeleteLocalRef(activity);
 }
 
+/* Called by the activity when the release service answered with HTTP `status`. */
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_someoneisworking_benefactor_BenefactorActivity_nativeUpdateRefused(
+    JNIEnv * /*environment*/, jclass /*unused*/, jint status) {
+    pc_update_report_refused(static_cast<int>(status));
+    benefactor_log_write(BENEFACTOR_LOG_INFO, "update", "check finished: refused with HTTP %d",
+                         static_cast<int>(status));
+}
+
 /* Called by the activity when its request finishes (any thread). `tag` is the
  * release tag when the request succeeded, `error` a short reason otherwise. */
 extern "C" JNIEXPORT void JNICALL
