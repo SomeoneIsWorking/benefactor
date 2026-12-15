@@ -321,6 +321,11 @@ else()
         set_target_properties(benefactor-pc PROPERTIES
             MACOSX_BUNDLE TRUE
             MACOSX_BUNDLE_ICON_FILE Benefactor.icns
+            # Without an identifier macOS's file panel cancels at once, unseen.
+            MACOSX_BUNDLE_GUI_IDENTIFIER io.github.SomeoneIsWorking.benefactor
+            MACOSX_BUNDLE_BUNDLE_NAME Benefactor
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${BENEFACTOR_VERSION}
+            MACOSX_BUNDLE_BUNDLE_VERSION ${BENEFACTOR_VERSION}
             OUTPUT_NAME Benefactor)
         # A bundle shows the icon named by CFBundleIconFile, and only if the file
         # is actually inside Resources; both halves are needed.
@@ -445,6 +450,21 @@ endif()
 add_custom_target(benefactor_product DEPENDS ${BENEFACTOR_PRODUCT_TARGET})
 
 enable_testing()
+if(NOT ANDROID AND NOT BENEFACTOR_WEB)
+    add_executable(benefactor_test_setup_flow
+        tests/test_setup_flow.cpp
+        src/common/log.c
+        src/platform/disk_identity.cpp
+        src/platform/disk_selection_store.cpp
+        src/platform/setup_flow.cpp
+        src/platform/staged_disks.cpp)
+    target_include_directories(benefactor_test_setup_flow PRIVATE src)
+    target_link_libraries(benefactor_test_setup_flow PRIVATE setup_ui::setup_ui lucent::zip lucent::lucent ${BENEFACTOR_SDL_TARGET})
+    add_test(NAME benefactor_setup_flow
+        COMMAND benefactor_test_setup_flow "${CMAKE_CURRENT_BINARY_DIR}/verification/setup-flow")
+    # A regression deadlocks rather than failing.
+    set_tests_properties(benefactor_setup_flow PROPERTIES TIMEOUT 30)
+endif()
 find_program(BENEFACTOR_UV_EXECUTABLE uv)
 if(BENEFACTOR_UV_EXECUTABLE)
     add_test(

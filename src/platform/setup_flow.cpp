@@ -74,6 +74,7 @@ struct SetupFlow::Impl {
         setup_ui::ViewOptions screen;
         screen.window_title = "Benefactor setup";
         screen.font_path = options.font_path.string();
+        screen.offscreen = options.offscreen;
         return screen;
     }
 
@@ -122,11 +123,15 @@ bool SetupFlow::step() {
     for (const setup_ui::Request &request : impl_->view.poll()) {
         switch (request.kind) {
         case setup_ui::RequestKind::Browse: {
-            std::lock_guard lock(impl_->pending_mutex);
-            if (impl_->picker_active) {
-                break;
+            {
+                std::lock_guard lock(impl_->pending_mutex);
+                if (impl_->picker_active) {
+                    break;
+                }
+                impl_->picker_active = true;
             }
-            impl_->picker_active = true;
+            // Called unlocked: a picker that answers before returning (macOS's modal
+            // chooser) re-enters deliver(), which takes pending_mutex.
             benefactor_log_write(BENEFACTOR_LOG_INFO, "setup",
                                  "asking the platform for the disk images");
             // The picker answers through this flow's own deliver(), which is

@@ -7,6 +7,8 @@
 
 #include "platform/setup_flow.h"
 
+#include "common/log.h"
+
 #include <SDL3/SDL.h>
 #include <lucent/platform.h>
 
@@ -45,10 +47,15 @@ struct DialogResult {
 void SDLCALL dialog_callback(void *userdata, const char *const *filelist, int) {
     auto &result = *static_cast<DialogResult *>(userdata);
     std::lock_guard lock(result.mutex);
-    if (filelist != nullptr) {
+    if (filelist == nullptr) {
+        benefactor_log_write(BENEFACTOR_LOG_ERROR, "setup", "the file chooser failed: %s",
+                             SDL_GetError());
+    } else {
         for (const char *const *path = filelist; *path != nullptr; ++path) {
             result.paths.emplace_back(*path);
         }
+        benefactor_log_write(BENEFACTOR_LOG_INFO, "setup", "the file chooser returned %zu file(s)",
+                             result.paths.size());
     }
     result.complete = true;
     result.condition.notify_one();

@@ -32,6 +32,8 @@ struct SetupFlowOptions {
     std::filesystem::path staging_root;
     std::filesystem::path store_root;
     std::filesystem::path font_path;
+    // Draw the screen into an offscreen surface instead of a window (tests).
+    bool offscreen = false;
 };
 
 struct SetupFlowResult {
