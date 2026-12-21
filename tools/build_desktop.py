@@ -53,6 +53,13 @@ def check_macos_icon(app: Path) -> None:
     )
 
 
+def sign_macos_bundle(app: Path) -> None:
+    """Seal the whole bundle: the linker signs only the executable, which Gatekeeper calls damaged."""
+    run("desktop", ["codesign", "--force", "--sign", "-", "--timestamp=none", str(app)])
+    run("desktop", ["codesign", "--verify", "--strict", "--verbose=2", str(app)])
+    print(f"desktop: {app.name} carries an ad-hoc signature sealing its resources")
+
+
 def package_windows(build: Path, output: Path) -> None:
     install = build / "install"
     executable = next(install.rglob("benefactor-pc.exe"), None)
@@ -72,6 +79,7 @@ def package_macos(build: Path, output: Path) -> None:
     if app is None or not app.is_dir():
         raise SystemExit(f"desktop: macOS build did not produce {build}/Benefactor.app")
     check_macos_icon(app)
+    sign_macos_bundle(app)
     ensure_disk_free(app, "desktop")
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix == ".zip":
