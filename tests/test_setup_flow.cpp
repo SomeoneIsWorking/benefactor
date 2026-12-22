@@ -6,7 +6,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <vector>
@@ -20,7 +19,7 @@ namespace {
 // Always checked: the test target builds with the product's flags, where assert is gone.
 void require(bool condition, const char *what) {
     if (!condition) {
-        std::fprintf(stderr, "FAIL setup flow: %s\n", what);
+        SDL_Log("FAIL setup flow: %s", what);
         std::exit(1);
     }
 }
@@ -44,7 +43,7 @@ int main(int argc, char **argv) {
     std::filesystem::remove_all(root, status);
     std::filesystem::create_directories(root);
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "SKIP setup flow: %s\n", SDL_GetError());
+        SDL_Log("SKIP setup flow: %s", SDL_GetError());
         return 0;
     }
 
@@ -73,6 +72,6 @@ int main(int argc, char **argv) {
     }
     SDL_Quit();
     std::filesystem::remove_all(root, status);
-    std::puts("setup flow: the picker answering before it returns leaves the flow running");
+    SDL_Log("setup flow: the picker answering before it returns leaves the flow running");
     return 0;
 }

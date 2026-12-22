@@ -54,7 +54,7 @@ def check_macos_icon(app: Path) -> None:
 
 
 def sign_macos_bundle(app: Path) -> None:
-    """Seal the whole bundle: the linker signs only the executable, which Gatekeeper calls damaged."""
+    """Seal the whole bundle: the linker signs only the executable; macOS calls that damaged."""
     run("desktop", ["codesign", "--force", "--sign", "-", "--timestamp=none", str(app)])
     run("desktop", ["codesign", "--verify", "--strict", "--verbose=2", str(app)])
     print(f"desktop: {app.name} carries an ad-hoc signature sealing its resources")

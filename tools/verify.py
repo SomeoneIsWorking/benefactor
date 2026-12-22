@@ -201,6 +201,22 @@ def _sdl_include_args() -> list[str]:
                 include = include / "include"
             if (include / "SDL3" / "SDL.h").is_file():
                 return [f"-I{include}"]
+    # A package on the compiler's own default search path (Fedora's sdl3.pc,
+    # for one) reports success with no -I token at all, because none is
+    # needed to compile — but tidy's own invocation still needs one named
+    # explicitly. Ask pkg-config where the package's headers live directly.
+    pkg_config = shutil.which("pkg-config")
+    if pkg_config is not None:
+        found = subprocess.run(
+            [pkg_config, "--variable=includedir", "sdl3"],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if found.returncode == 0:
+            include = Path(found.stdout.strip())
+            if (include / "SDL3" / "SDL.h").is_file():
+                return [f"-I{include}"]
     raise SystemExit(
         "verify needs the SDL3 headers: install sdl3, or set BENEFACTOR_SDL3_DIR to a checkout"
     )

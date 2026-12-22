@@ -170,12 +170,11 @@ void native_gameplay_input(M68KCtx *ctx) {
      * wrappers can't reach it. Bridge it the same way as drop: on the FIRST
      * frame of an interact press (ONE-SHOT — a held key must never keep
      * presenting fire, or the press that follows a pickup throws the carried
-     * man, the bug where a carried merry man stays suspended in the air) while standing still and carrying
-     * nothing (item $1094 OR merry man $fa2 bit15), present FIRE for that one
-     * frame and let the engine's own pose machine perform the pickup (it edge-
-     * detects via $f7e/$f80). No directions held → the presented fire can't
-     * become a long-jump or throw. The $57EA76 gate is the other half: bare
-     * modern FIRE no longer grabs.
+     * man, the bug where a carried merry man stays suspended in the air) while standing still and
+     * carrying nothing (item $1094 OR merry man $fa2 bit15), present FIRE for that one frame and
+     * let the engine's own pose machine perform the pickup (it edge-detects via $f7e/$f80). No
+     * directions held → the presented fire can't become a long-jump or throw. The $57EA76 gate is
+     * the other half: bare modern FIRE no longer grabs.
      *
      * The LET-GO is the same fire-alone pose-action while carried ($10AC
      * bit14), so the same one-shot bridge covers it: interact while carrying

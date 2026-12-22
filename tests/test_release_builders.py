@@ -111,7 +111,10 @@ class ReleaseBuilderTests(unittest.TestCase):
             plistlib.dumps({"CFBundleIconFile": "Benefactor.icns"})
         )
         archive_path = build.parent / "Benefactor-macos-arm64.zip"
-        build_desktop.package_macos(build, archive_path)
+        # codesign exists only on macOS; the release job signs the real bundle.
+        with mock.patch.object(build_desktop, "sign_macos_bundle") as sign:
+            build_desktop.package_macos(build, archive_path)
+        sign.assert_called_once()
         with zipfile.ZipFile(archive_path) as archive:
             member = archive.getinfo("Benefactor.app/Contents/MacOS/Benefactor")
             self.assertEqual(archive.read(member), b"synthetic executable")
