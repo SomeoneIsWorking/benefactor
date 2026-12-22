@@ -24,3 +24,4 @@ the build machine's macOS 15, which neither `Info.plist` nor the README said.
   the finished app once.
 - With `--hidden` or `--headless` and no disks the game showed its setup window or a message box. It now ends with
   exit code 1 and the reason in the log.
+- The setup opens video only when it is about to show something, so the reason stays right without a display.

@@ -133,9 +133,6 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity, int may_ask
     if (disks == nullptr || capacity < 3) {
         return 0;
     }
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        return cannot_start(SDL_GetError(), may_ask != 0);
-    }
     const auto directory = user_data_directory();
     if (!directory) {
         return cannot_start("The folder for its settings and disks could not be made.", may_ask != 0);
@@ -151,6 +148,9 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity, int may_ask
 
     if (may_ask == 0) {
         return cannot_start("no disks were given and none are set up", false);
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        return cannot_start(SDL_GetError(), true);
     }
 
     auto flow =
