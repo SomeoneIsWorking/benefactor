@@ -70,6 +70,17 @@ def choose_port(preferred: int = DEFAULT_PORT, search: int = PORT_SEARCH) -> int
     return preferred
 
 
+def unshared_port() -> int:
+    """A free port from the system, for checks that run several games at once.
+
+    `choose_port` would send two of them to the same next number, and both would
+    then drive one game.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 def record_port(port: int, path: Path = PORT_FILE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{port}\n", encoding="utf-8")

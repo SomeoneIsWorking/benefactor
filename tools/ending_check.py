@@ -3,8 +3,8 @@
 Winning level 60 closed the game for as long as nothing here ever won it
 (docs/issues/0058). This wins it the way a player can, by SKIP LEVEL in the pause
 menu, and waits for the ending to run out and the title to come back. The other
-runs hurt the player with the cheat off and on: no energy left, a hidden trap of
-level 57, and a pit, which kills either way so that nobody is stuck in one.
+runs hurt the player with the cheat off and on: no energy left, a hidden trap as
+in level 57, and a pit, which kills either way so that nobody is stuck in one.
 
     uv run --frozen python -m tools.ending_check
 """
@@ -20,19 +20,21 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from tools.control_port import choose_port
+from tools.control_port import unshared_port
 from tools.menu_soak import Game, GameDied, StepMissed, choose_menu_row, start
 from tools.paths import ROOT
 
 ENERGY = 0x1C
 PLAYER = 0x57EE12
 PLAYER_X, PLAYER_Y = PLAYER + 0x10A6, PLAYER + 0x10A8
-LAST_X, LAST_Y = PLAYER + 0xF90, PLAYER + 0xF92
 OVER = PLAYER + 0x10AC
 LEVEL_PHASE = PLAYER + 0x1093
 """Bit 7: the level's own loop has started; bit 5: a card or banner has the screen."""
 
-TRAP_LEVEL, TRAP_COLUMN, TRAP_ROW = 57, 50, 5
+TILE_MAP, MAP_ROWS = 0x5A5D9E, 0x5A211C
+TRAP = 0x16
+"""The tile of the hidden traps in levels 57 and 58."""
+
 BOTTOM = 232
 
 
@@ -67,14 +69,18 @@ def no_energy(game: Game) -> None:
     poke_word(game, ENERGY, 0)
 
 
-def on_a_trap(game: Game) -> None:
-    for address, tile in (
-        (PLAYER_X, TRAP_COLUMN),
-        (PLAYER_Y, TRAP_ROW),
-        (LAST_X, TRAP_COLUMN),
-        (LAST_Y, TRAP_ROW),
-    ):
-        poke_word(game, address, tile * 16 + 8)
+def over_a_trap(game: Game) -> None:
+    """Lay a trap two tiles to the right, and walk there."""
+    row = game.word(MAP_ROWS + game.word(PLAYER_Y) // 16 * 2)
+    column = game.word(PLAYER_X) // 16 + 2
+    poke_word(game, TILE_MAP + row + column * 2, TRAP)
+    game.get("/key?name=right&down=1")
+    game.until(
+        "crossing the trap",
+        lambda _: game.word(PLAYER_X) // 16 > column or game.byte(OVER) & 0x80,
+        150,
+    )
+    game.get("/key?name=right&down=0")
 
 
 def in_a_pit(game: Game) -> None:
@@ -106,8 +112,8 @@ RUNS: tuple[tuple[str, int, bool, Callable[[Game], None]], ...] = (
     ("ending", 60, False, ending),
     ("no-energy", 3, False, hurt(no_energy, True)),
     ("no-energy-invincible", 3, True, hurt(no_energy, False)),
-    ("trap", TRAP_LEVEL, False, hurt(on_a_trap, True)),
-    ("trap-invincible", TRAP_LEVEL, True, hurt(on_a_trap, False)),
+    ("trap", 3, False, hurt(over_a_trap, True)),
+    ("trap-invincible", 3, True, hurt(over_a_trap, False)),
     ("pit-invincible", 3, True, hurt(in_a_pit, True)),
 )
 
@@ -119,7 +125,7 @@ def one_run(index: int, options: argparse.Namespace) -> str | None:
     config = folder / "config.json"
     config.write_text(json.dumps({"invincible": invincible, "states_dir": str(folder)}))
     game = start(
-        choose_port(9600 + index),
+        unshared_port(),
         folder / "crash.log",
         folder / "game.log",
         windowed=False,

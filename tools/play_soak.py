@@ -25,7 +25,7 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from tools.control_port import choose_port
+from tools.control_port import unshared_port
 from tools.menu_soak import Game, start
 from tools.paths import ROOT
 
@@ -77,7 +77,7 @@ def one_run(level: int, scheme: str, seed: int, seconds: float, options) -> str 
     config = folder / "config.json"
     config.write_text(json.dumps(BINDINGS | SCHEMES[scheme] | {"states_dir": str(folder)}))
     game = start(
-        choose_port(9700 + seed % 1000),
+        unshared_port(),
         folder / "crash.log",
         folder / "game.log",
         windowed=False,
