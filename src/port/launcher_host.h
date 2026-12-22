@@ -14,7 +14,8 @@ int pc_launcher_active(void);
 int pc_launcher_keeps_files(void);
 
 /* Once, before anything reads or writes a file of the player's: moves the
- * user-data directory to that folder, and starts full screen when the player
+ * user-data directory to that folder, with a copy of the player's own saves when it
+ * has none (save_import.h), and starts full screen when the player
  * came from the launcher's own full-screen view. */
 void pc_launcher_adopt(void);
 

@@ -43,6 +43,8 @@ CXX_TIDY_PATHS = (
     "tests/test_guest_call_policy.cpp",
     "src/port/state_patch.cpp",
     "tests/test_state_patch.cpp",
+    "src/port/save_import.cpp",
+    "tests/test_save_import.cpp",
 )
 
 
@@ -442,6 +444,9 @@ def main() -> int:
     # wrong is a game that comes back wrong.
     _compile_and_run_cpp_test(
         cpp_compiler, "state-patch", ["src/port/state_patch.cpp", "tests/test_state_patch.cpp"]
+    )
+    _compile_and_run_cpp_test(
+        cpp_compiler, "save-import", ["src/port/save_import.cpp", "tests/test_save_import.cpp"]
     )
     # The frame deadline is arithmetic against an injected clock, so it needs no
     # SDL and no product objects — which is the point of keeping the rule out of

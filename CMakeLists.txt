@@ -255,6 +255,7 @@ set(BENEFACTOR_SOURCES
     src/port/slot_page.c
     src/port/user_files.cpp
     src/port/launcher_host.cpp
+    src/port/save_import.cpp
     src/port/state_file.cpp
     src/port/state_history.cpp
     src/port/state_image.cpp
