@@ -32,7 +32,6 @@ commit.
 
 ## Resolution
 
-Not started. Resolve each action to the commit behind its released tag, update
-every workflow that uses it (including `source-policy.yml` and the sibling `pages`
-repository), keep the YAML valid, and let a hosted run prove the new pins before
-considering it done.
+2026-12-22: every action in both workflows is pinned to the commit of a release that runs on Node 24, checked in each
+action's own `action.yml`: checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, setup-java v6.3.0,
+setup-emsdk v16. Resolved once a tagged release has run on them, since only a tag runs the publish job.
