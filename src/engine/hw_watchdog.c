@@ -16,13 +16,23 @@ volatile uint32_t g_hw_beam_taken = 0;
 volatile uint32_t g_hw_beam_declined = 0;
 volatile uint32_t g_hw_beam_declined_off_flow = 0;
 
-/* Arm before stepping a single frame; if that frame doesn't finish within a few
- * seconds it's an infinite loop (typically an interrupt/beam busy-wait that never
- * gets satisfied). The platform timer reports the guest PC, the loop the
- * interpreter is circling, the last hardware register read, and the recent call
- * targets, then kills the app. */
+/* Arm before stepping a single frame. A frame that never finishes is an infinite
+ * loop (typically an interrupt/beam busy-wait that never gets satisfied), and
+ * what shows it is how much the guest ran, not how long it took: a computer that
+ * stalls for some seconds must not cost the player the game. The platform timer
+ * looks once a second. When the guest has run far more than any frame needs, or
+ * nothing at all has finished for `s_wd_seconds`, it reports the guest PC, the
+ * loop the interpreter is circling, the last hardware register read, and the
+ * recent call targets, then kills the app. */
 static volatile const char *s_wd_what = NULL;
 static volatile int s_wd_seconds = 0;
+static volatile sig_atomic_t s_wd_armed = 0;
+static volatile sig_atomic_t s_wd_ticks = 0;
+static volatile uint64_t s_wd_start = 0; /* guest instructions when armed */
+
+/* The longest honest frame, a level's load, was measured at 3.4 million. */
+#define WD_INSTRUCTIONS_MAX 50000000u
+#define WD_TICK_SECONDS 1
 
 #define WD_TRACE_DEPTH 64
 #define WD_TRACE_PER_LINE 16
@@ -67,8 +77,21 @@ void hw_report_guest_state(const char *why) {
     }
 }
 
+/* On the timer's own thread or in a signal: only reads, `write` and `alarm`. */
 static void hw_watchdog_handler(int sig) {
     (void)sig;
+    if (!s_wd_armed) {
+        return; /* the frame finished while this was on its way */
+    }
+    const int ticks = s_wd_ticks + 1;
+    s_wd_ticks = ticks;
+    if (rt_get_executed_instructions() - s_wd_start < WD_INSTRUCTIONS_MAX &&
+        ticks * WD_TICK_SECONDS < s_wd_seconds) {
+#ifndef _WIN32
+        alarm(WD_TICK_SECONDS);
+#endif
+        return;
+    }
     hw_report_guest_state(s_wd_what ? (const char *)s_wd_what
                                     : "frame watchdog: frame never finished");
     _exit(2);
@@ -83,18 +106,18 @@ static VOID CALLBACK hw_watchdog_timer_callback(PVOID context, BOOLEAN timer_fir
 #endif
 
 void hw_watchdog_arm(const char *what, int seconds) {
-#if defined(BENEFACTOR_ANDROID) || defined(__ANDROID__)
-    if (seconds > 0 && seconds < 30) {
-        seconds = 30;
-    }
-#endif
+    s_wd_what = what;
+    s_wd_seconds = seconds;
+    s_wd_ticks = 0;
+    s_wd_start = rt_get_executed_instructions();
+    s_wd_armed = 1;
 #ifdef _WIN32
     if (s_wd_timer != NULL) {
         DeleteTimerQueueTimer(NULL, s_wd_timer, INVALID_HANDLE_VALUE);
         s_wd_timer = NULL;
     }
     if (!CreateTimerQueueTimer(&s_wd_timer, NULL, hw_watchdog_timer_callback, NULL,
-                               (DWORD)(seconds > 0 ? seconds : 2) * 1000, 0, 0)) {
+                               WD_TICK_SECONDS * 1000, WD_TICK_SECONDS * 1000, 0)) {
         s_wd_timer = NULL;
         return;
     }
@@ -105,14 +128,13 @@ void hw_watchdog_arm(const char *what, int seconds) {
         inited = 1;
     }
 #endif
-    s_wd_what = what;
-    s_wd_seconds = seconds;
 #ifndef _WIN32
-    alarm((unsigned)(seconds > 0 ? seconds : 2));
+    alarm(WD_TICK_SECONDS);
 #endif
 }
 
 void hw_watchdog_disarm(void) {
+    s_wd_armed = 0;
 #ifdef _WIN32
     if (s_wd_timer != NULL) {
         DeleteTimerQueueTimer(NULL, s_wd_timer, INVALID_HANDLE_VALUE);

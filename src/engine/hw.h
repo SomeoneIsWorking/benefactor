@@ -35,9 +35,10 @@ void hw_fini(void);
  * reporter — see port/crash_report.h. */
 void hw_report_guest_state(const char *why);
 
-/* Frame watchdog: arm before a single-frame step; if the frame hangs longer than
- * `seconds`, the platform timer reports the likely cause (last hw register read
- * + cop1lc) and kills the app. Disarm after the frame returns.
+/* Frame watchdog: arm before a single-frame step; if the guest runs far more than
+ * a frame needs without finishing it, or `seconds` pass with no end to it, the
+ * report names the likely cause (last hw register read + cop1lc) and the app is
+ * killed. Disarm after the frame returns.
  *
  * `what` is the report's first line, and a watchdog trip is written by the same
  * signal-safe writer as a fault, so make it a sentence that says a frame hung.

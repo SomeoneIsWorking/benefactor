@@ -528,7 +528,7 @@ int pc_step(void) {
     /* The label is the report's headline, so it says what happened rather than
      * which side hung: "PC" on its own read as a crash in a signal report that
      * a watchdog trip shares with the crash handler. */
-    hw_watchdog_arm("frame watchdog: the game's own frame never finished", 2);
+    hw_watchdog_arm("frame watchdog: the game's own frame never finished", 30);
     uint64_t perf_t = hw_perf_now_us();
     int r = pc_step_threaded(); /* release the game thread for one frame */
     hw_perf_acc(&g_hw_perf.game_us, perf_t);
