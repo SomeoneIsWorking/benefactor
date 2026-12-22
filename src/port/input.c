@@ -177,9 +177,9 @@ static void parse_binding(int dev, const char *p, Binding *b) {
 
 /* Defaults. Pad: A = fire (primary button, like the Amiga stick). The control
  * set is deliberately minimal — ONE fire, ONE interact; DROP is always
- * interact+Down (no binding) and HOP has no dedicated key (Up/DPad-up jumps,
- * as on hardware). The hop/drop ACTIONS still parse from JSON (bind_hop /
- * bind_drop / pad_…) for power users, they just have no defaults. */
+ * interact+Down (no binding) and HOP has no dedicated key (Up hops
+ * as on hardware; with modern controls the jump button does). The hop/drop ACTIONS still parse from
+ * JSON (bind_hop / bind_drop / pad_…) for power users, they just have no defaults. */
 static const struct {
     int act;
     const char *key[PI_BIND_DEV];
@@ -238,7 +238,7 @@ void pc_input_load(void) {
             const char *def = k_defaults[i].def[d];
             /* MODERN scheme: TWO buttons only (user, 2026-06-13). The primary
              * (pad A / Space) is JUMP/CONFIRM = plain fire — fire+direction is
-             * the (long) jump, exactly vanilla; UP is the hop. INTERACT is the
+             * the (long) jump, on its own the hop (player_command.c). INTERACT is the
              * second button; every non-jump gameplay fire function routes to
              * it (pickup wrappers + the bare-fire strip). There is NO dedicated
              * jump binding — PI_HOP keeps no default (JSON power users only). */

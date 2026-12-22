@@ -93,8 +93,6 @@ int hw_get_hop(void); /* HOP action — separate from the Up direction */
 void hw_set_hop(int on);
 void hw_set_fire(int on);
 void hw_set_mouse_lmb(int on);
-void hw_set_joy_down(int on); /* force the down direction (for the drop→fire+down bridge) */
-void hw_set_joy_up(int on);   /* force the up direction (for the hop/up gate) */
 void hw_set_no_pace(int on);
 void hw_set_external_input(int on);
 void hw_set_joystick(int up, int down, int left, int right, int fire);

@@ -119,7 +119,7 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   registered UNCONDITIONALLY now (pure passthrough when both flags are off).
   Mixed setups work: `hw_get_fire_vanilla()` = fire held on a vanilla-scheme
   device; that fire keeps its original interact/drop meaning in
-  `interact_wide` (pickup.c) and `native_gameplay_input` (gameplay.c), while a
+  `interact_wide` (pickup.c) and `modern_command` (player_command.c), while a
   modern device's fire never interacts. Harness `input_force_fire` sets the
   vanilla flag, so headless driving keeps vanilla semantics.
 - The bindings pages list **FIRE + (with modern controls) INTERACT** — no DROP
@@ -181,7 +181,7 @@ guest-address dispatches and no watchdog. The retained game-loop owner uses pthr
   $57A018, record handler → $57C4E2 carried/tracking). $57EA76 is its
   double-emitted standalone twin — an entry override never fires for the real
   path (kept registered as defense-in-depth only). Native port (modern
-  controls): (a) one-shot interact→fire edge bridge in `native_gameplay_input`
+  controls): (a) one-shot interact→fire edge bridge in `native_player_command`
   (one frame, standing, hands empty — a HELD interact must never keep
   presenting fire or the post-pickup press THROWS the man = the "hangs in
   mid-air" bug); (b) bare modern fire is blocked by arming the engine's own
@@ -732,17 +732,7 @@ test harness documentation, not this evidence notebook.
 
 ## Next Tasks (user TODO, updated 2026-06-13 — do not start unprompted)
 
-- **DEHOP (codename, user 2026-06-13): decouple hop from UP** — a hop input
-  separate from the Up direction (UP keeps doors/ladders/menus only). Like
-  BENMOTION this needs **full RE + port, no suppression/input-remap hacks**
-  (per the user's feedback, suppressing behaviour like that was never acceptable). The work:
-  RE the grounded UP handler `$57E43C` (ladder/door tile checks FIRST, then the
-  hop commit at `$57E526`) and the diagonal committers `$57E7B6`/`$57EA0E`, then
-  natively own the decision so a hop input can jump WITHOUT Up (reusing the
-  engine's own ladder/door/tile gates) and Up can door/ladder WITHOUT hopping.
-  The platformer trigger's bind_hop path (platformer.c) is a starting point —
-  it already re-implements the commit gates (`$f82!=$14`, tile-attr bit4) —
-  but DEHOP must also cover vanilla physics mode.
+- **DEHOP**: done, see `docs/plans/0052-hop-jump-and-climb-apart.md`.
 
 **Testing workflow note:** the user runs the game themselves and asks us to
 probe via the HTTP debug server (`BENEFACTOR_HTTP`) — don't drive long headed
@@ -860,7 +850,7 @@ BINDINGS); trigger = native_pf_collision wrapping the terrain pass $57A934
 long-jump ($579A62) commits SUPPRESSED via entry revert (bounce pads still
 work: $579D84 entry from the fall state = native bounce); $579D52/$579DDC
 stay TRACK mode; demo gate $1e.w==8. The old hop→Up merge in
-native_gameplay_input is platformer-gated off (jump near a ladder must not
+native_player_command is platformer-gated off (jump near a ladder must not
 climb). Harness: NEW `hop 0|1` REPL cmd; disks are POSITIONAL-ONLY args
 (passing `harness harness/Benefactor.slave` first registers THEM as disks →
 every read truncates → goto reloads the overlay as zeros = card hang in

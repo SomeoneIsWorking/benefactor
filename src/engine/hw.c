@@ -668,12 +668,6 @@ int hw_get_hop(void) {
 void hw_set_hop(int on) {
     s_hop = !!on;
 }
-void hw_set_joy_down(int on) {
-    s_joy_down = !!on;
-}
-void hw_set_joy_up(int on) {
-    s_joy_up = !!on;
-}
 int hw_joy_up(void) {
     return s_joy_up;
 }
@@ -689,9 +683,8 @@ int hw_joy_right(void) {
 
 /* Derive the engine input flags from the resolved (config-bound) actions. Called after
  * every gameplay key event. Up = Up direction OR a separate Hop binding — so a dedicated
- * hop key/button works while the Up direction still drives menus + ladders. (Suppressing
- * hop on the Up *direction* while grounded — so stick-up only climbs — needs a grounded/
- * on-ladder signal that isn't pinned yet; see pc_input + the input task.) */
+ * hop key/button works while the Up direction still drives menus + ladders. (Whether
+ * Up itself hops is player_command.c's, which knows what the player stands at.) */
 static void apply_bound_input(void) {
     /* Directions + fire merge across both devices. The MODERN-scheme actions
      * (hop/interact/drop) only come from devices with modern controls enabled —

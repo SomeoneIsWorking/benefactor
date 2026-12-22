@@ -152,10 +152,9 @@ static int pf_active(M68KCtx *ctx) {
 
 /* JUMP inputs, SCHEME-INDEPENDENT (user, 2026-06-13: there is no dedicated
  * jump key; "jump" = fire+direction, the vanilla long jump, on EVERY device;
- * "hop" = Up). So Up is the hop/jump trigger and fire is the long-jump hold
- * on modern and vanilla alike — the earlier per-device gating (which existed
- * to keep modern UP jump-free for the dedicated button) is obsolete. The
- * optional bind_hop/pad_hop binding still ORs in for JSON power users. */
+ * "hop" = Up, or the jump button by itself on a modern device, see
+ * player_command.c). This is the button a hop is held with; the optional
+ * bind_hop/pad_hop binding ORs in for JSON power users. */
 static int jump_input(void) {
     return hw_get_hop() || hw_joy_up();
 }
@@ -463,7 +462,8 @@ void native_pf_hop(M68KCtx *ctx) {
 
     uint32_t prev = MR32(ctx->A[5] + 0xF78u);
     if (prev == 0 || !is_air_state(prev)) {
-        flight_start(ctx, 0); /* grounded commit -> native takeoff */
+        flight_start(ctx, 0);        /* grounded commit -> native takeoff */
+        s_fire_jump = !jump_input(); /* neither Up nor Hop: the jump button did it */
     } else if (!s_fly || s_vy >= 0) {
         /* Engine-internal re-entry from the air (bounce pad): fresh rise,
          * momentum kept if our model was live. */

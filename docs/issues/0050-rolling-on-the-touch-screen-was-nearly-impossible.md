@@ -18,7 +18,7 @@ A roll therefore needed two fingers on the arrows.
 
 ## Fix
 
-- A Roll button on the touch screen (`PI_ROLL`, `src/port/overrides/roll.c`). It writes the roll command into
+- A Roll button on the touch screen (`PI_ROLL`, `src/port/overrides/player_command.c`). It writes the roll command into
   the game's decoded input (`$F80(a5)` and `d7`, the return of `$57DEAC`), in the direction held or faced. The
   game's own rules still apply: it turns or stands up first, and does not roll while carrying a Merry Man. A tap
   is remembered for half a second. The command is ignored on ladders. ROLL can also be bound to a key or a pad

@@ -110,10 +110,10 @@ void pickup_state_parts(void);
 void platformer_state_parts(void);
 /* overrides/level_load.c */
 void native_level_decrunch(M68KCtx *ctx);
-/* overrides/roll.c — the ROLL button, over native_gameplay_input */
-void native_player_command(M68KCtx *ctx);
+/* overrides/player_command.c — what the buttons ask of the game: modern fire, ROLL, HOP */
+void player_command_register(void);
+void player_command_state_parts(void);
 /* overrides/gameplay.c — capture + widescreen world state */
-void native_gameplay_input(M68KCtx *ctx);
 void native_anim_patch(M68KCtx *ctx);
 void native_banner_capture(M68KCtx *ctx);
 void native_telanim_capture(M68KCtx *ctx);

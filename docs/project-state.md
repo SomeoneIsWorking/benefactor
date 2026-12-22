@@ -95,7 +95,8 @@ Gap: re-exercise and verify the retained owner through S005's interpreter produc
 Evidence: keyboard, SDL controller, and Android touch feed logical actions;
 controllers hot-plug, bindings are captured in game, and classic/alternate
 Interact and Drop policies are selectable per device. The touch screen has a Roll
-button, and a thumb slides between its arrows (issue 0050).
+button, and a thumb slides between its arrows (issue 0050). With modern controls
+the jump button hops and Up only climbs and enters (plan 0052).
 
 Gap: re-exercise and verify the retained owner through S005's interpreter product.
 

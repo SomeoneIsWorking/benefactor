@@ -309,11 +309,10 @@ IK(59B0B0, DRAW_ROPE)
  * CAVEAT (verified live): the real lift path is the INLINE double-emitted copy
  * of this code inside the player handler ($579750 chain) — this entry override
  * never fires for it, so it CANNOT gate bare modern fire by itself. The actual
- * modern-fire block is the $108e pickup-cooldown arm in native_gameplay_input
- * (gameplay.c), which also hosts the one-shot interact→fire edge bridge that
- * makes the interact key trigger the pickup. This override stays registered as
- * defense-in-depth for any path that DOES rt_call $57EA76: same policy (strip
- * d4 bit14 for empty-handed bare modern fire). */
+ * modern-fire block is modern_command (player_command.c), which also asks for
+ * the one frame of fire that makes the interact key trigger the pickup. This override stays
+ * registered as defense-in-depth for any path that DOES rt_call $57EA76: same policy (strip d4
+ * bit14 for empty-handed bare modern fire). */
 /* Carrying a merry man: bit14 of $10AC(a5) (mirror at $10B6). Verified live
  * (2026-06-10, savestate on top of an idle MM): $10AC = $0002 free → $4002
  * across the lift → $0002 after the fire-drop, and again 0 after walking away.
@@ -342,7 +341,7 @@ void native_mm_pickup_gate(M68KCtx *ctx) {
      * (verified live 2026-06-10: the fire let-go of a held MM runs through
      * THIS rt-called entry — pcwatch attributed the $108e=$28 write at
      * $57EA7C to it — unlike the lift, which uses the inline twin and is
-     * blocked via the $108e arm in native_gameplay_input). The interact
+     * blocked in modern_command, player_command.c). The interact
      * bridge presents fire WITH hw_get_interact() still true, so it always
      * passes; vanilla-device fire keeps its original semantics. */
     if (pc_modern_any() && !(hw_get_interact() || hw_get_fire_vanilla())) {

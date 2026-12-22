@@ -280,7 +280,7 @@ set(BENEFACTOR_SOURCES
     src/port/overrides/register.c
     src/port/overrides/wait_idioms.c
     src/port/overrides/render.c
-    src/port/overrides/roll.c
+    src/port/overrides/player_command.c
     src/port/overrides/rope.c
     src/port/pause_menu.c
     src/port/pause_menu_draw.c

@@ -122,6 +122,7 @@ void pc_register_overrides(void) {
     rt_register_override_gp(0x00578C3Eu, native_end_of_level);
     level_complete_register();
     boot_state_parts();
+    player_command_state_parts();
     gameplay_state_parts();
     rope_state_parts();
     level_complete_state_parts();
@@ -219,7 +220,7 @@ void pc_register_overrides(void) {
 
     /* BENMOTION platformer physics (opt-in "platformer_physics", overrides/
      * platformer.c): native flight owns rise ($579D84) + fall ($579F3A), the
-     * vanilla UP-hop/long-jump commits are suppressed, and the JUMP trigger
+     * engine's own hop and long-jump commits start it, and the bind_hop trigger
      * rides the per-frame terrain pass. Knob off = verified passthrough. */
     {
         rt_register_replacement_gp(0x00579D84u, native_pf_hop);
@@ -283,7 +284,7 @@ void pc_register_overrides(void) {
             /* Registered unconditionally: the per-device modern flags are resolved
              * LIVE inside the overrides (options-menu toggles need no restart) and
              * with both flags off every one of these is a verified passthrough. */
-            rt_register_override_gp(0x0057DEACu, native_player_command);
+            player_command_register();
             pickup_register();
             interact_register();
         }
