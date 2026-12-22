@@ -1,5 +1,7 @@
 # Benefactor
 
+**The Windows version closes right after it starts. A fix is being made. The Linux version works.**
+
 *Benefactor* is a 1994 Amiga puzzle platformer by Digital Illusions, published by Psygnosis. Sixty levels, each with
 Merry Men locked in cells: find the keys, work the levers and machines, and bring everyone home. This is the original
 game as a program of its own for today's computers and phones. No emulator to set up, no disk swapping, no loading.
