@@ -123,6 +123,8 @@ class ReleaseBuilderTests(unittest.TestCase):
             self.assertEqual((member.external_attr >> 16) & 0o111, 0o111)
             self.assertIn("Benefactor.app/Contents/Resources/Benefactor.icns", archive.namelist())
             self.assertIn("recomplauncher.json", archive.namelist())
+            self.assertIn("Benefactor.app/", archive.namelist())
+            self.assertIn("Benefactor.app/Contents/MacOS/", archive.namelist())
         archive_path.unlink()
         executable.unlink()
 

@@ -24,6 +24,7 @@ class ReleasePublicationTests(unittest.TestCase):
                             archive.writestr("benefactor-pc.exe", b"synthetic")
                             archive.writestr("recomplauncher.json", b"{}")
                         elif "macos" in name:
+                            archive.writestr("Benefactor.app/", b"")
                             archive.writestr(
                                 "Benefactor.app/Contents/MacOS/Benefactor", b"synthetic"
                             )

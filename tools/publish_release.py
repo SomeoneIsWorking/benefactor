@@ -60,7 +60,7 @@ def inspect_archive(path: Path) -> None:
         if path.name == "Benefactor-windows-x86_64.zip":
             valid = any(name.lower().endswith("benefactor-pc.exe") for name in names)
         elif path.name == "Benefactor-macos-arm64.zip":
-            valid = "Benefactor.app/Contents/MacOS/Benefactor" in names
+            valid = {"Benefactor.app/", "Benefactor.app/Contents/MacOS/Benefactor"} <= set(names)
         else:
             valid = "lib/arm64-v8a/libmain.so" in names and "resources.arsc" in names
         if path.suffix == ".zip":

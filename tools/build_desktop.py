@@ -101,9 +101,9 @@ def package_macos(build: Path, output: Path) -> None:
     if output.suffix == ".zip":
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(LAUNCHER_PROFILE, LAUNCHER_PROFILE.name)
-            for path in sorted(app.rglob("*")):
-                if path.is_file():
-                    archive.write(path, path.relative_to(app.parent).as_posix())
+            # The folders get entries of their own: RecompLauncher looks for "Benefactor.app/".
+            for path in [app, *sorted(app.rglob("*"))]:
+                archive.write(path, path.relative_to(app.parent).as_posix())
     elif output.name == "Benefactor.app":
         if output.exists():
             shutil.rmtree(output)
