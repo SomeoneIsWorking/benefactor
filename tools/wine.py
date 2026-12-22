@@ -30,6 +30,11 @@ def environment(user: str) -> dict[str, str]:
     for display in ("DISPLAY", "WAYLAND_DISPLAY"):
         values.pop(display, None)
     values |= {"WINEPREFIX": str(PREFIXES / user), "USER": user, "LOGNAME": user}
+    # A new installation links Documents, Downloads and the like to the folders in HOME, and a
+    # test that tidies up there would delete the files of whoever runs it.
+    home = PREFIXES / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    values["HOME"] = str(home)
     values |= {"LANG": "en_US.UTF-8", "WINEDEBUG": "-all", "WINEDLLOVERRIDES": NOT_NEEDED}
     return values
 
