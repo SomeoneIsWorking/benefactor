@@ -14,9 +14,11 @@
  */
 #include "common/state_parts.h"
 #include "engine/hw.h"
+#include "port/port.h"
 #include "port/port_internal.h"
 
 #define LC_TIME_LEFT 0x1Cu /* $1C.w: time still to be counted into the score */
+#define LC_NEXT_LEVEL 0x20u
 #define LC_NO_BANNER 0x3Cu /* $3C.b: the ending follows; no banner, no fire poll */
 #define LC_JINGLE_EXIT 0x005772A0u
 #define LC_COUNT_PASS 0x005772B0u /* the count's body, past its $5772A8 frame wait */
@@ -40,8 +42,10 @@ static int skip_requested(M68KCtx *ctx) {
     return s_skipping;
 }
 
-/* $577212 — the banner starts. */
+/* $577212 — a level is won, the last one included, which has no banner. $20.w is
+ * already the next level's number. */
 static void native_lc_begin(M68KCtx *ctx) {
+    pc_profile_mark_completed(MR16(LC_NEXT_LEVEL) - 1);
     s_fire_was_up = 0;
     s_skipping = 0;
     rt_continue_original(ctx, ctx->image);

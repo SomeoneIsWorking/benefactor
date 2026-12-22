@@ -46,10 +46,11 @@ def digest(content: bytes) -> str:
 
 
 def play(folder: Path, exe: Path | None = None) -> None:
-    command = [sys.executable, "-m", "tools.play_soak", "--runs", str(SOAK_RUNS), "--jobs", "3"]
-    if exe is not None:
-        command += ["--exe", str(exe)]
-    run(PREFIX, [*command, "--out", str(folder)])
+    built = [] if exe is None else ["--exe", str(exe)]
+    soak = ["tools.play_soak", "--runs", str(SOAK_RUNS), "--jobs", "3", "--out", str(folder)]
+    run(PREFIX, [sys.executable, "-m", *soak, *built])
+    ending = ["tools.ending_check", "--out", str(folder / "ending")]
+    run(PREFIX, [sys.executable, "-m", *ending, *built])
 
 
 def cut(version: str, trailer: str) -> None:

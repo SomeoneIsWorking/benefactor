@@ -176,6 +176,7 @@ static int panel_width(int page) {
     case PG_CONTROLS:
         return 264;
     case PG_EXTRA:
+    case PG_CHEATS:
         return 230;
     default:
         return 300;

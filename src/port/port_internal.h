@@ -102,6 +102,7 @@ void native_password_build(M68KCtx *ctx);
 void native_gameover_menu(M68KCtx *ctx);
 /* overrides/level_complete.c — fire skips the LEVEL COMPLETE banner */
 void level_complete_register(void);
+void invincible_register(void); /* overrides/invincible.c */
 /* Each module's statics that a saved state must hold (common/state_parts.h). */
 void boot_state_parts(void);
 void gameplay_state_parts(void);

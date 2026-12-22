@@ -38,6 +38,7 @@ enum {
     PI_STATE_SAVE,
     PI_STATE_LOAD, /* the quick save slot */
     PI_ROLL,       /* roll the way the player faces, without the stick diagonal */
+    PI_SKIP_LEVEL, /* end the level as won (cheats.h) */
     PI_NUM
 };
 

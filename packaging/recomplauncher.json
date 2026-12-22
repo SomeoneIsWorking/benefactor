@@ -135,7 +135,25 @@
       "defaults": { "platformer_physics": "false" }
     },
     {
-      "id": "fall_damage", "label": "Fall damage", "group": "Game",
+      "id": "skip_intro", "label": "Skip the intro", "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "skip_intro": "false" } },
+        { "label": "On", "set": { "skip_intro": "true" } }
+      ],
+      "defaults": { "skip_intro": "false" }
+    },
+    {
+      "id": "invincible", "label": "Invincible", "group": "Cheats",
+      "help": "Enemies, traps and falls do not hurt you. Water, pits and falling out of the level still do. To skip a level, use the pause menu.",
+      "choices": [
+        { "label": "Off", "set": { "invincible": "false" } },
+        { "label": "On", "set": { "invincible": "true" } }
+      ],
+      "defaults": { "invincible": "false" }
+    },
+    {
+      "id": "fall_damage", "label": "Fall damage", "group": "Cheats",
+      "help": "None while Invincible is on.",
       "choices": [
         { "label": "Original", "set": { "fall_damage": "\"vanilla\"" } },
         { "label": "Light", "set": { "fall_damage": "\"light\"" } },
@@ -144,20 +162,12 @@
       "defaults": { "fall_damage": "\"vanilla\"" }
     },
     {
-      "id": "unlock", "label": "Unlock all levels", "group": "Game",
+      "id": "unlock", "label": "Unlock all levels", "group": "Cheats",
       "choices": [
         { "label": "Off", "set": { "unlock_all_levels": "false" } },
         { "label": "On", "set": { "unlock_all_levels": "true" } }
       ],
       "defaults": { "unlock_all_levels": "false" }
-    },
-    {
-      "id": "skip_intro", "label": "Skip the intro", "group": "Game",
-      "choices": [
-        { "label": "Off", "set": { "skip_intro": "false" } },
-        { "label": "On", "set": { "skip_intro": "true" } }
-      ],
-      "defaults": { "skip_intro": "false" }
     }
   ],
   "system": {

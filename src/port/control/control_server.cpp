@@ -715,7 +715,7 @@ Response dispatch(const Request &request) {
          * reason death does: the level-complete sequence is the transition a
          * play-through must pass through, and it cannot be reached by button
          * presses alone. */
-        pc_debug_complete_level();
+        pc_complete_level();
         return Response::text(200, "OK", "level complete triggered\n");
     }
     if (path == "/update") {

@@ -251,6 +251,7 @@ set(BENEFACTOR_SOURCES
     src/port/game_loop.c
     src/common/state_parts.c
     src/port/save_states.cpp
+    src/port/cheats.c
     src/port/slot_page.c
     src/port/user_files.cpp
     src/port/launcher_host.cpp
@@ -273,6 +274,7 @@ set(BENEFACTOR_SOURCES
     src/port/overrides/boot.c
     src/port/overrides/copper.c
     src/port/overrides/gameplay.c
+    src/port/overrides/invincible.c
     src/port/overrides/level_complete.c
     src/port/overrides/level_load.c
     src/port/overrides/hw.c

@@ -199,6 +199,7 @@ static const struct {
     {PI_STATE_SAVE, {"bind_save_state", "pad_save_state"}, {"S", ""}},
     {PI_STATE_LOAD, {"bind_load_state", "pad_load_state"}, {"D", ""}},
     {PI_ROLL, {"bind_roll", "pad_roll"}, {"", ""}}, /* a button on the touch screen */
+    {PI_SKIP_LEVEL, {"bind_skip_level", "pad_skip_level"}, {"L", ""}},
 };
 
 static const char *binding_cfg_key(int dev, int action) {
@@ -252,6 +253,7 @@ void pc_input_load(void) {
         }
         unbind_shared(d, PI_STATE_SAVE);
         unbind_shared(d, PI_STATE_LOAD);
+        unbind_shared(d, PI_SKIP_LEVEL);
     }
 }
 
@@ -345,9 +347,10 @@ int pc_input_active(int action) {
 /* ── Menu / rebinding support ───────────────────────────────────────────────── */
 
 const char *pc_input_action_name(int action) {
-    static const char *names[PI_NUM] = {
-        "LEFT", "RIGHT",        "UP",       "DOWN",   "JUMP",       "FIRE",       "INTERACT",
-        "DROP", "FAST FORWARD", "FREE CAM", "REWIND", "SAVE STATE", "LOAD STATE", "ROLL"};
+    static const char *names[PI_NUM] = {"LEFT",         "RIGHT",    "UP",        "DOWN",
+                                        "JUMP",         "FIRE",     "INTERACT",  "DROP",
+                                        "FAST FORWARD", "FREE CAM", "REWIND",    "SAVE STATE",
+                                        "LOAD STATE",   "ROLL",     "SKIP LEVEL"};
     return (action >= 0 && action < PI_NUM) ? names[action] : "?";
 }
 

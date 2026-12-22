@@ -197,6 +197,8 @@ resolved paths and aligns them to the pins.
   buttons in every control scheme and fails if the game dies or stops. Run it
   before a release and after any change to the player's moves; `--level`,
   `--scheme` and `--seed` repeat one run.
+- `uv run --frozen python -m tools.ending_check` skips level 60 and sees the ending
+  through to the title, and checks what the INVINCIBLE cheat covers.
 - The watchdog reports guest PC, active call, last hardware-register read,
   `cop1lc`, and retired tail. `src/port/guest_profile.h` samples hot PCs by
   owner at every custom-chip access and reports them at screen end.

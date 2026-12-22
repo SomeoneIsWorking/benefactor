@@ -1746,8 +1746,8 @@ int main(int argc, char **argv) {
             benefactor_log_write(BENEFACTOR_LOG_INFO, "harness", "[crepl] blitskip fn=$%06X %s\n",
                                  f, f ? "(active)" : "(off)");
         } else if (!strcmp(cmd, "done")) { /* debug: force PC level-complete (win) */
-            extern void pc_debug_complete_level(void);
-            pc_debug_complete_level();
+            extern void pc_complete_level(void);
+            pc_complete_level();
             benefactor_log_write(BENEFACTOR_LOG_INFO, "harness",
                                  "[crepl] forced PC level-complete (win) flag\n");
         } else if (!strcmp(cmd, "gameover")) { /* debug: force PC game-over (death) */

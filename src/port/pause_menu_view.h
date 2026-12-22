@@ -25,13 +25,14 @@ enum {
     PG_GRAPHICS,
     PG_CONTROLS,
     PG_EXTRA,
+    PG_CHEATS,
     PG_BIND_KB,
     PG_BIND_PAD,
     PG_SAVE,
     PG_LOAD
 };
 
-#define PC_PAUSE_MAX_ROWS 14
+#define PC_PAUSE_MAX_ROWS 16
 #define PC_PAUSE_GRID_COLUMNS 3 /* PG_SAVE and PG_LOAD: a row is a slot of a grid */
 #define PC_PAUSE_LABEL_MAX 32
 #define PC_PAUSE_VALUE_MAX 64 /* a bindings row: "Z, LCtrl, Space, Return" */

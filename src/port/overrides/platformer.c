@@ -53,6 +53,7 @@
  * All overrides are registered unconditionally and are pure passthroughs when
  * the knob is off (vanilla stays byte-identical). */
 #include "common/state_parts.h"
+#include "port/cheats.h"
 #include "port/config.h"
 #include "port/port_internal.h"
 #include <strings.h>
@@ -620,32 +621,17 @@ void native_pf_longjump(M68KCtx *ctx) {
  * original guest body and give back half (light) or all (none) of it — the
  * body's anim/SFX/state side effects stay untouched. Independent of the
  * platformer knob (it's an accessibility option for vanilla physics too). */
-static int fall_dmg_mode(void) /* 0 = vanilla, 1 = light, 2 = none */
-{
-    char buf[16];
-    if (!pc_cfg_show("fall_damage", buf, sizeof buf, NULL) || !buf[0]) {
-        return 0;
-    }
-    if (!strcasecmp(buf, "light")) {
-        return 1;
-    }
-    if (!strcasecmp(buf, "none")) {
-        return 2;
-    }
-    return 0;
-}
-
 static void fall_dmg_scale(M68KCtx *ctx, int mode, uint16_t energy_before) {
     int dmg = (int16_t)(energy_before - (uint16_t)MR16(0x1Cu));
     if (dmg <= 0) {
         return; /* no damage (or a refill) */
     }
-    int keep = (mode == 1) ? (dmg + 1) / 2 : 0;
+    int keep = (mode == PC_FALL_DAMAGE_LIGHT) ? (dmg + 1) / 2 : 0;
     MW16(0x1Cu, (uint16_t)(energy_before - keep));
 }
 
 void native_pf_landing_impact(M68KCtx *ctx) {
-    int mode = fall_dmg_mode();
+    int mode = pc_cheat_fall_damage();
     uint16_t before = MR16(0x1Cu);
     rt_call(ctx, ctx->image, 0x00579F86u);
     if (mode) {
@@ -655,7 +641,7 @@ void native_pf_landing_impact(M68KCtx *ctx) {
 
 /* ── JUMP trigger: wraps the per-frame terrain pass $57A934 ───────────────── */
 void native_pf_collision(M68KCtx *ctx) {
-    int dmg_mode = fall_dmg_mode();
+    int dmg_mode = pc_cheat_fall_damage();
     uint16_t energy_before = MR16(0x1Cu);
     rt_call(ctx, ctx->image, 0x0057A934u);
     if (dmg_mode) {

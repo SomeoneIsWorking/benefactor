@@ -10,14 +10,15 @@
  *              MENU / QUIT TO DESKTOP
  *   SAVE and LOAD — the save slots (port/save_states.h) as a grid of pictures.
  *   OPTIONS  — game speed, jump physics, free-cam, and links to the GRAPHICS,
- *              CONTROLS and EXTRA submenus. Every change is applied LIVE and
+ *              CONTROLS, CHEATS and EXTRA submenus. Every change is applied LIVE and
  *              persisted to benefactor.json (pc_cfg_persist).
  *   GRAPHICS — renderer, aspect ratio, fullscreen, plus the GPU EFFECTS
  *              toggles (AMBIENT DARKNESS / DROP SHADOW), which are greyed out
  *              unless the HARDWARE renderer is active.
  *   CONTROLS — interact range, modern controls per device, links to the two
  *              bindings pages.
- *   EXTRA    — skip intro, unlock all levels, fall damage.
+ *   CHEATS   — skip level, invincible, fall damage, unlock all levels (cheats.c).
+ *   EXTRA    — skip intro, update check.
  *   BINDINGS — one page per device (keyboard / controller). Selecting a row
  *              enters CAPTURE: the next key/button pressed on that device
  *              becomes the binding (single key; chords stay JSON-editable).
@@ -41,6 +42,7 @@
                            * g_enter_gameplay / g_gameplay_entry macros */
 #include "common/log.h"
 #include "engine/hw.h"
+#include "port/cheats.h"
 #include "port/config.h"
 #include "port/input.h"
 #include "port/launcher_host.h"
@@ -78,6 +80,7 @@ enum {
     OPT_LOAD,
     OPT_OPTIONS,
     OPT_RETRY,
+    OPT_SKIP_LEVEL,
     OPT_EXIT_TO_MENU,
     OPT_QUIT,
     NUM_MAIN
@@ -91,6 +94,7 @@ enum {
     OO_PHYSICS,
     OO_FREECAM,
     OO_CONTROLS,
+    OO_CHEATS,
     OO_EXTRA,
     OO_BACK,
     OO_QUIT
@@ -101,14 +105,14 @@ enum { RR_RENDERER = 0, RR_ASPECT, RR_FULLSCREEN, RR_AMBIENT, RR_SHADOW, RR_BACK
 /* CONTROLS-page row ids (input/binding settings, grouped out of OPTIONS). */
 enum { CT_INTERACT = 0, CT_MODERN_KB, CT_MODERN_PAD, CT_BIND_KB, CT_BIND_PAD, CT_BACK };
 /* EXTRA-page row ids. */
-enum { EX_SKIP_INTRO = 0, EX_UNLOCK_ALL, EX_FALL_DMG, EX_UPDATE, EX_BACK };
+enum { EX_SKIP_INTRO = 0, EX_UPDATE, EX_BACK };
 
 /* Bindings capture: which device/action the next press is assigned to. */
 static int s_capture = 0, s_capture_dev = 0, s_capture_action = 0;
 
 /* Deferred action — applied at the top of the next pc_step() so we never
  * tear down the coroutine while we're inside its yield handler. */
-enum { ACT_NONE = 0, ACT_RESUME, ACT_RETRY, ACT_EXIT_TO_MENU, ACT_QUIT };
+enum { ACT_NONE = 0, ACT_RESUME, ACT_RETRY, ACT_SKIP_LEVEL, ACT_EXIT_TO_MENU, ACT_QUIT };
 static int s_pending_action = ACT_NONE;
 
 int pc_pause_active(void) {
@@ -147,7 +151,7 @@ void pc_pause_open_options(void) {
  * DROP row: dropping the carried item/man is always interact+Down. The hop and
  * drop ACTIONS still exist for JSON power users but get no menu row and no
  * defaults. Last row is BACK (action = -1). */
-static int bind_rows(int dev, int *actions /* >= 14 */) {
+static int bind_rows(int dev, int *actions /* >= PC_PAUSE_MAX_ROWS */) {
     int n = 0;
     int modern = (dev == PI_DEV_PAD) ? pc_modern_pad() : pc_modern_kb();
     actions[n++] = PI_LEFT;
@@ -164,7 +168,8 @@ static int bind_rows(int dev, int *actions /* >= 14 */) {
     actions[n++] = PI_STATE_SAVE;
     actions[n++] = PI_STATE_LOAD;
     actions[n++] = PI_FREECAM; /* free-cam toggle */
-    actions[n++] = -1;         /* BACK */
+    actions[n++] = PI_SKIP_LEVEL;
+    actions[n++] = -1; /* BACK */
     return n;
 }
 
@@ -178,7 +183,7 @@ static const char *bind_row_label(int dev, int action) {
 
 /* OPTIONS-page rows, built per mode: there is no MAIN page outside gameplay, so
  * title mode also has that page's SAVE STATE, LOAD STATE and QUIT. */
-static int options_rows(int *rows /* >= 14 */) {
+static int options_rows(int *rows /* >= PC_PAUSE_MAX_ROWS */) {
     int n = 0;
     if (s_title_mode) {
         rows[n++] = OO_SAVE;
@@ -189,6 +194,7 @@ static int options_rows(int *rows /* >= 14 */) {
     rows[n++] = OO_PHYSICS;
     rows[n++] = OO_FREECAM;
     rows[n++] = OO_CONTROLS;
+    rows[n++] = OO_CHEATS;
     rows[n++] = OO_EXTRA;
     rows[n++] = OO_BACK;
     if (s_title_mode) {
@@ -221,18 +227,16 @@ static int controls_rows(int *rows /* >= 8 */) {
     return n;
 }
 
-static int extra_rows(int *rows /* >= 14 */) {
+static int extra_rows(int *rows /* >= PC_PAUSE_MAX_ROWS */) {
     int n = 0;
     rows[n++] = EX_SKIP_INTRO;
-    rows[n++] = EX_UNLOCK_ALL;
-    rows[n++] = EX_FALL_DMG;
     rows[n++] = EX_UPDATE;
     rows[n++] = EX_BACK;
     return n;
 }
 
 static int page_rows(int page) {
-    int acts[14];
+    int acts[PC_PAUSE_MAX_ROWS];
     switch (page) {
     case PG_MAIN:
         return NUM_MAIN;
@@ -244,6 +248,8 @@ static int page_rows(int page) {
         return controls_rows(acts);
     case PG_EXTRA:
         return extra_rows(acts);
+    case PG_CHEATS:
+        return pc_cheats_page_count();
     case PG_SAVE:
     case PG_LOAD:
         return PC_STATE_SLOTS;
@@ -422,7 +428,7 @@ static void bool_knob_toggle(const char *key) {
 /* Cycle an OPTIONS row's value by `dir` (+1 right/select, -1 left). */
 static void options_cycle(int row, int dir) {
     switch (row) {
-    /* OO_GRAPHICS / OO_CONTROLS / OO_EXTRA are submenu links (entered on
+    /* OO_GRAPHICS / OO_CONTROLS / OO_CHEATS / OO_EXTRA are submenu links (entered on
      * select), not value cycles. */
     case OO_SPEED:
         speed_set(speed_index() + dir);
@@ -456,42 +462,10 @@ static void controls_cycle(int row, int dir) {
     }
 }
 
-/* Fall damage: vanilla / light (half) / none — consumed by the $579F86 +
- * terrain-pass wrappers in src/port/overrides/platformer.c. */
-#define NUM_FALL_DMG 3
-static const char *k_fall_dmg_vals[NUM_FALL_DMG] = {"vanilla", "light", "none"};
-static const char *k_fall_dmg_labels[NUM_FALL_DMG] = {"VANILLA", "LIGHT", "NONE"};
-
-static int fall_dmg_index(void) {
-    char buf[16];
-    if (!pc_cfg_show("fall_damage", buf, sizeof buf, NULL) || !buf[0]) {
-        return 0;
-    }
-    for (int i = 1; i < NUM_FALL_DMG; i++) {
-        if (!strcasecmp(buf, k_fall_dmg_vals[i])) {
-            return i;
-        }
-    }
-    return 0;
-}
-
-static void fall_dmg_set(int idx) {
-    char json[16];
-    snprintf(json, sizeof json, "\"%s\"",
-             k_fall_dmg_vals[(idx % NUM_FALL_DMG + NUM_FALL_DMG) % NUM_FALL_DMG]);
-    pc_cfg_persist("fall_damage", json);
-}
-
 static void extra_cycle(int row) {
     switch (row) {
     case EX_SKIP_INTRO:
         bool_knob_toggle("skip_intro");
-        break;
-    case EX_UNLOCK_ALL:
-        bool_knob_toggle("unlock_all_levels");
-        break;
-    case EX_FALL_DMG:
-        fall_dmg_set(fall_dmg_index() + 1);
         break;
     case EX_UPDATE:
         if (!pc_launcher_active()) {
@@ -529,75 +503,56 @@ void pc_pause_input_down(void) {
     s_cursor = (s_cursor + 1) % n;
 }
 
-void pc_pause_input_left(void) {
+/* Left/right: change the row's value, or move in the grid of slots. */
+static void cycle_row(int dir) {
     if (!s_paused || s_capture) {
         return;
     }
-    if (s_page == PG_OPTIONS) {
-        int rows[14];
-        int n = options_rows(rows);
-        if (s_cursor < n) {
-            options_cycle(rows[s_cursor], -1);
+    int rows[PC_PAUSE_MAX_ROWS];
+    switch (s_page) {
+    case PG_OPTIONS:
+        if (s_cursor < options_rows(rows)) {
+            options_cycle(rows[s_cursor], dir);
         }
-    } else if (s_page == PG_GRAPHICS) {
-        int rows[14];
-        int n = graphics_rows(rows);
-        if (s_cursor < n) {
-            graphics_cycle(rows[s_cursor], -1);
+        break;
+    case PG_GRAPHICS:
+        if (s_cursor < graphics_rows(rows)) {
+            graphics_cycle(rows[s_cursor], dir);
         }
-    } else if (s_page == PG_CONTROLS) {
-        int rows[14];
-        int n = controls_rows(rows);
-        if (s_cursor < n) {
-            controls_cycle(rows[s_cursor], -1);
+        break;
+    case PG_CONTROLS:
+        if (s_cursor < controls_rows(rows)) {
+            controls_cycle(rows[s_cursor], dir);
         }
-    } else if (s_page == PG_EXTRA) {
-        int rows[14];
-        int n = extra_rows(rows);
-        if (s_cursor < n) {
+        break;
+    case PG_EXTRA:
+        if (s_cursor < extra_rows(rows)) {
             extra_cycle(rows[s_cursor]);
         }
-    } else if (on_slot_page()) {
-        s_cursor = pc_slot_page_move(s_cursor, -1);
+        break;
+    case PG_CHEATS:
+        pc_cheats_page_select(s_cursor, dir);
+        break;
+    case PG_SAVE:
+    case PG_LOAD:
+        s_cursor = pc_slot_page_move(s_cursor, dir);
+        break;
+    default:
+        break;
     }
 }
 
+void pc_pause_input_left(void) {
+    cycle_row(-1);
+}
+
 void pc_pause_input_right(void) {
-    if (!s_paused || s_capture) {
-        return;
-    }
-    if (s_page == PG_OPTIONS) {
-        int rows[14];
-        int n = options_rows(rows);
-        if (s_cursor < n) {
-            options_cycle(rows[s_cursor], +1);
-        }
-    } else if (s_page == PG_GRAPHICS) {
-        int rows[14];
-        int n = graphics_rows(rows);
-        if (s_cursor < n) {
-            graphics_cycle(rows[s_cursor], +1);
-        }
-    } else if (s_page == PG_CONTROLS) {
-        int rows[14];
-        int n = controls_rows(rows);
-        if (s_cursor < n) {
-            controls_cycle(rows[s_cursor], +1);
-        }
-    } else if (s_page == PG_EXTRA) {
-        int rows[14];
-        int n = extra_rows(rows);
-        if (s_cursor < n) {
-            extra_cycle(rows[s_cursor]);
-        }
-    } else if (on_slot_page()) {
-        s_cursor = pc_slot_page_move(s_cursor, +1);
-    }
+    cycle_row(+1);
 }
 
 /* Cursor restore helper: position the OPTIONS cursor on a given row id. */
 static void enter_options_at(int row_id) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = options_rows(rows);
     enter_page(PG_OPTIONS);
     for (int i = 0; i < n; i++) {
@@ -609,7 +564,7 @@ static void enter_options_at(int row_id) {
 }
 
 static void enter_controls_at(int row_id) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = controls_rows(rows);
     enter_page(PG_CONTROLS);
     for (int i = 0; i < n; i++) {
@@ -654,6 +609,11 @@ void pc_pause_input_select(void) {
         case OPT_RETRY:
             s_pending_action = ACT_RETRY;
             break;
+        case OPT_SKIP_LEVEL:
+            if (pc_level_skip_ready()) {
+                s_pending_action = ACT_SKIP_LEVEL;
+            }
+            break;
         case OPT_EXIT_TO_MENU:
             s_pending_action = ACT_EXIT_TO_MENU;
             break;
@@ -663,7 +623,7 @@ void pc_pause_input_select(void) {
         }
         break;
     case PG_OPTIONS: {
-        int rows[14];
+        int rows[PC_PAUSE_MAX_ROWS];
         int n = options_rows(rows);
         if (s_cursor >= n) {
             s_cursor = n - 1;
@@ -680,6 +640,9 @@ void pc_pause_input_select(void) {
             break;
         case OO_CONTROLS:
             enter_page(PG_CONTROLS);
+            break;
+        case OO_CHEATS:
+            enter_page(PG_CHEATS);
             break;
         case OO_EXTRA:
             enter_page(PG_EXTRA);
@@ -702,7 +665,7 @@ void pc_pause_input_select(void) {
         break;
     }
     case PG_GRAPHICS: {
-        int rows[14];
+        int rows[PC_PAUSE_MAX_ROWS];
         int n = graphics_rows(rows);
         if (s_cursor >= n) {
             s_cursor = n - 1;
@@ -715,7 +678,7 @@ void pc_pause_input_select(void) {
         break;
     }
     case PG_CONTROLS: {
-        int rows[14];
+        int rows[PC_PAUSE_MAX_ROWS];
         int n = controls_rows(rows);
         if (s_cursor >= n) {
             s_cursor = n - 1;
@@ -737,7 +700,7 @@ void pc_pause_input_select(void) {
         break;
     }
     case PG_EXTRA: {
-        int rows[14];
+        int rows[PC_PAUSE_MAX_ROWS];
         int n = extra_rows(rows);
         if (s_cursor >= n) {
             s_cursor = n - 1;
@@ -749,6 +712,18 @@ void pc_pause_input_select(void) {
         }
         break;
     }
+    case PG_CHEATS:
+        switch (pc_cheats_page_select(s_cursor, 0)) {
+        case PC_CHEATS_BACK:
+            enter_options_at(OO_CHEATS);
+            break;
+        case PC_CHEATS_SKIP_LEVEL:
+            s_pending_action = ACT_SKIP_LEVEL;
+            break;
+        default:
+            break;
+        }
+        break;
     case PG_SAVE:
     case PG_LOAD:
         if (pc_slot_page_select(s_cursor, s_page == PG_SAVE)) {
@@ -757,7 +732,7 @@ void pc_pause_input_select(void) {
         break;
     case PG_BIND_KB:
     case PG_BIND_PAD: {
-        int acts[14];
+        int acts[PC_PAUSE_MAX_ROWS];
         int dev = (s_page == PG_BIND_PAD) ? PI_DEV_PAD : PI_DEV_KB;
         int n = bind_rows(dev, acts);
         if (s_cursor >= n) {
@@ -807,6 +782,9 @@ void pc_pause_escape(void) {
         break;
     case PG_CONTROLS:
         enter_options_at(OO_CONTROLS);
+        break;
+    case PG_CHEATS:
+        enter_options_at(OO_CHEATS);
         break;
     case PG_EXTRA:
         enter_options_at(OO_EXTRA);
@@ -906,6 +884,10 @@ void pc_pause_tick(void) {
         s_paused = 0;
         do_retry_current_level();
         break;
+    case ACT_SKIP_LEVEL:
+        s_paused = 0;
+        pc_level_skip();
+        break;
     case ACT_EXIT_TO_MENU:
         s_paused = 0;
         pc_request_cold_restart();
@@ -936,19 +918,20 @@ static void view_title(PcPauseView *view, const char *title) {
 
 static int build_main(PcPauseView *view) {
     static const char *k_main_labels[NUM_MAIN] = {
-        "RESUME", "SAVE STATE",        "LOAD STATE",      "OPTIONS",
-        "RETRY",  "EXIT TO MAIN MENU", "QUIT TO DESKTOP",
+        "RESUME", "SAVE STATE", "LOAD STATE",        "OPTIONS",
+        "RETRY",  "SKIP LEVEL", "EXIT TO MAIN MENU", "QUIT TO DESKTOP",
     };
     view_title(view, "PAUSED");
     for (int i = 0; i < NUM_MAIN; i++) {
         view_row(&view->rows[i], k_main_labels[i], NULL);
         view->rows[i].submenu = i == OPT_SAVE || i == OPT_LOAD || i == OPT_OPTIONS;
     }
+    view->rows[OPT_SKIP_LEVEL].disabled = !pc_level_skip_ready();
     return NUM_MAIN;
 }
 
 static int build_options(PcPauseView *view) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = options_rows(rows);
     view_title(view, "OPTIONS");
     for (int i = 0; i < n; i++) {
@@ -980,6 +963,10 @@ static int build_options(PcPauseView *view) {
             view_row(row, "CONTROLS", NULL);
             row->submenu = 1;
             break;
+        case OO_CHEATS:
+            view_row(row, "CHEATS", NULL);
+            row->submenu = 1;
+            break;
         case OO_EXTRA:
             view_row(row, "EXTRA", NULL);
             row->submenu = 1;
@@ -996,7 +983,7 @@ static int build_options(PcPauseView *view) {
 }
 
 static int build_graphics(PcPauseView *view) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = graphics_rows(rows);
     const int hw = hardware_active();
     view_title(view, "GRAPHICS");
@@ -1029,7 +1016,7 @@ static int build_graphics(PcPauseView *view) {
 }
 
 static int build_controls(PcPauseView *view) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = controls_rows(rows);
     view_title(view, "CONTROLS");
     for (int i = 0; i < n; i++) {
@@ -1068,7 +1055,7 @@ static int build_controls(PcPauseView *view) {
 }
 
 static int build_extra(PcPauseView *view) {
-    int rows[14];
+    int rows[PC_PAUSE_MAX_ROWS];
     int n = extra_rows(rows);
     view_title(view, "EXTRA");
     for (int i = 0; i < n; i++) {
@@ -1076,12 +1063,6 @@ static int build_extra(PcPauseView *view) {
         switch (rows[i]) {
         case EX_SKIP_INTRO:
             view_row(row, "SKIP INTRO", pc_cfg_bool("skip_intro", 0) ? "ON" : "OFF");
-            break;
-        case EX_UNLOCK_ALL:
-            view_row(row, "UNLOCK ALL LEVELS", pc_cfg_bool("unlock_all_levels", 0) ? "ON" : "OFF");
-            break;
-        case EX_FALL_DMG:
-            view_row(row, "FALL DAMAGE", k_fall_dmg_labels[fall_dmg_index()]);
             break;
         case EX_UPDATE: {
             const PcUpdateState state = pc_update_state();
@@ -1113,7 +1094,7 @@ static int build_extra(PcPauseView *view) {
  * prompt in place of its current binding. */
 static int build_bindings(PcPauseView *view) {
     int dev = (s_page == PG_BIND_PAD) ? PI_DEV_PAD : PI_DEV_KB;
-    int acts[14];
+    int acts[PC_PAUSE_MAX_ROWS];
     int n = bind_rows(dev, acts);
     view_title(view, dev == PI_DEV_PAD ? "CONTROLLER BINDINGS" : "KEYBOARD BINDINGS");
     pc_input_load();
@@ -1156,6 +1137,10 @@ int pc_pause_view_build(PcPauseView *view) {
         break;
     case PG_EXTRA:
         view->row_count = build_extra(view);
+        break;
+    case PG_CHEATS:
+        view_title(view, "CHEATS");
+        view->row_count = pc_cheats_page_rows(view->rows);
         break;
     case PG_SAVE:
     case PG_LOAD:

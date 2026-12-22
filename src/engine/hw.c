@@ -9,6 +9,7 @@
 #include "engine/frame_pacer.h"
 #include "engine/hw_private.h"
 #include "engine/hw_testrun.h"
+#include "port/cheats.h"
 #include "port/control/input_script.h"
 #include "port/frame_accounting.h"
 #include "port/frame_signature.h"
@@ -771,6 +772,12 @@ static void apply_bound_input(void) {
         }
         prev_save = save;
         prev_load = load;
+        static int prev_skip = 0;
+        const int skip = pc_input_active(PI_SKIP_LEVEL);
+        if (skip && !prev_skip) {
+            pc_level_skip();
+        }
+        prev_skip = skip;
         if (pc_freecam_active()) {
             s_joy_left = s_joy_right = s_joy_up = s_joy_down = 0;
             s_hop = s_interact = s_drop = 0;
@@ -914,21 +921,6 @@ void hw_handle_key(int sym, int down) {
     pc_input_load();
     pc_input_key(sym, down);
     apply_bound_input();
-
-    switch (sym) {
-    case SDLK_L: /* debug: force LEVEL COMPLETE (the teleport win) */
-        if (down) {
-            pc_debug_complete_level();
-        }
-        break;
-    case SDLK_O: /* debug: force GAME OVER (death) */
-        if (down) {
-            pc_debug_game_over();
-        }
-        break;
-    default:
-        break;
-    }
 }
 /* ─────────────────────────────────────────────────────────────────────────── */
 /* Game controllers (hot-pluggable) + widescreen mode                          */

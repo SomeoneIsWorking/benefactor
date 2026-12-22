@@ -61,9 +61,9 @@ int pc_loadstate(const char *path);
 /* When set, pc_run skips host-rate pacing (harness drives stepping itself). */
 void pc_set_harness_mode(int on);
 
-/* Debug helpers (gameplay only). complete_level = the teleport WIN (sets the
- * $586928 win flag the object loop tests); game_over = death (bit15 of $10AC). */
-void pc_debug_complete_level(void);
+/* Gameplay only. complete_level = win the running level, as its exit does (players
+ * reach it as SKIP LEVEL, port/cheats.h); game_over = death, for tests. */
+void pc_complete_level(void);
 void pc_debug_game_over(void);
 
 /* ── Level / world layout & names — SINGLE SOURCE OF TRUTH ───────────────────

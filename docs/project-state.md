@@ -44,7 +44,7 @@ the reporter's entry route, but the general sweep does not need it.
 | S012 | Native boot and disk/decompression owners remove Amiga startup and floppy waits | partial | S005 | G002 |
 | S013 | Free camera pans in real time or while paused | partial | S005, S011; the on-screen camera control sends the same free-camera edge as the keyboard, and under the vanilla renderer the existing refusal explains that the software or hardware renderer is required (verified on the emulator) | G002 |
 | S014 | Easy, Normal, and Hard selection is restored in the main menu | partial | S005 | G002 |
-| S015 | Skip intro, unlock all levels, and reduced/disabled fall damage are configurable | partial | S005 | G002 |
+| S015 | Skip intro is an option; skipping a level, invincibility, reduced or no fall damage and unlocking all levels are on one CHEATS page | partial | S005; plan 0060, issue 0059: shown on Linux | G002 |
 | S016 | Pickup and interaction reach can be extended independently of control scheme | partial | S005 | G002 |
 | S017 | Savestates, direct level entry, headless driving, profiling, and runtime probes support development | partial | S020; plan 0046, issue 0010 | G002 |
 | S018 | Player-facing save slots provide names, timestamps, and screenshot previews | partial | S017; plan 0046: verified on Linux and in the browser; macOS, Windows and Android not run | G002 |

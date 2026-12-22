@@ -133,7 +133,7 @@ void pc_music_tick(void);
  * level-6 music ISR at its per-screen rate and renders this frame's audio. Used
  * identically by pc_run (standalone) and the harness STEP_PC — no behavioural
  * difference between the two. */
-/* Debug: force LEVEL COMPLETE (the teleport win). The win is gated by bit5 of
+/* Force LEVEL COMPLETE (the teleport win). The win is gated by bit5 of
  * the $10AC(a5) flags byte ($0057FEBE bit5 = 0x20): the per-level main loop at
  * $5770F8 reaches `$5771DE: btst #5,$10ac; bne $5771FE`, which falls into the
  * level-complete sequence at $577218 (the LEVEL COMPLETE banner, then stop
@@ -141,7 +141,7 @@ void pc_music_tick(void);
  * makes the next main-loop pass take the win exactly as the real teleport-out
  * would. The last level's own exit also sets $3C ($5799DE), which sends the win
  * to the ending instead of a level 61. */
-void pc_debug_complete_level(void) {
+void pc_complete_level(void) {
     if (!g_gameplay_active || !g_mem) {
         return;
     }

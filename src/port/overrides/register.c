@@ -123,6 +123,7 @@ void pc_register_overrides(void) {
      * decisions. $578C3E is the end-of-level trigger (game-over vs next level). */
     rt_register_override_gp(0x00578C3Eu, native_end_of_level);
     level_complete_register();
+    invincible_register();
     boot_state_parts();
     player_command_state_parts();
     gameplay_state_parts();
