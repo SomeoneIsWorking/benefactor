@@ -5,6 +5,7 @@
  * and setup_flow applies the shipped disk identity before publishing. */
 #include "platform/desktop_setup.h"
 
+#include "platform/disk_identity.h"
 #include "platform/setup_flow.h"
 
 #include "common/log.h"
@@ -99,6 +100,20 @@ void publish(const char **disks, const std::array<std::string, 3> &chosen) {
 
 } // namespace
 
+extern "C" int desktop_named_disks(const char *const *named, const char **disks) {
+    std::array<std::filesystem::path, 3> paths;
+    for (std::size_t index = 0; index < paths.size(); ++index) {
+        paths[index] = named[index] != nullptr ? named[index] : "";
+    }
+    std::string error;
+    if (!benefactor::platform::arrange_set(paths, error)) {
+        benefactor_log_write(BENEFACTOR_LOG_ERROR, "setup", "%s", error.c_str());
+        return 0;
+    }
+    publish(disks, {paths[0].string(), paths[1].string(), paths[2].string()});
+    return 1;
+}
+
 extern "C" int desktop_setup_disks(const char **disks, int capacity) {
     if (disks == nullptr || capacity < 3 || !SDL_Init(SDL_INIT_VIDEO)) {
         return 0;
@@ -108,7 +123,7 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity) {
         return 0;
     }
 
-    const auto store_root = *directory;
+    const auto &store_root = *directory;
     std::array<std::filesystem::path, 3> committed;
     std::string error;
     if (benefactor::platform::committed_disks(store_root, committed, error)) {

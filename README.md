@@ -1,5 +1,10 @@
 # Benefactor — native PC and Android port
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+**To play:** download a [release](https://github.com/SomeoneIsWorking/benefactor/releases/latest) and give it
+your own images of the game's three disks, `Disk.1`, `Disk.2` and `Disk.3`, the first time it starts.
+
 This repository is an in-progress native/interpreter port of *Benefactor* (1994,
 Digital Illusions/Psygnosis). The intended product keeps its established native
 disk, hardware, renderer, audio, input, UI, and enhancement owners while

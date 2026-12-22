@@ -1,0 +1,166 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Benefactor",
+  "repo": "SomeoneIsWorking/benefactor",
+  "inputs": [
+    {
+      "id": "disk1",
+      "label": "Disk 1",
+      "help": "Your own image of Benefactor's first disk, usually named Disk.1 (1,003,520 bytes).",
+      "role": "disc",
+      "formats": [{ "type": "file" }],
+      "dumps": [{ "name": "Disk 1", "size": 1003520, "crc32": "97dd4424" }]
+    },
+    {
+      "id": "disk2",
+      "label": "Disk 2",
+      "help": "Usually named Disk.2.",
+      "role": "disc",
+      "formats": [{ "type": "file" }],
+      "dumps": [{ "name": "Disk 2", "size": 1003520, "crc32": "b4351245" }]
+    },
+    {
+      "id": "disk3",
+      "label": "Disk 3",
+      "help": "Usually named Disk.3.",
+      "role": "disc",
+      "formats": [{ "type": "file" }],
+      "dumps": [{ "name": "Disk 3", "size": 1003520, "crc32": "f3c54b24" }]
+    }
+  ],
+  "start": {
+    "program": ["benefactor-pc.exe", "Benefactor.app", "Benefactor-x86_64.AppImage"],
+    "args": ["--disk1={input:disk1}", "--disk2={input:disk2}", "--disk3={input:disk3}"]
+  },
+  "config": [
+    { "id": "main", "format": "json", "file": [{ "path": "{data}/benefactor/benefactor.json" }] }
+  ],
+  "saves": [
+    "{data}/benefactor/profile.json",
+    "{data}/benefactor/states",
+    "{data}/benefactor/benefactor.json"
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}/benefactor/states" }],
+    "logs": [{ "path": "{data}/benefactor" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Saved States", "help": "Your save slots.", "open": "saves" }
+  ],
+  "exit_codes": {
+    "3": "Those aren't the three disks of Benefactor this game needs. Pick Disk 1, Disk 2 and Disk 3 again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Full screen", "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "false" } },
+        { "label": "On", "set": { "fullscreen": "true" } }
+      ],
+      "defaults": { "fullscreen": "false" }
+    },
+    {
+      "id": "aspect", "label": "Picture shape", "group": "Picture",
+      "help": "Automatic shows as much of the level as your window or screen has room for, ultrawide included.",
+      "choices": [
+        { "label": "Automatic", "set": { "widescreen_mode": "\"auto\"" } },
+        { "label": "16:9", "set": { "widescreen_mode": "\"16:9\"" } },
+        { "label": "Original 4:3", "set": { "widescreen_mode": "\"disabled\"" } }
+      ],
+      "defaults": { "widescreen_mode": "\"auto\"" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Picture",
+      "help": "Hardware moves smoothly at your screen's refresh rate and has shadows. Original draws the picture as the Amiga did.",
+      "choices": [
+        { "label": "Hardware", "set": { "renderer": "\"benren\"", "present": "\"vulkan\"" } },
+        { "label": "Software", "set": { "renderer": "\"benren\"", "present": "\"sdl\"" } },
+        { "label": "Original", "set": { "renderer": "\"vanilla\"", "present": "\"sdl\"" } }
+      ],
+      "defaults": { "renderer": "\"benren\"", "present": "\"vulkan\"" }
+    },
+    {
+      "id": "shadows", "label": "Drop shadows", "group": "Picture",
+      "choices": [
+        { "label": "On", "set": { "fx_shadow": "true" } },
+        { "label": "Off", "set": { "fx_shadow": "false" } }
+      ],
+      "defaults": { "fx_shadow": "true", "present": "\"vulkan\"" },
+      "when": { "present": "\"vulkan\"" }
+    },
+    {
+      "id": "ambient", "label": "Ambient darkness", "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "fx_ambient": "false" } },
+        { "label": "On", "set": { "fx_ambient": "true" } }
+      ],
+      "defaults": { "fx_ambient": "false", "present": "\"vulkan\"" },
+      "when": { "present": "\"vulkan\"" }
+    },
+    {
+      "id": "modern_controller", "label": "Modern controls on the controller", "group": "Controls",
+      "help": "A button of its own for picking up and using things. Up climbs and enters doors, the jump button hops and jumps.",
+      "choices": [
+        { "label": "Off", "set": { "modern_controls_controller": "false" } },
+        { "label": "On", "set": { "modern_controls_controller": "true" } }
+      ],
+      "defaults": { "modern_controls_controller": "false" }
+    },
+    {
+      "id": "modern_keyboard", "label": "Modern controls on the keyboard", "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "modern_controls_keyboard": "false" } },
+        { "label": "On", "set": { "modern_controls_keyboard": "true" } }
+      ],
+      "defaults": { "modern_controls_keyboard": "false" }
+    },
+    {
+      "id": "speed", "label": "Game speed", "group": "Game",
+      "help": "The music keeps its own speed.",
+      "choices": [
+        { "label": "Normal", "set": { "game_speed": "\"normal\"" } },
+        { "label": "Turbo (1.2x)", "set": { "game_speed": "\"turbo\"" } },
+        { "label": "Hyper (1.5x)", "set": { "game_speed": "\"hyper\"" } }
+      ],
+      "defaults": { "game_speed": "\"normal\"" }
+    },
+    {
+      "id": "jumps", "label": "Jump physics", "group": "Game",
+      "help": "Platformer lets you steer in the air and jump higher the longer you hold the button.",
+      "choices": [
+        { "label": "Classic", "set": { "platformer_physics": "false" } },
+        { "label": "Platformer", "set": { "platformer_physics": "true" } }
+      ],
+      "defaults": { "platformer_physics": "false" }
+    },
+    {
+      "id": "fall_damage", "label": "Fall damage", "group": "Game",
+      "choices": [
+        { "label": "Original", "set": { "fall_damage": "\"vanilla\"" } },
+        { "label": "Light", "set": { "fall_damage": "\"light\"" } },
+        { "label": "None", "set": { "fall_damage": "\"none\"" } }
+      ],
+      "defaults": { "fall_damage": "\"vanilla\"" }
+    },
+    {
+      "id": "unlock", "label": "Unlock all levels", "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "unlock_all_levels": "false" } },
+        { "label": "On", "set": { "unlock_all_levels": "true" } }
+      ],
+      "defaults": { "unlock_all_levels": "false" }
+    },
+    {
+      "id": "skip_intro", "label": "Skip the intro", "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "skip_intro": "false" } },
+        { "label": "On", "set": { "skip_intro": "true" } }
+      ],
+      "defaults": { "skip_intro": "false" }
+    }
+  ],
+  "system": {
+    "linux": { "glibc": "2.38" }
+  }
+}

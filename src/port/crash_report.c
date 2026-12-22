@@ -12,7 +12,9 @@
 #include "common/log.h"
 #include "engine/hw.h"
 #include "port/config.h"
+#include "port/launcher_host.h"
 #include "port/project_paths.h"
+#include "port/user_files.h"
 
 #include <signal.h>
 #include <stddef.h>
@@ -149,7 +151,10 @@ int pc_crash_report_install(void) {
      * not have to learn a second way of saying it. Empty means the default
      * beside the rest of the project's scratch output. */
     if (!pc_cfg_string("crash_log", "", s_path, (int)sizeof s_path) || s_path[0] == '\0') {
-        if (!pc_project_path(PC_PROJECT_PATH_SCRATCH_ROOT, "crash.log", s_path, sizeof s_path)) {
+        if (pc_launcher_keeps_files()) {
+            pc_user_file("crash.log", s_path, sizeof s_path);
+        } else if (!pc_project_path(PC_PROJECT_PATH_SCRATCH_ROOT, "crash.log", s_path,
+                                    sizeof s_path)) {
             s_path[0] = '\0';
         }
     }

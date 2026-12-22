@@ -9,6 +9,8 @@ import shutil
 from pathlib import Path
 
 from tools.release_common import (
+    INSTALL_COMPONENT,
+    LAUNCHER_PROFILE,
     ROOT,
     ensure_disk_free,
     refuse,
@@ -50,10 +52,11 @@ def main() -> int:
     environment["DESTDIR"] = str(appdir)
     run(
         "appimage",
-        ["cmake", "--install", str(build), "--prefix", "/usr"],
+        ["cmake", "--install", str(build), "--prefix", "/usr", *INSTALL_COMPONENT],
         environment=environment,
     )
     (appdir / "AppRun").symlink_to("usr/bin/benefactor-pc")
+    shutil.copy2(LAUNCHER_PROFILE, appdir / LAUNCHER_PROFILE.name)
     shutil.copy2(DESKTOP_FILE, appdir / DESKTOP_FILE.name)
     # appimagetool looks for an icon named after the desktop entry's Icon key, so
     # the generated artwork is staged under that name rather than its own.

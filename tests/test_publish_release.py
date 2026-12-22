@@ -21,11 +21,13 @@ class ReleasePublicationTests(unittest.TestCase):
                 if path.suffix in (".zip", ".apk"):
                     with zipfile.ZipFile(path, "w") as archive:
                         if "windows" in name:
-                            archive.writestr("bin/benefactor-pc.exe", b"synthetic")
+                            archive.writestr("benefactor-pc.exe", b"synthetic")
+                            archive.writestr("recomplauncher.json", b"{}")
                         elif "macos" in name:
                             archive.writestr(
                                 "Benefactor.app/Contents/MacOS/Benefactor", b"synthetic"
                             )
+                            archive.writestr("recomplauncher.json", b"{}")
                         else:
                             archive.writestr("lib/arm64-v8a/libmain.so", b"synthetic")
                             archive.writestr("resources.arsc", b"synthetic")
@@ -44,7 +46,17 @@ class ReleasePublicationTests(unittest.TestCase):
             self.assertIn("--fail-on-no-commits", command)
             self.assertIn("Disk.1, Disk.2, and Disk.3", " ".join(command))
             with zipfile.ZipFile(first, "w") as archive:
-                archive.writestr("bin/benefactor-pc.exe", b"synthetic")
+                archive.writestr("benefactor-pc.exe", b"synthetic")
+            with self.assertRaisesRegex(SystemExit, "lacks recomplauncher.json"):
+                publish_release.stage_assets(activity)
+            with zipfile.ZipFile(first, "w") as archive:
+                archive.writestr("benefactor-pc.exe", b"synthetic")
+                archive.writestr("recomplauncher.json", b"{}")
+                archive.writestr("lib/liblucent.a", b"synthetic")
+            with self.assertRaisesRegex(SystemExit, "developer files"):
+                publish_release.stage_assets(activity)
+            with zipfile.ZipFile(first, "w") as archive:
+                archive.writestr("benefactor-pc.exe", b"synthetic")
                 archive.writestr("nested/Disk.1", b"player data")
             with self.assertRaisesRegex(SystemExit, "player-owned entry"):
                 publish_release.stage_assets(activity)

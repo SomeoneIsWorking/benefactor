@@ -9,7 +9,8 @@ extern "C" {
 #endif
 
 /* The path of the file or directory `leaf`. One already in the current directory
- * is used where it is: that is where they were kept up to 0.5.5. Without a
+ * is used where it is: that is where they were kept up to 0.5.5. A launcher that
+ * gave us a folder gets everything there instead (launcher_host.h). Without a
  * user-data directory (Android, which starts in its private storage) it is the
  * current directory too. */
 void pc_user_file(const char *leaf, char *path, size_t capacity);

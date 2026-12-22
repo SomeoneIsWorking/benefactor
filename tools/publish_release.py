@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from tools.paths import ROOT
 from tools.pinned_revisions import require_pinned_revisions
 from tools.product_version import release_tag
-from tools.release_common import ensure_disk_free
+from tools.release_common import LAUNCHER_PROFILE, ensure_disk_free
 
 PACKAGE_NAMES = (
     "Benefactor-windows-x86_64.zip",
@@ -63,6 +63,12 @@ def inspect_archive(path: Path) -> None:
             valid = "Benefactor.app/Contents/MacOS/Benefactor" in names
         else:
             valid = "lib/arm64-v8a/libmain.so" in names and "resources.arsc" in names
+        if path.suffix == ".zip":
+            if LAUNCHER_PROFILE.name not in names:
+                raise SystemExit(f"release: {path.name} lacks {LAUNCHER_PROFILE.name} at its top")
+            developer = [name for name in names if name.startswith(("include/", "lib/"))]
+            if developer:
+                raise SystemExit(f"release: developer files in {path.name}: {developer[0]}")
         if not valid:
             raise SystemExit(f"release: {path.name} lacks its expected product entry")
 

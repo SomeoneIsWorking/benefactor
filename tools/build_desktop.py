@@ -10,7 +10,15 @@ import zipfile
 from pathlib import Path
 
 from tools import draw_app_icon
-from tools.release_common import ROOT, ensure_disk_free, replace_directory, require_runtime, run
+from tools.release_common import (
+    INSTALL_COMPONENT,
+    LAUNCHER_PROFILE,
+    ROOT,
+    ensure_disk_free,
+    replace_directory,
+    require_runtime,
+    run,
+)
 
 WINDOWS_ICON = ROOT / "platforms/windows/benefactor.ico"
 WINDOWS_ICON_FRAME = 256
@@ -68,9 +76,9 @@ def package_windows(build: Path, output: Path) -> None:
     check_windows_icon(executable)
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(install.rglob("*")):
-            if path.is_file():
-                archive.write(path, path.relative_to(install).as_posix())
+        archive.write(LAUNCHER_PROFILE, LAUNCHER_PROFILE.name)
+        for path in sorted(executable.parent.iterdir()):
+            archive.write(path, path.name)
     ensure_disk_free(output.parent, "desktop")
 
 
@@ -84,6 +92,7 @@ def package_macos(build: Path, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix == ".zip":
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.write(LAUNCHER_PROFILE, LAUNCHER_PROFILE.name)
             for path in sorted(app.rglob("*")):
                 if path.is_file():
                     archive.write(path, path.relative_to(app.parent).as_posix())
@@ -111,7 +120,10 @@ def main() -> int:
     run("desktop", ["cmake", "--build", str(build), "--target", "benefactor_product", "--parallel"])
     install = build / "install"
     replace_directory(install)
-    run("desktop", ["cmake", "--install", str(build), "--prefix", str(install)])
+    run(
+        "desktop",
+        ["cmake", "--install", str(build), "--prefix", str(install), *INSTALL_COMPONENT],
+    )
     if args.platform == "windows":
         package_windows(build, args.output.resolve())
     else:

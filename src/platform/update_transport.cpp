@@ -6,6 +6,7 @@
 #include "platform/update_transport.h"
 
 #include "port/config.h"
+#include "port/launcher_host.h"
 #include "port/update_check.h"
 
 extern "C" void platform_update_check_start(void) {
@@ -14,7 +15,7 @@ extern "C" void platform_update_check_start(void) {
         return;
     }
     started = true;
-    if (!pc_cfg_bool("update_check", 1)) {
+    if (pc_launcher_active() || !pc_cfg_bool("update_check", 1)) {
         return;
     }
     pc_update_reset();

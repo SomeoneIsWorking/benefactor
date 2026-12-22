@@ -222,6 +222,11 @@ static const char *cfg_env(const char *key) {
     return getenv(name);
 }
 
+const char *pc_cfg_host_variable(const char *name) {
+    const char *value = getenv(name);
+    return value ? value : "";
+}
+
 static const char *cfg_session(const char *key) {
     for (int i = 0; i < s_over_n; i++) {
         if (!strcmp(s_over[i].key, key)) {

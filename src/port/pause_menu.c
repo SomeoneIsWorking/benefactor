@@ -43,6 +43,7 @@
 #include "engine/hw.h"
 #include "port/config.h"
 #include "port/input.h"
+#include "port/launcher_host.h"
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
 #include "port/save_states.h"
@@ -493,7 +494,9 @@ static void extra_cycle(int row) {
         fall_dmg_set(fall_dmg_index() + 1);
         break;
     case EX_UPDATE:
-        bool_knob_toggle("update_check");
+        if (!pc_launcher_active()) {
+            bool_knob_toggle("update_check");
+        }
         break;
     default:
         break;
@@ -1083,7 +1086,10 @@ static int build_extra(PcPauseView *view) {
         case EX_UPDATE: {
             const PcUpdateState state = pc_update_state();
             const char *value;
-            if (state == PC_UPDATE_AVAILABLE) {
+            if (pc_launcher_active()) {
+                value = "BY LAUNCHER"; /* it brings new versions; we never look */
+                row->disabled = 1;
+            } else if (state == PC_UPDATE_AVAILABLE) {
                 value = pc_update_latest();
             } else if (state == PC_UPDATE_CHECKING) {
                 value = "CHECKING";

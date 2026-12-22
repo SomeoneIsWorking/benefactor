@@ -39,6 +39,13 @@ def replace_directory(path: Path) -> None:
     path.mkdir(parents=True)
 
 
+LAUNCHER_PROFILE = ROOT / "packaging/recomplauncher.json"
+"""Tells RecompLauncher how to set the game up; it is only read from a download."""
+
+INSTALL_COMPONENT = ("--component", "benefactor")
+"""What `cmake --install` is limited to: the game, not the libraries it is built with."""
+
+
 def ensure_disk_free(root: Path, prefix: str) -> None:
     forbidden = sorted(
         path.relative_to(root).as_posix()

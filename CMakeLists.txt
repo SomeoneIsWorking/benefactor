@@ -253,6 +253,7 @@ set(BENEFACTOR_SOURCES
     src/port/save_states.cpp
     src/port/slot_page.c
     src/port/user_files.cpp
+    src/port/launcher_host.cpp
     src/port/state_file.cpp
     src/port/state_history.cpp
     src/port/state_image.cpp
@@ -467,14 +468,18 @@ endif()
 
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     include(GNUInstallDirs)
+    # The packages install this component alone: the libraries we build with
+    # install their headers and archives beside it, which no player needs.
     install(TARGETS benefactor-pc
-        BUNDLE DESTINATION .
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+        BUNDLE DESTINATION . COMPONENT benefactor
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT benefactor)
     install(FILES platforms/freedesktop/io.github.SomeoneIsWorking.benefactor.desktop
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
+        COMPONENT benefactor)
     install(FILES platforms/icons/benefactor.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
-        RENAME io.github.SomeoneIsWorking.benefactor.svg)
+        RENAME io.github.SomeoneIsWorking.benefactor.svg
+        COMPONENT benefactor)
 endif()
 
 add_custom_target(benefactor_product DEPENDS ${BENEFACTOR_PRODUCT_TARGET})

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <utility>
 
 namespace benefactor::platform {
 
@@ -45,6 +46,23 @@ bool validate_set(const std::array<std::filesystem::path, 3> &paths, std::string
             return false;
         }
     }
+    return true;
+}
+
+bool arrange_set(std::array<std::filesystem::path, 3> &paths, std::string &error) {
+    std::array<std::filesystem::path, 3> arranged;
+    for (std::size_t index = 0; index < arranged.size(); ++index) {
+        const auto found = std::ranges::find_if(paths, [&](const std::filesystem::path &path) {
+            std::string reason;
+            return validate_disk(path, index, reason);
+        });
+        if (found == paths.end()) {
+            error = std::string{kDiskNames[index]} + " is not among the files given";
+            return false;
+        }
+        arranged[index] = *found;
+    }
+    paths = std::move(arranged);
     return true;
 }
 

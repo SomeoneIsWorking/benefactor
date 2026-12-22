@@ -18,6 +18,10 @@ namespace benefactor::platform {
  * translation unit has to be told exists and a linker has to resolve. */
 inline constexpr const char *const kDiskNames[3] = {"Disk.1", "Disk.2", "Disk.3"};
 
+/* Put three paths in disk order, whichever order they came in. False, with the
+ * reason, unless they are the three shipped disks. */
+bool arrange_set(std::array<std::filesystem::path, 3> &paths, std::string &error);
+
 /* Validate three paths against the shipped Disk.1-3 identity, in order.
  * Writes a human-readable reason into `error` on failure. Returns true when
  * the set matches. */

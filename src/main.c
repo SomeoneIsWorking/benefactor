@@ -6,6 +6,7 @@
 #include "port/config.h"
 #include "port/control/control_server.h"
 #include "port/crash_report.h"
+#include "port/launcher_host.h"
 #include "port/port.h"
 #ifndef BENEFACTOR_ANDROID
 #include "platform/desktop_setup.h"
@@ -33,6 +34,20 @@ static void handler(int sig) {
     _exit(0);
 }
 
+#ifndef BENEFACTOR_ANDROID
+enum { EXIT_WRONG_DISKS = 3 }; /* packaging/recomplauncher.json explains it to the player */
+
+/* --disk1=PATH to --disk3=PATH, one argument a file. Returns whether it was one. */
+static int named_disk(const char *argument, const char **named) {
+    if (strncmp(argument, "--disk", 6) != 0 || argument[6] < '1' || argument[6] > '3' ||
+        argument[7] != '=') {
+        return 0;
+    }
+    named[argument[6] - '1'] = argument + 8;
+    return 1;
+}
+#endif
+
 int main(int argc, char **argv) {
     const char *disks[4] = {NULL};
     int nd = 0;
@@ -40,6 +55,11 @@ int main(int argc, char **argv) {
     const char *load_path = NULL;
     int headless = 0;
     int http_port = 0;
+#ifndef BENEFACTOR_ANDROID
+    const char *named[3] = {NULL};
+#endif
+
+    pc_launcher_adopt();
 
     /* Accept "--disk Disk.1 [Disk.2] [Disk.3]" or just "Disk.1 [..]".
      * "--level N" skips intro/title/menu and starts directly at level N.
@@ -49,6 +69,11 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--disk")) {
             continue;
         }
+#ifndef BENEFACTOR_ANDROID
+        if (named_disk(argv[i], named)) {
+            continue;
+        }
+#endif
         if (!strcmp(argv[i], "--level") && i + 1 < argc) {
             direct_level = atoi(argv[++i]);
             continue;
@@ -87,6 +112,12 @@ int main(int argc, char **argv) {
 #endif
 
 #ifndef BENEFACTOR_ANDROID
+    if (named[0] || named[1] || named[2]) {
+        if (!desktop_named_disks(named, disks)) {
+            return EXIT_WRONG_DISKS;
+        }
+        nd = 3;
+    }
     if (nd == 0) {
         if (!desktop_setup_disks(disks, 4)) {
             return 1;
@@ -101,6 +132,8 @@ int main(int argc, char **argv) {
                              "  %s [--disk] Disk.1 [Disk.2] [Disk.3] [--level N] [--load path]\n"
                              "     N = 1..60: skip intro/title/menu and start directly at that "
                              "level.\n"
+                             "     --disk1=PATH --disk2=PATH --disk3=PATH: the disks, checked "
+                             "first and taken in any order.\n"
                              "     --load: resume from a savestate immediately after init.\n"
                              "     --http N: open the diagnostic control channel on port N.\n",
                              argv[0]);

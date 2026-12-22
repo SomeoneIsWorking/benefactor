@@ -2,6 +2,7 @@
 
 #include "common/log.h"
 #include "common/version.h"
+#include "port/launcher_host.h"
 
 #include <lucent/platform.h>
 
@@ -16,7 +17,7 @@
 extern "C" void pc_user_file(const char *leaf, char *path, size_t capacity) {
     std::filesystem::path found(leaf);
     std::error_code status;
-    if (!std::filesystem::exists(found, status)) {
+    if (pc_launcher_keeps_files() != 0 || !std::filesystem::exists(found, status)) {
         std::string error;
         const auto directory = lucent::platform::user_data_directory(BENEFACTOR_APP_NAME);
         if (directory && lucent::platform::ensure_user_data_directory(*directory, error)) {

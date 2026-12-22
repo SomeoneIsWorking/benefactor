@@ -35,6 +35,9 @@ void pc_cfg_set(const char *key, const char *val); /* REPL/session override; val
 /* Resolve to a display string + report which source won ("env"/"repl"/"json"/
  * "default"). Returns 1 if a value was found (else *src="default", out=""). */
 int pc_cfg_show(const char *key, char *out, int cap, const char **src);
+/* A variable the program that started the game set under its own name (the
+ * RecompLauncher contract), or "" when it is unset. Never NULL. */
+const char *pc_cfg_host_variable(const char *name);
 /* Persist a knob to the config file (benefactor.json / $BENEFACTOR_CONFIG),
  * creating the file if needed, and apply it live (session layer). `json_val` is
  * the raw JSON token to write: `5`, `true`, `"auto"` (quotes included). */
