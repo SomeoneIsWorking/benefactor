@@ -751,6 +751,7 @@ void native_overlay_loader_reloc(M68KCtx *ctx) {
          * $3330). So effectively: load disk3 → decrunch at $3330 → jmp $3330. */
         overlay_load_credits(); /* shared pure loader (see overlay_load.c) */
         rt_activate_image(ctx, BENEFACTOR_IMAGE_CREDITS);
+        pc_register_wait_idioms(BENEFACTOR_IMAGE_MASK_CREDITS, 0u, (uint32_t)RT_MEM_SIZE);
         /* Flip dispatch to the credits/end-game bank — different bytes at
          * $3330+ than gameplay, so the gpl table mustn't match here. */
         g_pc_screen = PC_SCR_CREDITS;
@@ -759,6 +760,14 @@ void native_overlay_loader_reloc(M68KCtx *ctx) {
                              " entering $3330 with credits bank active\n");
         rt_jump(ctx, ctx->image, 0x00003330u);
         return;
+    }
+    if (ctx->D[0] == 2u) {
+        /* d0=2: back to the title, from the end of the credits. The title is
+         * started afresh by the main thread, which ends this one at its wait. */
+        pc_request_title();
+        for (;;) {
+            hw_vblank_wait();
+        }
     }
     if (ctx->D[0] != 0) {
         benefactor_log_write(BENEFACTOR_LOG_WARNING, "override",

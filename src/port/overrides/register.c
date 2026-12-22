@@ -42,6 +42,8 @@ void pc_register_overrides(void) {
      * title IRQ calls it there to start the game (the path that actually fires). */
     rt_register_override(0x006D714u, native_overlay_loader);
     rt_register_override(0x00000150u, native_overlay_loader_reloc);
+    /* The last level's win ($5773B0) and the credits' end call it too. */
+    rt_register_override_gp(0x00000150u, native_overlay_loader_reloc);
     /* Native port of the title-bank glyph blitter ($0049B6) — the engine's
      * menu-text drawer. Lets us render "LEVEL SELECT" when asked to draw
      * "ENTER PASSWORD" without touching the chip-RAM strings. See

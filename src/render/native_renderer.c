@@ -98,8 +98,9 @@ typedef struct {
  * an implicit bit 8). Calibration shares DDF_TO_X's anchor: the standard DIWSTRT
  * H=$81 (129) lines up with the standard DDFSTRT=$38 first pixel at x=6, so
  * hpos→x subtracts 129-6 = 123. (Gameplay measures DIW [129,448) → x [6,325).) */
-#define DIW_X0(diwstrt) (((int)((diwstrt) & 0xFF)) - 123)
-#define DIW_X1(diwstop) ((((int)((diwstop) & 0xFF)) | 0x100) - 123)
+#define HPOS_LEFT 123 /* lores beam position of screen x 0 */
+#define DIW_X0(diwstrt) (((int)((diwstrt) & 0xFF)) - HPOS_LEFT)
+#define DIW_X1(diwstop) ((((int)((diwstop) & 0xFF)) | 0x100) - HPOS_LEFT)
 
 /* BPL pointer anchor: at `first_line` the indicated plane pointers reset */
 typedef struct {
@@ -203,8 +204,14 @@ static void walk_copper(void) {
 
             /* Map VP → display_y (negative VPs are in invisible top border) */
             int dy = vp - FIRST_VISIBLE;
-            if (dy < 0) {
-                dy = 0;
+            /* Display state is kept per line. What follows a wait in a line's right
+             * half is meant for the next one (the credits change all colours at the
+             * foot of the sky that way). */
+            if ((int)(w1 & w2 & 0xFEu) * 2 - HPOS_LEFT >= HW_DISPLAY_W / 2) {
+                dy++;
+            }
+            if (dy < cur_line) {
+                dy = cur_line;
             }
             int lim = (dy < HW_DISPLAY_H) ? dy : HW_DISPLAY_H;
 

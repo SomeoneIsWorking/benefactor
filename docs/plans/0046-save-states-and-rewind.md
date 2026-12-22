@@ -45,5 +45,5 @@ waiting one, and the thread is started again outside it.
 
 ## Left
 
-- The credits screen, a controller's trigger, and the touch button on a device have not been tried.
+- A controller's trigger and the touch button on a device have not been tried.
 - On the touch screen the slots are reached through the menu.

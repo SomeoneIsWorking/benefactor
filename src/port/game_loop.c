@@ -20,6 +20,7 @@
 #include "runtime/guest_runtime.h"
 #include <pthread.h>
 #include <setjmp.h>
+#include <stdatomic.h>
 
 #ifdef HARNESS_BUILD
 #include "harness/puae_state.h"
@@ -138,10 +139,14 @@ void pc_music_tick(void);
  * level-complete sequence at $577218 (the LEVEL COMPLETE banner, then stop
  * audio at $5772A0, then $5772D6 "wait for fire to continue"). Setting bit5
  * makes the next main-loop pass take the win exactly as the real teleport-out
- * would. */
+ * would. The last level's own exit also sets $3C ($5799DE), which sends the win
+ * to the ending instead of a level 61. */
 void pc_debug_complete_level(void) {
     if (!g_gameplay_active || !g_mem) {
         return;
+    }
+    if (((g_mem[0x20] << 8) | g_mem[0x21]) == 60) {
+        g_mem[0x3C] = 0xFF;
     }
     g_mem[0x0057FEBEu] |= 0x20;
 }
@@ -380,7 +385,17 @@ static void game_thread_run_one_frame(void) {
  * menu's EXIT TO MENU uses, and safe in the same main-thread spot). The window
  * is tracked with its own countdown (mirroring the toast's 160 frames) so an
  * unrelated toast can never arm the skip. */
+static atomic_int s_title_wanted; /* set on the game thread, taken on the main one */
+
+void pc_request_title(void) {
+    atomic_store(&s_title_wanted, 1);
+}
+
 static void pc_credits_skip_tick(void) {
+    if (atomic_exchange(&s_title_wanted, 0)) {
+        pc_request_cold_restart();
+        return;
+    }
     static int prev_fire, confirm_frames;
     int fire = pc_input_active(PI_FIRE);
     int edge = fire && !prev_fire;

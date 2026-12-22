@@ -52,6 +52,7 @@ void native_poster_vblank_poll(M68KCtx *ctx);
 /* overrides/boot.c */
 void native_boot_anim_iterator(M68KCtx *ctx);
 void native_overlay_loader(M68KCtx *ctx);
+void pc_request_title(void); /* start the title again, asked from the game thread */
 void native_overlay_loader_reloc(M68KCtx *ctx);
 void native_overlay_load(void);
 void native_gp_disk_read(M68KCtx *ctx);
