@@ -5,6 +5,8 @@ project(benefactor-port LANGUAGES C CXX)
 # One version for every product surface. The release tag is checked against this
 # file (tools/publish_release.py), Android's versionName is derived from it, and
 # the pause menu prints it, so a release cannot ship two different numbers.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" BENEFACTOR_VERSION_RAW)
 string(STRIP "${BENEFACTOR_VERSION_RAW}" BENEFACTOR_VERSION)
 if(NOT BENEFACTOR_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
