@@ -48,7 +48,7 @@ the reporter's entry route, but the general sweep does not need it.
 | S016 | Pickup and interaction reach can be extended independently of control scheme | partial | S005 | G002 |
 | S017 | Savestates, direct level entry, headless driving, profiling, and runtime probes support development | partial | S020; plan 0046, issue 0010 | G002 |
 | S018 | Player-facing save slots provide names, timestamps, and screenshot previews | partial | S017; plan 0046: verified on Linux and in the browser; macOS, Windows and Android not run | G002 |
-| S019 | Hold-to-rewind restores recent states from a bounded history | partial | S017, S020; plan 0046: verified on Linux and in the browser; no touch button, controller trigger untried | G002 |
+| S019 | Hold-to-rewind restores recent states from a bounded history | partial | S017, S020; plan 0046: verified on Linux and in the browser; touch button and controller trigger untried on a device | G002 |
 | S020 | `shared/amigaport` supplies complete 68000 PC/SR/exception/cycle state and a maintained interpreter owner | partial | Shared runtime tests cover interrupt/RTE and original-subroutine boundaries, the unterminated-override guard, native-continuation image re-authorization, and the retired-instruction trace; the Benefactor disk run boots to the menu and plays, while title conformance and ARM64 gameplay evidence remain open | G001 |
 | S021 | Image-generation-aware execution, overrides, and scoped original calls work across all four address-reusing images | partial | S005; adapter binds image tags/generations, native registrations, interrupt calls, title-owned `GuestCallPolicy` boundaries, unified `rt_call` dispatch with scoped self-suppression, and opaque CPU snapshots; calls and continuations now reject a stale image token, and the host rebinds its context before IRQ delivery; issue 0012 propagates host hand-off exits across nested override calls; four-image runtime evidence remains open | G001, G003 |
 | S022 | Gameplay uses one shared interpreter CPU owner and contains no generated/static execution or direct diagnostic-emulator dependency | partial | S005; the Clang product target links only `amigaport::amigaport`, and an authenticated Disk.1-Disk.3 run reaches `$577000`; title-wide conformance and symbol/build audit remain open | G001, G003 |
@@ -237,10 +237,10 @@ Gap: a run on macOS, Windows and Android.
 
 ### S019 — Rewind
 
-Held, it goes back two frames for each one shown. See
+Held, it goes back two frames for each one shown; on the touch screen the button is under the camera. See
 `docs/plans/0046-save-states-and-rewind.md`.
 
-Gap: a touch button, and a run with a controller.
+Gap: a run with a controller, and the touch button on a phone.
 
 ### S020 — Complete 68000 framework
 

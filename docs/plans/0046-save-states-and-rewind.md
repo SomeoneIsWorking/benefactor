@@ -40,9 +40,10 @@ waiting one, and the thread is started again outside it.
   level loading, level card, level, level complete, next card, death and the card after it.
 - Rewinding to a frame that was also saved gives that frame.
 - The keys save, load and rewind on every one of those screens; in the browser, on the intro.
+- The touch button under the camera rewinds while held, in a level and on its card (a desktop build with the touch controls on).
 - `menu_soak --rounds 12 --headless` passes: retry, exit to menu, win and death.
 
 ## Left
 
-- The credits screen, and a controller's trigger, have not been tried.
-- Touch has no rewind button; the slots are reached through the menu.
+- The credits screen, a controller's trigger, and the touch button on a device have not been tried.
+- On the touch screen the slots are reached through the menu.

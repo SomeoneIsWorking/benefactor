@@ -36,6 +36,7 @@ constexpr std::uint32_t kPause = 1U << 6;
 constexpr std::uint32_t kTurbo = 1U << 7;
 constexpr std::uint32_t kCamera = 1U << 8;
 constexpr std::uint32_t kRoll = 1U << 9;
+constexpr std::uint32_t kRewind = 1U << 10;
 
 std::unique_ptr<touch_ui::Controls> g_controls;
 /* The window's pixel size is not settled on the first frame — a rotating Android
@@ -65,10 +66,12 @@ touch_ui::Config controls_config() {
         {5, touch_ui::Placement::action_primary, "attack", true, kFire},
         {6, touch_ui::Placement::action_secondary, "use", true, kInteract},
         {7, touch_ui::Placement::top_right, "pause", true, kPause},
-        /* Turbo and the camera are not moves, so they stay away from the thumb's
-         * buttons: turbo right under pause, the camera in the other corner. */
+        /* Turbo, rewind and the camera are not moves, so they stay away from the
+         * thumb's buttons: turbo right under pause, the camera in the other
+         * corner with rewind under it, as far left as turbo is right. */
         {8, touch_ui::Placement::shoulder_right, "turbo", true, kTurbo},
         {9, touch_ui::Placement::top_left, "camera", true, kCamera},
+        {11, touch_ui::Placement::shoulder_left, "rewind", true, kRewind},
         /* A thumb cannot find the stick's down diagonal in a hurry. */
         {10, touch_ui::Placement::action_quaternary, "roll", true, kRoll},
     };
@@ -97,6 +100,8 @@ int action_for(std::uint32_t control) {
         return PI_FREECAM; /* an edge on the binding: the toggle owns its state */
     case kRoll:
         return PI_ROLL;
+    case kRewind:
+        return PI_REWIND;
     default:
         return -1;
     }
@@ -226,11 +231,11 @@ extern "C" void touch_controls_present(SDL_Renderer *renderer, SDL_Window *windo
      * While the pause menu is open the menu consumes the D-pad, the action
      * control, and the pause control, and nothing else. The gameplay-only
      * controls are withdrawn rather than left covering the panel: on a narrow
-     * screen the turbo and camera discs sit over its rows, and a menu whose
+     * screen the discs in its corners sit over its rows, and a menu whose
      * values cannot be read is worse than a missing button. */
     std::uint32_t unavailable = pc_modern_touch() ? 0U : kInteract;
     if (pc_pause_active()) {
-        unavailable |= kTurbo | kCamera | kInteract | kRoll;
+        unavailable |= kTurbo | kCamera | kInteract | kRoll | kRewind;
     }
     controls.set_unavailable_actions(unavailable);
     const touch_ui::Geometry geometry = window_geometry(window);

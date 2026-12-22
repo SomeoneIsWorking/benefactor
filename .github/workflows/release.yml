@@ -347,7 +347,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/port-assets
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 245b5ee7a627425888e995e3b5a6370ec03b27b2
+          ref: 140c856630c4717b0f668717128526d9c7e6c426
           path: shared/port-assets
           persist-credentials: false
       - name: Check out pinned shared setup screen
