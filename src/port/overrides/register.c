@@ -223,7 +223,7 @@ void pc_register_overrides(void) {
      * rides the per-frame terrain pass. Knob off = verified passthrough. */
     {
         rt_register_replacement_gp(0x00579D84u, native_pf_hop);
-        rt_register_replacement_gp(0x00579D52u, native_pf_arc); /* abort-arc variants */
+        platformer_register_cut_arcs();
         {
             rt_register_replacement_gp(0x00579A62u, native_pf_lj);
         } /* the LONG JUMP */

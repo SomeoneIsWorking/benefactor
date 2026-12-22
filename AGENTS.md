@@ -192,6 +192,10 @@ resolved paths and aligns them to the pins.
   shows it. The fault is probabilistic, so the default is forty rounds. To
   prove the soak still catches a fault, build the fix-reverted binary outside
   the tree `./run.sh` launches and pass it with `--exe`.
+- `uv run --frozen python -m tools.play_soak` plays random levels with random
+  buttons in every control scheme and fails if the game dies or stops. Run it
+  before a release and after any change to the player's moves; `--level`,
+  `--scheme` and `--seed` repeat one run.
 - The watchdog reports guest PC, active call, last hardware-register read,
   `cop1lc`, and retired tail. `src/port/guest_profile.h` samples hot PCs by
   owner at every custom-chip access and reports them at screen end.

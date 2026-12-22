@@ -145,7 +145,7 @@ int native_wswater_get(int i, int *worldX, int *row, int *col, uint32_t *src);
 int pc_platformer_on(void);
 void native_pf_hop(M68KCtx *ctx);
 void native_pf_longjump(M68KCtx *ctx);
-void native_pf_arc(M68KCtx *ctx);
+void platformer_register_cut_arcs(void);
 void native_pf_lj(M68KCtx *ctx);
 void native_pf_diag(M68KCtx *ctx);
 void native_pf_fall(M68KCtx *ctx);

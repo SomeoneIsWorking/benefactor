@@ -297,6 +297,20 @@ static int phys_dx(M68KCtx *ctx, int x, int y) {
     return dx;
 }
 
+/* Step the player sideways, facing the way they go. The engine works out every
+ * step's sign from the facing ($579AD4), and its terrain pass picks the side to
+ * sweep for walls from it ($57ABC8): a step against the facing makes that sweep
+ * count down from a negative number, 65,000 pixels across and off the map. */
+#define FACES_LEFT (1u << 0)
+#define FACES_RIGHT (1u << 1)
+static void step_x(M68KCtx *ctx, int x, int dx) {
+    ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) | (uint16_t)(int16_t)(x + dx);
+    if (dx) {
+        ctx->D[4] &= ~(FACES_LEFT | FACES_RIGHT);
+        ctx->D[4] |= dx > 0 ? FACES_RIGHT : FACES_LEFT;
+    }
+}
+
 /* Wall feedback: compare this frame's incoming X against the X our previous
  * flight frame emitted — a mismatch means the terrain pass clamped us into a
  * wall; kill the velocity so we don't grind against it. */
@@ -363,7 +377,7 @@ static void flight_rise(M68KCtx *ctx) {
     }
 
     int dx = phys_dx(ctx, x, y);
-    ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) | (uint16_t)(int16_t)(x + dx);
+    step_x(ctx, x, dx);
     s_x_expect = x + dx;
     s_x_expect_valid = 1;
 
@@ -425,7 +439,7 @@ static void flight_fall(M68KCtx *ctx) {
 
     /* Horizontal: the X that vanilla drops (the "h-speed instantly zero" flaw). */
     int dx = phys_dx(ctx, x, y);
-    ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) | (uint16_t)(int16_t)(x + dx);
+    step_x(ctx, x, dx);
     s_x_expect = x + dx;
     s_x_expect_valid = 1;
 }
@@ -562,7 +576,7 @@ static void air_track(M68KCtx *ctx, uint32_t original_address) {
         }
     }
     if (sdx) {
-        ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) | (uint16_t)(int16_t)(x_in + dxv + sdx);
+        step_x(ctx, x_in, dxv + sdx);
     }
 
     if (dxv || sdx) {
@@ -578,8 +592,21 @@ static void air_track(M68KCtx *ctx, uint32_t original_address) {
     (void)state_in;
 }
 
-void native_pf_arc(M68KCtx *ctx) {
-    air_track(ctx, 0x00579D52u);
+/* The six arcs of a long jump whose FIRE was let go early ($579AE0 picks one by
+ * height). Each is a move of its own that the player's state calls, and all end
+ * in one shared body at $579D52. The hook belongs on the six: the shared body is
+ * branched to, so it has no return of its own to run back to. */
+static const uint32_t k_cut_arcs[] = {0x579D00u, 0x579D0Eu, 0x579D1Cu,
+                                      0x579D2Au, 0x579D38u, 0x579D46u};
+
+static void native_pf_cut_arc(M68KCtx *ctx) {
+    air_track(ctx, MR32(ctx->A[5] + 0xF70u));
+}
+
+void platformer_register_cut_arcs(void) {
+    for (size_t i = 0; i < sizeof k_cut_arcs / sizeof k_cut_arcs[0]; i++) {
+        rt_register_replacement_gp(k_cut_arcs[i], native_pf_cut_arc);
+    }
 }
 void native_pf_longjump(M68KCtx *ctx) {
     air_track(ctx, 0x00579DDCu);

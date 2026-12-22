@@ -159,6 +159,8 @@ def start(
     windowed: bool,
     shown: bool = False,
     executable: Path | None = None,
+    arguments: tuple[str, ...] = (),
+    config: Path | None = None,
 ) -> Game:
     disks = list(DISK_NAMES)
     missing = [name for name in disks if not (ROOT / name).exists()]
@@ -183,12 +185,14 @@ def start(
         BENEFACTOR_UNLOCK_ALL_LEVELS="1",
         SDL_AUDIO_DRIVER="dummy",
     )
+    if config is not None:
+        environment["BENEFACTOR_CONFIG"] = str(config)
     command = [str(executable)]
     if not windowed:
         command.append("--headless")
     elif not shown:
         command.append("--hidden")
-    command += ["--disk", *disks]
+    command += [*arguments, "--disk", *disks]
     handle = output.open("w")
     process = subprocess.Popen(
         command, cwd=ROOT, env=environment, stdout=handle, stderr=subprocess.STDOUT
