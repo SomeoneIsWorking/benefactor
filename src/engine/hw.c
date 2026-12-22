@@ -1174,6 +1174,7 @@ void hw_widescreen_refresh(void) {
         } else {
             w = HW_DISPLAY_H * 16 / 9; /* no window yet (init/headless) */
         }
+        w = w < hw_width_43() ? hw_width_43() : w; /* a narrow window letterboxes, never crops */
         break;
     }
     }

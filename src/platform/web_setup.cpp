@@ -48,6 +48,9 @@ void report_status(const char *status) {
 }
 
 void start_game() {
+    /* The setup screen wants a tall canvas and the game a wide one. Before the
+     * game's window exists, because that window takes the canvas's shape. */
+    EM_ASM({ document.getElementById("canvas").classList.add("game"); });
     std::array<const char *, 3> disks{};
     for (std::size_t index = 0; index < g_disk_paths.size(); ++index) {
         disks[index] = g_disk_paths[index].c_str();

@@ -33,6 +33,9 @@
         image-rendering: crisp-edges;
         image-rendering: pixelated;
       }
+      #canvas.game {
+        aspect-ratio: 16 / 9;
+      }
       /* The setup screen is drawn inside the canvas, so this line only reports
          what the canvas cannot: a failed picker, a missing WebGL context, or a
          rejected disk set. */
