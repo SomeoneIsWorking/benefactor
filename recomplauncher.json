@@ -171,6 +171,7 @@
     }
   ],
   "system": {
-    "linux": { "glibc": "2.35" }
+    "linux": { "glibc": "2.35" },
+    "macos": { "version": "13.3" }
   }
 }

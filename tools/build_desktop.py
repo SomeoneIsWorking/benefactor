@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """Build and package the native desktop product for Windows or macOS.
 
-The Windows build is made on Linux with the compiler and libraries that
-target-platform pins. It was made on Windows with MSYS2's GCC until v0.7.1, whose
-code for the 68000's registers was wrong (docs/issues/0062).
+Both take their libraries from target-platform. The Windows build is made on
+Linux, with the compiler that it pins too. It was made on Windows with MSYS2's
+GCC until v0.7.1, whose code for the 68000's registers was wrong (docs/issues/0062).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import plistlib
 import shutil
 import zipfile
 from pathlib import Path
 
-from tools import check_windows_imports, draw_app_icon, target_platform
+from tools import check_macos_app, check_windows_imports, draw_app_icon, target_platform
 from tools.release_common import (
     INSTALL_COMPONENT,
     LAUNCHER_PROFILE,
@@ -28,7 +29,7 @@ from tools.release_common import (
 
 WINDOWS_ICON = ROOT / "platforms/windows/benefactor.ico"
 WINDOWS_ICON_FRAME = 256
-WINDOWS_LIBRARIES = ("SDL3", "zlib", "freetype")
+LIBRARIES = {"windows": ("SDL3", "zlib", "freetype"), "macos": ("SDL3", "freetype")}
 MACOS_ICON_NAME = "Benefactor.icns"
 
 
@@ -95,7 +96,12 @@ def package_macos(build: Path, output: Path) -> None:
     if app is None or not app.is_dir():
         raise SystemExit(f"desktop: macOS build did not produce {build}/Benefactor.app")
     check_macos_icon(app)
+    promised = json.loads(LAUNCHER_PROFILE.read_bytes())["system"]["macos"]["version"]
+    check_macos_app.state_oldest_macos(app, check_macos_app.check(app, promised))
     sign_macos_bundle(app)
+    empty = build / "no-disks"
+    replace_directory(empty)
+    check_macos_app.check_start(app / "Contents/MacOS/Benefactor", empty)
     ensure_disk_free(app, "desktop")
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix == ".zip":
@@ -122,9 +128,7 @@ def main() -> int:
     require_runtime("desktop")
     build = ROOT / "build" / args.platform
     replace_directory(build)
-    definitions = []
-    if args.platform == "windows":
-        definitions = target_platform.definitions("windows", WINDOWS_LIBRARIES)
+    definitions = target_platform.definitions(args.platform, LIBRARIES[args.platform])
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
     run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *definitions])
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]

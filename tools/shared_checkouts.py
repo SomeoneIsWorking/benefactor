@@ -306,7 +306,7 @@ TARGET_PLATFORM = SharedTree(
     candidates=(BESIDE / "shared/target-platform", ROOT / "shared/target-platform"),
     provision=ROOT / "shared/target-platform",
 )
-"""The Windows compiler and libraries. Only the Windows build asks for it."""
+"""The packages' libraries, and the Windows and Linux compiler. Only their builds ask for it."""
 
 
 def vendored_subtrees() -> tuple[Path, ...]:

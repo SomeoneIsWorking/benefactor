@@ -85,8 +85,11 @@ void request_selection(benefactor::platform::SetupDeliver deliver) {
 
 /* The game cannot start and there is no screen to say it on: a player who started
  * it from a folder sees no log, so the reason also gets a box of its own. */
-int cannot_start(const std::string &reason) {
+int cannot_start(const std::string &reason, bool may_show) {
     benefactor_log_write(BENEFACTOR_LOG_ERROR, "setup", "cannot start: %s", reason.c_str());
+    if (!may_show) {
+        return 0;
+    }
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Benefactor cannot start", reason.c_str(),
                              nullptr);
     return 0;
@@ -126,16 +129,16 @@ extern "C" int desktop_named_disks(const char *const *named, const char **disks)
     return 1;
 }
 
-extern "C" int desktop_setup_disks(const char **disks, int capacity) {
+extern "C" int desktop_setup_disks(const char **disks, int capacity, int may_ask) {
     if (disks == nullptr || capacity < 3) {
         return 0;
     }
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        return cannot_start(SDL_GetError());
+        return cannot_start(SDL_GetError(), may_ask != 0);
     }
     const auto directory = user_data_directory();
     if (!directory) {
-        return cannot_start("The folder for its settings and disks could not be made.");
+        return cannot_start("The folder for its settings and disks could not be made.", may_ask != 0);
     }
 
     const auto &store_root = *directory;
@@ -146,10 +149,14 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity) {
         return 1;
     }
 
+    if (may_ask == 0) {
+        return cannot_start("no disks were given and none are set up", false);
+    }
+
     auto flow =
         benefactor::platform::run_setup_flow(request_selection, *directory / "setup", store_root);
     if (!flow.opened) {
-        return cannot_start(flow.error);
+        return cannot_start(flow.error, true);
     }
     if (!flow.ok) {
         return 0;

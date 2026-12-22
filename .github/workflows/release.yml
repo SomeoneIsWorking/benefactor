@@ -15,11 +15,9 @@ permissions:
 
 env:
   BENEFACTOR_LUCENT_DIR: ${{ github.workspace }}/dependencies/lucent
-  # setup-ui resolves RmlUi, and the Freetype checkout it builds when the host
-  # has no font-engine package, from these paths — the same way the pinned
-  # dependency checkouts are named.
+  # setup-ui resolves RmlUi from this path, the same way the pinned dependency
+  # checkouts are named.
   SETUP_UI_RMLUI_DIR: ${{ github.workspace }}/dependencies/RmlUi
-  SETUP_UI_FREETYPE_DIR: ${{ github.workspace }}/dependencies/freetype
 
 jobs:
   windows:
@@ -97,7 +95,6 @@ jobs:
     timeout-minutes: 30
     env:
       BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-      BENEFACTOR_SDL3_DIR: ${{ github.workspace }}/dependencies/SDL3
     steps:
       - name: Check out full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,13 +110,13 @@ jobs:
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
-      - name: Check out pinned SDL3
+      - name: Check out the pinned libraries
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: libsdl-org/SDL
+          repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 147a8ee32dbf9ac02f3794964490687b6bbda1bc
-          path: dependencies/SDL3
+          ref: c2e32e9e1ec3928eec8640de49c63f2b26fff6ee
+          path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,14 +141,6 @@ jobs:
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
           ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
           path: dependencies/RmlUi
-          persist-credentials: false
-      - name: Check out pinned Freetype
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: freetype/freetype
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 42608f77f20749dd6ddc9e0536788eaad70ea4b5
-          path: dependencies/freetype
           persist-credentials: false
       - name: Set up Python and uv
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0

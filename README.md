@@ -24,7 +24,7 @@ game as a program of its own for today's computers and phones. No emulator to se
 | --- | --- | --- |
 | Windows | `Benefactor-windows-x86_64.zip` | 64-bit |
 | Linux | `Benefactor-x86_64.AppImage` | glibc 2.35 or newer (Ubuntu 22.04, Fedora 36) |
-| macOS | `Benefactor-macos-arm64.zip` | Apple Silicon. The app is not notarized: allow it under Privacy & Security the first time |
+| macOS | `Benefactor-macos-arm64.zip` | Apple Silicon, macOS 13.3 or newer. The app is not notarized: allow it under Privacy & Security the first time |
 | Android | `Benefactor-arm64-v8a-release.apk` | 64-bit ARM, Android 5 or newer |
 
 ### The disks

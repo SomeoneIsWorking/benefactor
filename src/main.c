@@ -54,6 +54,7 @@ int main(int argc, char **argv) {
     int direct_level = 0;
     const char *load_path = NULL;
     int headless = 0;
+    int hidden = 0;
     int http_port = 0;
 #ifndef BENEFACTOR_ANDROID
     const char *named[3] = {NULL};
@@ -90,7 +91,7 @@ int main(int argc, char **argv) {
          * and presents, the window just never appears. See
          * present_backend_set_hidden. */
         if (!strcmp(argv[i], "--hidden")) {
-            present_backend_set_hidden(1);
+            hidden = 1;
             continue;
         }
         if (!strcmp(argv[i], "--http") && i + 1 < argc) {
@@ -101,6 +102,7 @@ int main(int argc, char **argv) {
             disks[nd++] = argv[i];
         }
     }
+    present_backend_set_hidden(hidden);
 
 #ifdef BENEFACTOR_ANDROID
     if (nd == 0) {
@@ -119,7 +121,7 @@ int main(int argc, char **argv) {
         nd = 3;
     }
     if (nd == 0) {
-        if (!desktop_setup_disks(disks, 4)) {
+        if (!desktop_setup_disks(disks, 4, !headless && !hidden)) {
             return 1;
         }
         nd = 3;

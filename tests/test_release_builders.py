@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 
-from tools import build_desktop, build_wasm, check_windows_imports
+from tools import build_desktop, build_wasm, check_macos_app, check_windows_imports
 from tools.paths import ROOT, SCRATCH
 from tools.release_common import ensure_disk_free
 
@@ -114,9 +114,14 @@ class ReleaseBuilderTests(unittest.TestCase):
         )
         archive_path = build.parent / "Benefactor-macos-arm64.zip"
         # codesign exists only on macOS; the release job signs the real bundle.
-        with mock.patch.object(build_desktop, "sign_macos_bundle") as sign:
+        with (
+            mock.patch.object(build_desktop, "sign_macos_bundle") as sign,
+            mock.patch.object(check_macos_app, "check", return_value="13.3"),
+            mock.patch.object(check_macos_app, "check_start") as start,
+        ):
             build_desktop.package_macos(build, archive_path)
         sign.assert_called_once()
+        start.assert_called_once()
         with zipfile.ZipFile(archive_path) as archive:
             member = archive.getinfo("Benefactor.app/Contents/MacOS/Benefactor")
             self.assertEqual(archive.read(member), b"synthetic executable")
@@ -124,9 +129,37 @@ class ReleaseBuilderTests(unittest.TestCase):
             self.assertIn("Benefactor.app/Contents/Resources/Benefactor.icns", archive.namelist())
             self.assertIn("recomplauncher.json", archive.namelist())
             self.assertIn("Benefactor.app/", archive.namelist())
+            info = plistlib.loads(archive.read("Benefactor.app/Contents/Info.plist"))
+            self.assertEqual(info["LSMinimumSystemVersion"], "13.3")
             self.assertIn("Benefactor.app/Contents/MacOS/", archive.namelist())
         archive_path.unlink()
         executable.unlink()
+
+    def test_macos_check_names_libraries_only_the_build_machine_has(self) -> None:
+        line = "\t{} (compatibility version 1.0.0, current version 2.0.0)\n"
+        homebrew = "/opt/homebrew/opt/freetype/lib/libfreetype.6.dylib"
+        system = "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+        needed = (homebrew, system, "/usr/lib/libSystem.B.dylib", "@rpath/libown.dylib")
+        listing = "Benefactor:\n" + "".join(line.format(library) for library in needed)
+        foreign = check_macos_app.foreign_libraries
+        self.assertEqual(foreign(listing, {"libown.dylib"}), [homebrew])
+        self.assertEqual(foreign(listing, set()), [homebrew, "@rpath/libown.dylib"])
+        with self.assertRaisesRegex(ValueError, "did not report any"):
+            foreign("Benefactor:\n", set())
+
+    def test_macos_check_reads_the_oldest_system(self) -> None:
+        commands = "      cmd LC_BUILD_VERSION\n platform 1\n    minos 13.3\n      sdk 15.5\n"
+        self.assertEqual(check_macos_app.oldest_macos(commands), "13.3")
+        self.assertLess(check_macos_app.version_key("13.3"), check_macos_app.version_key("15.0"))
+        self.assertEqual(check_macos_app.version_key("14"), check_macos_app.version_key("14.0"))
+
+    def test_macos_check_finds_every_program_in_the_app(self) -> None:
+        app = SCRATCH / "verification" / "macos-check" / "Benefactor.app"
+        (app / "Contents/Frameworks").mkdir(parents=True, exist_ok=True)
+        library = app / "Contents/Frameworks/libown.dylib"
+        library.write_bytes(b"\xcf\xfa\xed\xfe" + bytes(8))
+        (app / "Contents/Info.plist").write_bytes(b"<?xml")
+        self.assertEqual(check_macos_app.programs(app), [library])
 
     def test_wasm_builder_stops_at_runtime_boundary(self) -> None:
         with (
