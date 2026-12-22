@@ -19,6 +19,7 @@
 #include "common/log.h"
 #include "port/config.h"
 #include "port/port.h" /* PC_NUM_LEVELS-style layout accessors */
+#include "port/user_files.h"
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,7 +33,11 @@ static int s_loaded = 0;
 
 static const char *profile_path(void) {
     static char path[1024];
-    pc_cfg_string("profile", "profile.json", path, (int)sizeof path);
+    static char usual[1024];
+    if (!usual[0]) {
+        pc_user_file("profile.json", usual, sizeof usual);
+    }
+    pc_cfg_string("profile", usual, path, (int)sizeof path);
     return path;
 }
 
@@ -89,6 +94,7 @@ static void profile_save(void) {
     }
     fprintf(f, "]\n}\n");
     fclose(f);
+    pc_user_files_written();
 }
 
 int pc_profile_completed(int level) {

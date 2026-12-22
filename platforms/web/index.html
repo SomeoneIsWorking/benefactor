@@ -70,9 +70,9 @@
             return;
           }
           // These bridges install the hooks the product calls — the browser's
-          // file chooser and its network stack — and then the product draws its
-          // own setup screen into the canvas.
-          for (const bridge of ["disk_setup.js", "release_check.js"]) {
+          // file chooser, its network stack, its lasting storage — and then the
+          // product draws its own setup screen into the canvas.
+          for (const bridge of ["disk_setup.js", "release_check.js", "saved_files.js"]) {
             await load(bridge);
           }
           await load("benefactor.js");

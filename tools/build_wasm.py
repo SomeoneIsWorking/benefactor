@@ -41,13 +41,14 @@ def main() -> int:
         if not source.is_file():
             raise SystemExit(f"wasm: required build output is missing: {source}")
         shutil.copy2(source, output / name)
-    # The page and its two bridges to what only a browser can do: the file
-    # chooser and the network stack the update check uses.
+    # The page and its bridges to what only a browser can do: the file
+    # chooser, the network stack the update check uses, and lasting storage.
     for name in (
         "index.html",
         "icon.svg",
         "disk_setup.js",
         "release_check.js",
+        "saved_files.js",
         "isolation.mjs",
         "service-worker.js",
     ):

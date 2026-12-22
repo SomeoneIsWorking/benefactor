@@ -4,6 +4,7 @@
  * parser. */
 #include "port/config.h"
 #include "common/log.h"
+#include "port/user_files.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +20,14 @@ enum {
 
 static const char *cfg_path(void) {
     const char *path = getenv("BENEFACTOR_CONFIG");
-    return (path && *path) ? path : "benefactor.json";
+    if (path && *path) {
+        return path;
+    }
+    static char s_path[1024];
+    if (!s_path[0]) {
+        pc_user_file("benefactor.json", s_path, sizeof s_path);
+    }
+    return s_path;
 }
 
 static BenefactorLogLevel parse_log_level(const char *value) {
@@ -480,6 +488,7 @@ void pc_cfg_persist(const char *key, const char *json_val) {
     if (f) {
         fwrite(out, 1, strlen(out), f);
         fclose(f);
+        pc_user_files_written();
     } else {
         benefactor_log_write(BENEFACTOR_LOG_ERROR, "config", "cannot write %s", path);
     }

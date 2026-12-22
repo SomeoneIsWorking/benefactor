@@ -401,6 +401,7 @@ def main() -> int:
             "--test",
             "tests/web_disk_setup.test.mjs",
             "tests/web_release_check.test.mjs",
+            "tests/web_saved_files.test.mjs",
         ]
     )
     sdl_include_args = _sdl_include_args()

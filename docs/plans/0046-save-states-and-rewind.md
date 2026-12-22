@@ -46,4 +46,3 @@ waiting one, and the thread is started again outside it.
 
 - The credits screen, and a controller's trigger, have not been tried.
 - Touch has no rewind button; the slots are reached through the menu.
-- In the browser the files are in memory and do not survive a reload (issue 0048).

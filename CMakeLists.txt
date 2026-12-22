@@ -250,6 +250,7 @@ set(BENEFACTOR_SOURCES
     src/common/state_parts.c
     src/port/save_states.cpp
     src/port/slot_page.c
+    src/port/user_files.cpp
     src/port/state_file.cpp
     src/port/state_history.cpp
     src/port/state_image.cpp
@@ -431,6 +432,7 @@ if(BENEFACTOR_WEB)
         "-sPTHREAD_POOL_SIZE=1"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sNO_EXIT_RUNTIME=1"
+        "-lidbfs.js"
         "-sENVIRONMENT=web,worker"
         "-sEXPORTED_FUNCTIONS=['_main','_benefactor_web_pick_begin','_benefactor_web_pick_add','_benefactor_web_pick_end','_benefactor_web_update_result','_benefactor_web_update_refused']"
         "-sEXPORTED_RUNTIME_METHODS=['ccall','FS']")

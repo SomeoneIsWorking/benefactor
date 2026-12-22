@@ -1,14 +1,12 @@
 #include "port/save_states.h"
 
-#include "common/version.h"
 #include "port/config.h"
 #include "port/input.h"
 #include "port/overlay_ui.h"
 #include "port/port_internal.h"
 #include "port/state_file.h"
 #include "port/state_history.h"
-
-#include <lucent/platform.h>
+#include "port/user_files.h"
 
 #include <algorithm>
 #include <array>
@@ -33,11 +31,10 @@ constexpr int kSaveWaitTicks = 250;
 std::filesystem::path slot_path(int slot) {
     std::array<char, 1024> configured{};
     pc_cfg_string("states_dir", "", configured.data(), static_cast<int>(configured.size()));
-    std::filesystem::path directory(configured.data());
-    if (directory.empty()) {
-        const auto data = lucent::platform::user_data_directory(BENEFACTOR_APP_NAME);
-        directory = data.value_or(std::filesystem::path{}) / "states";
+    if (configured[0] == '\0') {
+        pc_user_file("states", configured.data(), configured.size());
     }
+    const std::filesystem::path directory(configured.data());
     return directory / (slot == PC_STATE_QUICK ? std::string("quick.state")
                                                : "slot-" + std::to_string(slot) + ".state");
 }
@@ -190,6 +187,7 @@ class SaveStates final {
         const bool written = benefactor::state::write_file(path, current_title(), picture_);
         benefactor_log_write(written ? BENEFACTOR_LOG_INFO : BENEFACTOR_LOG_ERROR, "savestate",
                              "%s %s", written ? "saved" : "could not write", path.string().c_str());
+        pc_user_files_written();
         refresh(slot);
         pc_toast_show(written ? "STATE SAVED" : "SAVE FAILED", written ? 0 : 1);
     }
