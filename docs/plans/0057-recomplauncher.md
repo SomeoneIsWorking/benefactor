@@ -37,4 +37,4 @@ tested here. Fixed in v0.6.8 (v0.6.7 was tagged but its Windows build failed, so
 ## Left
 
 - Not tried in RecompLauncher itself, nor on Windows or a Mac.
-- A tarball beside the AppImage, and a build for glibc 2.35 (now 2.38), would reach older systems.
+- A tarball beside the AppImage. (Since 0064 the AppImage needs glibc 2.35, not 2.38.)

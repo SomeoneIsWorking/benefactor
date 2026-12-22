@@ -12,12 +12,10 @@ import argparse
 import os
 import plistlib
 import shutil
-import subprocess
-import sys
 import zipfile
 from pathlib import Path
 
-from tools import check_windows_imports, draw_app_icon
+from tools import check_windows_imports, draw_app_icon, target_platform
 from tools.release_common import (
     INSTALL_COMPONENT,
     LAUNCHER_PROFILE,
@@ -27,7 +25,6 @@ from tools.release_common import (
     require_runtime,
     run,
 )
-from tools.shared_checkouts import TARGET_PLATFORM, resolve_tree
 
 WINDOWS_ICON = ROOT / "platforms/windows/benefactor.ico"
 WINDOWS_ICON_FRAME = 256
@@ -78,29 +75,6 @@ def sign_macos_bundle(app: Path) -> None:
     print(f"desktop: {app.name} carries an ad-hoc signature sealing its resources")
 
 
-def windows_definitions() -> list[str]:
-    """What CMake is told to build for Windows here: the compiler and the libraries."""
-    checkout = resolve_tree(TARGET_PLATFORM)
-    provision = [sys.executable, "-m", "target_platform", "provision", "windows"]
-    for library in WINDOWS_LIBRARIES:
-        provision += ["--library", library]
-    provided = subprocess.run(
-        provision,
-        env=os.environ | {"PYTHONPATH": str(checkout)},
-        check=True,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    return provided.stdout.splitlines()
-
-
-def windows_objdump(definitions: list[str]) -> Path:
-    root = "-DLLVM_MINGW_ROOT="
-    return Path(next(d for d in definitions if d.startswith(root)).removeprefix(root)) / (
-        "bin/llvm-objdump"
-    )
-
-
 def package_windows(build: Path, output: Path, objdump: Path) -> None:
     install = build / "install"
     executable = next(install.rglob("benefactor-pc.exe"), None)
@@ -148,7 +122,9 @@ def main() -> int:
     require_runtime("desktop")
     build = ROOT / "build" / args.platform
     replace_directory(build)
-    definitions = windows_definitions() if args.platform == "windows" else []
+    definitions = []
+    if args.platform == "windows":
+        definitions = target_platform.definitions("windows", WINDOWS_LIBRARIES)
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
     run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *definitions])
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
@@ -160,7 +136,7 @@ def main() -> int:
         ["cmake", "--install", str(build), "--prefix", str(install), *INSTALL_COMPONENT],
     )
     if args.platform == "windows":
-        package_windows(build, args.output.resolve(), windows_objdump(definitions))
+        package_windows(build, args.output.resolve(), target_platform.objdump(definitions))
     else:
         package_macos(build, args.output.resolve())
     print(f"desktop: wrote {args.output.resolve()}")

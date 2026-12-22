@@ -89,6 +89,10 @@ TIME_LEFT = 0x1C
 POINTS_PER_TIME = 0x46
 
 
+ANSWER_SECONDS = 30
+"""The game answers in milliseconds; a busy machine has made it wait for over five seconds."""
+
+
 class GameDied(Exception):
     """The process exited while the soak was waiting for something."""
 
@@ -106,7 +110,7 @@ class Game:
 
     def get(self, path: str) -> str:
         url = f"http://127.0.0.1:{self.port}{path}"
-        with urllib.request.urlopen(url, timeout=5) as response:  # noqa: S310
+        with urllib.request.urlopen(url, timeout=ANSWER_SECONDS) as response:  # noqa: S310
             return response.read().decode()
 
     def state(self) -> dict:
@@ -147,6 +151,23 @@ class Game:
                 return
             time.sleep(0.04)
         raise StepMissed(f"{what} did not happen within {frames} frames")
+
+    def play_until(self, what: str, ready, frames: int, stall_seconds: float = 15) -> None:
+        """Wait by the game's own frames, for steps too long to time on a busy machine."""
+        first = last = self.state()["frame"]
+        moved = time.monotonic()
+        while last - first < frames:
+            if self.process.poll() is not None:
+                raise GameDied(f"the game died (exit {self.process.returncode}) waiting for {what}")
+            state = self.state()
+            if ready(state):
+                return
+            if state["frame"] != last:
+                last, moved = state["frame"], time.monotonic()
+            elif time.monotonic() - moved > stall_seconds:
+                raise StepMissed(f"the game stopped at frame {last} waiting for {what}")
+            time.sleep(0.1)
+        raise StepMissed(f"{what} did not happen within {frames} frames of the game")
 
     def settle(self, frames: int) -> None:
         time.sleep(frames * PAL_FRAME_SECONDS)

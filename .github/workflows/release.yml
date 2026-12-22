@@ -175,7 +175,6 @@ jobs:
     timeout-minutes: 30
     env:
       BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-      BENEFACTOR_SDL3_DIR: ${{ github.workspace }}/dependencies/SDL3
     steps:
       - name: Check out full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,13 +190,13 @@ jobs:
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
-      - name: Check out pinned SDL3
+      - name: Check out the pinned compiler and libraries
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: libsdl-org/SDL
+          repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 147a8ee32dbf9ac02f3794964490687b6bbda1bc
-          path: dependencies/SDL3
+          ref: b3c505c7501082757dd119255b7672fcc76173fd
+          path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -223,14 +222,6 @@ jobs:
           ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
           path: dependencies/RmlUi
           persist-credentials: false
-      - name: Check out pinned Freetype
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: freetype/freetype
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 42608f77f20749dd6ddc9e0536788eaad70ea4b5
-          path: dependencies/freetype
-          persist-credentials: false
       - name: Set up Python and uv
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -238,18 +229,6 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.10.12"
-      - name: Install SDL3 Linux build dependencies
-        run: |
-          # The hosted runner ships a google-chrome apt source whose Packages
-          # index intermittently fails its hash check and aborts apt-get; it is
-          # unrelated to the packages we need.
-          grep -rlZ 'dl.google.com/linux/chrome' /etc/apt/sources.list.d/ 2>/dev/null | sudo xargs -0r rm -f
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
-            libasound2-dev libpulse-dev libx11-dev libxext-dev libxcursor-dev \
-            libxi-dev libxinerama-dev libxrandr-dev libxss-dev libwayland-dev \
-            libwayland-egl1-mesa libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \
-            libdrm-dev libudev-dev libvulkan-dev libxtst-dev
       - name: Download pinned appimagetool
         shell: bash
         run: |

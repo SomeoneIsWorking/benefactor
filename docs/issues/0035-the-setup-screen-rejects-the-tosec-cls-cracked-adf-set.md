@@ -5,7 +5,7 @@ status: open
 symptom: The user, 2026-12-15 (Mac), giving the setup a TOSEC zip of the game instead, after asking whether a WHDLoad installer archive could be used directly
 tags: setup,disks
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 ## What was given
@@ -30,3 +30,9 @@ images can't be rebuilt from it.
 Either the port runs the cracked release as a second image set (its own loader, its own
 code addresses for every image-aware override), or the setup converts the ADFs into the
 retail layout, which needs the original bytes the crack removed. Neither is started.
+
+## Reports
+
+- 2026-12-22, a player on a Mac (GitHub issue 2): five sets of ADF files, renamed to `Disk.1` to `Disk.3`, all refused
+  for their size. An ordinary ADF cannot hold the original disks, so these are most likely cracked copies like the one
+  above. From v0.7.2 the screen says so instead of "wrong size"; the files still do not work.

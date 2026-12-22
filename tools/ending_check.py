@@ -37,6 +37,9 @@ TRAP = 0x16
 
 BOTTOM = 232
 
+ENDING_FRAMES = 25000
+"""The whole ending runs for about 17,900."""
+
 
 def poke_word(game: Game, address: int, value: int) -> None:
     game.poke(address, value >> 8)
@@ -84,7 +87,13 @@ def over_a_trap(game: Game) -> None:
 
 
 def in_a_pit(game: Game) -> None:
-    poke_word(game, PLAYER_Y, BOTTOM)
+    """The game may be writing the height at the same moment, so make sure it took."""
+    for _ in range(10):
+        poke_word(game, PLAYER_Y, BOTTOM)
+        game.settle(2)
+        if game.word(PLAYER_Y) >= BOTTOM or game.byte(OVER) & 0x80:
+            return
+    raise StepMissed("the player could not be put in the pit")
 
 
 def hurt(how: Callable[[Game], None], expected: bool) -> Callable[[Game], None]:
@@ -102,7 +111,9 @@ def ending(game: Game) -> None:
     choose_menu_row(game, "SKIP LEVEL")
     game.until("the ending", lambda state: state["credits_active"], 1500)
     game.get("/key?name=tab&down=1")
-    game.until("the title after the ending", lambda state: not state["credits_active"], 7500)
+    game.play_until(
+        "the title after the ending", lambda state: not state["credits_active"], ENDING_FRAMES
+    )
     game.settle(200)
     if game.process.poll() is not None:
         raise GameDied(f"the game died (exit {game.process.returncode}) after the ending")

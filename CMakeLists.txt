@@ -463,18 +463,12 @@ endif()
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     # The desktop update check uses the host's own HTTP client. Windows uses
     # WinHTTP, so its package stays one executable with nothing to bundle;
-    # elsewhere it is libcurl when the platform provides one, and a build without
-    # it reports that the check could not run rather than claiming this build is
-    # current.
+    # elsewhere it is the system's libcurl, loaded when the check runs, so the
+    # build needs nothing of it.
     if(WIN32)
         target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/winhttp_update.cpp)
     else()
         target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/curl_update.cpp)
-        find_package(CURL QUIET)
-        if(CURL_FOUND)
-            target_compile_definitions(${BENEFACTOR_PRODUCT_TARGET} PRIVATE BENEFACTOR_HAVE_CURL=1)
-            target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE CURL::libcurl)
-        endif()
     endif()
 endif()
 
