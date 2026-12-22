@@ -15,7 +15,7 @@ updated: 2026-12-22
   wall at the left it reads as a darker row, and in the black area as a broken row of dim brown and
   grey dots.
 - 2026-12-22: a second screenshot, level 9 by the torch, with lines exactly 16 game rows apart at a
-  scale of 2.5. The build and device were not stated. That view at that scale (1250x705) on llvmpipe
+  scale of 2.5: v0.5.3 on macOS, the user said, so before the fix. That view at that scale (1250x705) on llvmpipe
   has 14 lines before the fix and none after it. v0.5.3 and older, on every platform, still have the
   seam.
 
@@ -54,3 +54,8 @@ With the machine at a load of about 40, SDL's Vulkan driver at 3840x2160 in head
 blocked the present on an X server reply for over 2 s, and the frame watchdog ended the game. The
 composed blit, which does not use the canvas, died the same way, and so did a run with gamescope's
 Vulkan layer off. Two runs at a load of 27 passed. Not seen with SDL's default driver.
+
+## Still to see
+
+The fix has not been run on macOS, where SDL draws through Metal. The first look at v0.5.4 there
+confirms it or reopens this.
