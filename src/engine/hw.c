@@ -478,9 +478,12 @@ static void hw_hold_while_paused(void) {
     }
 }
 
+static int s_host_flips = 0;  /* the host asks for each picture: never wait */
+static int s_scene_waits = 0; /* the newest tick's scene is for hw_show_host_flip */
+
 static void hw_pace_frame(void) {
     hw_hold_while_paused();
-    if (s_no_pace) {
+    if (s_no_pace || s_host_flips) {
         return;
     }
     pc_pace_set_speed_percent((unsigned)hw_speed_eff_pct());
@@ -522,6 +525,10 @@ static void hw_show_scene(void *user, double t) {
 /* Show the scene and spend the frame's time: a picture for every flip where the
  * display can be followed, else the tick itself once. */
 static void hw_present_scene_paced(uint64_t refresh_ns) {
+    if (s_host_flips) {
+        s_scene_waits = 1;
+        return;
+    }
     /* Fast-forward shows a sample of the ticks, with nothing in between them. */
     if (refresh_ns == 0 || pc_control_paused() || hw_speed_eff_pct() >= 200) {
         hw_show_scene(NULL, 1.0);
@@ -534,6 +541,22 @@ static void hw_present_scene_paced(uint64_t refresh_ns) {
     hw_watchdog_disarm();
     pc_pace_show_until_next(refresh_ns, hw_show_scene, NULL);
     hw_watchdog_rearm();
+}
+
+void hw_follow_host_flips(void) {
+    s_host_flips = 1;
+}
+
+int hw_host_flip_needs_tick(uint64_t flip_ns) {
+    pc_pace_set_speed_percent((unsigned)hw_speed_eff_pct());
+    return pc_pace_tick_needed(flip_ns);
+}
+
+/* A picture without a scene was shown by its own tick and stays up. */
+void hw_show_host_flip(uint64_t flip_ns) {
+    if (s_scene_waits) {
+        hw_show_scene(NULL, hw_speed_eff_pct() >= 200 ? 1.0 : pc_pace_moment(flip_ns));
+    }
 }
 
 /* ── Frame-time profiler (F3 overlay) ─────────────────────────────────────────
@@ -1556,7 +1579,8 @@ static int hw_present_body(void) {
         /* Per-sprite GPU path only for the Hardware renderer; Software/Vanilla present
          * the CPU-composed surface (one quad). Full-screen overlays use the composite. */
         const uint64_t refresh_ns = hw_display_refresh();
-        s_backend->set_vsync(refresh_ns != 0);
+        s_backend->set_vsync(refresh_ns != 0 || s_host_flips);
+        s_scene_waits = 0;
         if (hw_scene_render_enabled() && s_backend->present_scene && native_render_scene_ready() &&
             !overlay) {
             hw_present_scene_paced(refresh_ns);

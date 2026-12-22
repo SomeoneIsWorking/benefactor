@@ -63,6 +63,13 @@ int hw_present_frame(void);
  * move the beam — so the 50 Hz pacing at the end of a present still runs. */
 int hw_present_paused_frame(void);
 
+/* For a host that asks for each picture (a page's animation frame) and must never
+ * be made to wait. Once it follows the host's flips, a frame step only produces
+ * its tick: run one for as long as the picture needs it, then show the picture. */
+void hw_follow_host_flips(void);
+int hw_host_flip_needs_tick(uint64_t flip_ns);
+void hw_show_host_flip(uint64_t flip_ns);
+
 /* Get pointer to the internal ARGB8888 framebuffer (HW_DISPLAY_W × HW_DISPLAY_H pixels). */
 const uint32_t *hw_get_framebuffer(void);
 

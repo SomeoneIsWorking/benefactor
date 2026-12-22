@@ -8,19 +8,22 @@
  * Android's SAF import hands over its staged documents.
  *
  * The screen cannot block: the browser's event loop has to keep running, so the
- * setup flow is stepped once per animation frame and the game starts on the
- * frame after the player accepts a set. */
+ * setup flow is stepped once per animation frame, and the game then draws the
+ * picture each animation frame asks for, running its ticks as they fall due. */
 #include "platform/selection_report.h"
 #include "platform/setup_flow.h"
 
+#include "engine/hw.h"
 #include "platform/update_transport.h"
 #include "port/port.h"
 
 #include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
 
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -37,7 +40,6 @@ constexpr const char *kFontPath = "/setup-font.ttf";
 
 std::unique_ptr<benefactor::platform::SetupFlow> g_flow;
 std::vector<std::string> g_pick_names;
-bool g_game_started = false;
 bool g_reported_ready = false;
 std::array<std::string, 3> g_disk_paths;
 
@@ -45,6 +47,18 @@ std::array<std::string, 3> g_disk_paths;
  * the canvas cannot be drawn (no WebGL, a failed picker). */
 void report_status(const char *status) {
     EM_ASM({ benefactorWebStatus(UTF8ToString($0)); }, status);
+}
+
+/* The page asks for a picture; `time` is its flip on the page's own clock. */
+bool game_flip(double time, void * /*unused*/) {
+    const auto flip = static_cast<std::uint64_t>(time * 1000000.0);
+    while (hw_host_flip_needs_tick(flip) != 0) {
+        if (pc_step() != 0) {
+            return false;
+        }
+    }
+    hw_show_host_flip(flip);
+    return true;
 }
 
 void start_game() {
@@ -59,7 +73,8 @@ void start_game() {
         report_status("The game could not start from the validated disks.");
         return;
     }
-    g_game_started = true;
+    hw_follow_host_flips();
+    emscripten_request_animation_frame_loop(game_flip, nullptr);
     /* Once, in the background: the page fetches the latest release and the
      * product's own rule decides what its tag means. */
     platform_update_check_start();
@@ -73,30 +88,21 @@ void request_selection(benefactor::platform::SetupDeliver /*deliver*/) {
 }
 
 void web_frame() {
-    if (!g_game_started) {
-        if (!g_flow) {
-            return;
-        }
-        if (g_flow->step()) {
-            return;
-        }
-        if (g_flow->accepted()) {
-            const auto &disks = g_flow->disks();
-            for (std::size_t index = 0; index < g_disk_paths.size(); ++index) {
-                g_disk_paths[index] = disks[index].string();
-            }
-            g_flow.reset();
-            start_game();
-            return;
-        }
-        report_status(g_flow->error().empty() ? "Setup was cancelled." : g_flow->error().c_str());
-        g_flow.reset();
-        emscripten_cancel_main_loop();
+    if (!g_flow || g_flow->step()) {
         return;
     }
-    if (pc_step() != 0) {
-        emscripten_cancel_main_loop();
+    emscripten_cancel_main_loop();
+    if (g_flow->accepted()) {
+        const auto &disks = g_flow->disks();
+        for (std::size_t index = 0; index < g_disk_paths.size(); ++index) {
+            g_disk_paths[index] = disks[index].string();
+        }
+        g_flow.reset();
+        start_game();
+        return;
     }
+    report_status(g_flow->error().empty() ? "Setup was cancelled." : g_flow->error().c_str());
+    g_flow.reset();
 }
 
 } // namespace

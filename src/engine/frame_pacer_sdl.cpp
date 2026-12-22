@@ -66,6 +66,14 @@ void pc_pace_show_until_next(uint64_t refresh_ns, void (*show)(void *user, doubl
     pacer().show_until_next(game().flips, show, user);
 }
 
+int pc_pace_tick_needed(uint64_t flip_ns) {
+    return pacer().tick_needed(flip_ns) ? 1 : 0;
+}
+
+double pc_pace_moment(uint64_t flip_ns) {
+    return pacer().moment(flip_ns);
+}
+
 void pc_pace_resync(void) {
     pacer().resync();
 }

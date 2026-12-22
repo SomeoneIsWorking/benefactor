@@ -366,6 +366,36 @@ void a_stall_is_not_made_up_while_following_the_display() {
     assert(screen.host.now() - resumed > 8 * kPal);
 }
 
+/* A page's animation frames: each asks for one picture and nothing may wait. */
+void a_host_that_asks_for_pictures_gets_even_steps_at_the_exact_speed(unsigned hz) {
+    FakeHost host;
+    FramePacer pacer(host);
+    const double step = 50.0 / hz;
+    int ticks = 0;
+    double last = 0;
+    for (unsigned picture = 0; picture < hz * 60; picture++) {
+        const Nanoseconds flip = NS_PER_SECOND + picture * NS_PER_SECOND / hz;
+        while (pacer.tick_needed(flip)) {
+            ticks++;
+        }
+        const double at = ticks + pacer.moment(flip);
+        assert(picture == 0 || (at - last > step - 0.0001 && at - last < step + 0.0001));
+        last = at;
+    }
+    assert(ticks >= 2999 && ticks <= 3001); /* a minute of game */
+    assert(host.now() == FakeHost().now());
+}
+
+void a_hidden_page_does_not_sprint_when_it_comes_back() {
+    FakeHost host;
+    FramePacer pacer(host);
+    assert(pacer.tick_needed(NS_PER_SECOND));
+    assert(!pacer.tick_needed(NS_PER_SECOND));
+    assert(pacer.tick_needed(20 * NS_PER_SECOND));
+    assert(!pacer.tick_needed(20 * NS_PER_SECOND));
+    assert(pacer.report().resyncs == 1);
+}
+
 } // namespace
 
 int main() {
@@ -390,6 +420,10 @@ int main() {
         every_picture_is_the_same_step_of_the_game_after_the_last(hz, 120);
         every_picture_is_the_same_step_of_the_game_after_the_last(hz, 150);
     }
+    for (const unsigned hz : {30U, 50U, 60U, 75U, 120U, 144U}) {
+        a_host_that_asks_for_pictures_gets_even_steps_at_the_exact_speed(hz);
+    }
+    a_hidden_page_does_not_sprint_when_it_comes_back();
     following_the_display_never_changes_the_speed();
     a_slow_picture_costs_flips_and_not_speed();
     a_stall_is_not_made_up_while_following_the_display();

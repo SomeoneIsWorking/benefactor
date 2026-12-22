@@ -156,6 +156,37 @@ void FramePacer::show_until_next(FlipClock &flips, void (*show)(void *user, doub
     }
 }
 
+bool FramePacer::tick_needed(Nanoseconds flip) noexcept {
+    if (!started_) {
+        started_ = true;
+        rebase(flip);
+        last_woke_ = flip;
+        return true;
+    }
+    const Nanoseconds until = deadline_for(frames_ + 1);
+    if (flip < until) {
+        return false;
+    }
+    if (flip > until + kStallLimit) {
+        resyncs_++;
+        rebase(flip); /* the tick about to run is the newest from here on */
+    } else {
+        frames_++;
+        if (frames_ >= kRebaseEvery) {
+            rebase(until);
+        }
+    }
+    record(flip - last_woke_);
+    last_woke_ = flip;
+    return true;
+}
+
+double FramePacer::moment(Nanoseconds flip) const noexcept {
+    const Nanoseconds from = deadline_for(frames_);
+    const Nanoseconds until = deadline_for(frames_ + 1);
+    return flip > from ? std::min(1.0, (double)(flip - from) / (double)(until - from)) : 0.0;
+}
+
 bool FramePacer::cadence_due(Cadence &cadence) noexcept {
     const Nanoseconds now = host_.now();
     if (!cadence.started) {

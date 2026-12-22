@@ -31,5 +31,4 @@ for an uneven number of refreshes. Pacing cannot fix that; only a picture for ev
 ## Progress
 
 Plan 0043. The setting is gone. Gameplay on the Hardware renderer moves evenly at the exact speed. The
-Software and Vanilla renderers, the intro crawl, the credits and the browser still show each game
-picture once.
+Software and Vanilla renderers, the intro crawl and the credits still show each game picture once.

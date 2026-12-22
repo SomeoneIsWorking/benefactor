@@ -124,6 +124,13 @@ class FramePacer {
      * it. See docs/plans/0043. */
     void show_until_next(FlipClock &flips, void (*show)(void *user, double t), void *user) noexcept;
 
+    /* The same schedule for a host that asks for each picture itself, as a page
+     * does, and must never be made to wait. For the picture at `flip`: whether
+     * another tick has to run first (ask until the answer is no), then which
+     * moment to draw, `t` of the way (0..1) from the tick before to the newest. */
+    [[nodiscard]] bool tick_needed(Nanoseconds flip) noexcept;
+    [[nodiscard]] double moment(Nanoseconds flip) const noexcept;
+
     /* Whether the frame now being produced is one to SHOW. At 100% it always
      * is. Fast-forward runs the guest at up to five times PAL, and the display
      * has nothing to gain from that — no monitor shows 250 frames a second, and
@@ -220,6 +227,10 @@ uint64_t pc_pace_frame_wait(void);
 
 /* FramePacer::show_until_next on a display that flips every `refresh_ns`. */
 void pc_pace_show_until_next(uint64_t refresh_ns, void (*show)(void *user, double t), void *user);
+
+/* FramePacer::tick_needed and moment, for a picture the host asks for at `flip_ns`. */
+int pc_pace_tick_needed(uint64_t flip_ns);
+double pc_pace_moment(uint64_t flip_ns);
 
 /* The game was held or the host stalled; do not try to make the time back. */
 void pc_pace_resync(void);

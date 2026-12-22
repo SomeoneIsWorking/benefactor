@@ -34,7 +34,8 @@ should show, and draws that moment.
 2. Software and Vanilla, which show one composed picture a tick.
 3. Screens that scroll outside gameplay: the intro crawl and the credits.
 4. Done 2026-12-22: MATCH DISPLAY, `pace_to_display` and the display match in `FramePacer` are gone.
-5. The browser, where SDL reports no refresh rate, so each tick is shown once.
+5. Done 2026-12-22: the browser. The page asks for each picture (`hw_show_host_flip`), and a tick runs only when
+   the picture needs one, so nothing waits on the page's thread.
 
 ## Proof
 
@@ -44,5 +45,8 @@ the same input run with in-betweens on and off reaching the same guest state.
 Phase 1, level 9 on Linux with Vulkan: walking, the camera moves 0.84 pixels every picture at 60 Hz and
 0.35 at 144 Hz, with 44 of 44 moving records matched, and a tick takes 20.0 ms. The pacer test holds
 every picture to the same step at 50, 60, 75, 120, 144, 165 and 240 Hz and at 100, 120 and 150% speed.
+Phase 5, Chrome without a graphics card: every animation frame has its own picture. The intro shows 41 a second where
+v0.6.4 showed 22 and held the page for a third of the time. The pacer test holds 30 to 144 Hz to even steps.
+
 A scripted run of level 9 leaves the same player, object and character state in a window at 144 Hz as
 headless.
