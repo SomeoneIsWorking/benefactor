@@ -124,6 +124,12 @@ void native_ws_promote(void);
 void native_wsobj_commit_reset(void);
 int native_wsrope_count(void);
 void native_wsrope_get(int i, int *x0, int *y0, int *x1, int *y1);
+/* The guest record each captured item was drawn from (render/scene_motion.h). */
+uint32_t native_wsobj_key(int i);
+uint32_t native_wschar_key(int i);
+uint32_t native_wsbuild_key(int i);
+uint32_t native_wsplayer_key(int *ax, int *ay);
+uint32_t native_wsrope_key(int i);
 int native_wswater_count(void);
 int native_wswater_get(int i, int *worldX, int *row, int *col, uint32_t *src);
 /* overrides/platformer.c — the optional modern movement model */

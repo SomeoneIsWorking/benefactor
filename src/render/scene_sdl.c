@@ -94,6 +94,7 @@ void scene_sdl_cache_free(SceneSdlCache *c) {
     c->base = NULL;
     c->r = NULL;
     c->base_w = c->base_h = 0;
+    c->serial = 0;
 }
 
 /* Ensure the cache's textures exist for renderer `r` and base size ow x oh.
@@ -105,6 +106,7 @@ static int cache_ensure(SceneSdlCache *c, SDL_Renderer *r, int ow, int oh) {
         c->vignette = (Vignette){0};
         c->r = r;
         c->base_w = c->base_h = 0;
+        c->serial = 0;
     }
     if (!c->atlas) {
         c->atlas = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
@@ -117,6 +119,7 @@ static int cache_ensure(SceneSdlCache *c, SDL_Renderer *r, int ow, int oh) {
     if (c->base && (c->base_w != ow || c->base_h != oh)) {
         SDL_DestroyTexture(c->base);
         c->base = NULL;
+        c->serial = 0;
     }
     if (!c->base) {
         c->base =
@@ -212,6 +215,36 @@ static bool draw_shadow(SDL_Renderer *r, SDL_Texture *atlas, const SDL_FRect *sr
     return ok;
 }
 
+/* Between two ticks a position is a fraction of a content pixel. It lands on a
+ * whole pixel of the target, so artwork never samples between its texels. */
+static float snap(float v, int scale) {
+    const float n = scale > 1 ? (float)scale : 1.0f;
+    return SDL_roundf(v * n) / n;
+}
+
+typedef struct {
+    SDL_Renderer *r;
+    const Scene *s;
+    float x, y;
+    uint8_t ci;
+} LineBrush;
+
+static void line_brush_plot(void *user, int x, int y) {
+    const LineBrush *b = user;
+    const SDL_FRect texel = {b->x + (float)x, b->y + (float)y, 1.0f, 1.0f};
+    const int row = SDL_clamp((int)SDL_roundf(texel.y), 0, SCENE_MAX_ROWS - 1);
+    const uint32_t c = b->s->pal_rows[row][b->ci & (SCENE_PAL - 1)];
+    SDL_SetRenderDrawColor(b->r, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255);
+    SDL_RenderFillRect(b->r, &texel);
+}
+
+/* A rope swings: its ends move apart from each other, so it is walked again for
+ * where they are at this moment instead of sliding the tick's picture of it. */
+static void draw_line(SDL_Renderer *r, const Scene *s, const SceneQuad *q, int scale) {
+    LineBrush b = {r, s, snap(q->draw_x - s->draw_view, scale), snap(q->draw_y, scale), q->line_ci};
+    scene_line_walk((int)SDL_roundf(q->draw_dx), (int)SDL_roundf(q->draw_dy), line_brush_plot, &b);
+}
+
 int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, const uint32_t *base,
                           int ow, int oh, SceneSdlCache *cache) {
     if (!r || !s || !base || !cache) {
@@ -221,14 +254,14 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
         return -1;
     }
 
-    SDL_Rect *pos = (SDL_Rect *)malloc(sizeof(SDL_Rect) * (size_t)(s->nquads ? s->nquads : 1));
-    if (!pos) {
-        return -1;
+    if (cache->serial != s->serial) {
+        if (atlas_pack_bake(cache, s, cache->pos) != 0 ||
+            !SDL_UpdateTexture(cache->base, NULL, base, ow * 4)) {
+            return -1;
+        }
+        cache->serial = s->serial;
     }
-    if (atlas_pack_bake(cache, s, pos) != 0) {
-        free(pos);
-        return -1;
-    }
+    const SDL_Rect *pos = cache->pos;
 
     int rc = 0;
 
@@ -265,9 +298,6 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
 
     /* Base layer: the rows the scene does NOT own (top border + HUD) come from
      * the composed output surface unchanged. */
-    if (!SDL_UpdateTexture(cache->base, NULL, base, ow * 4)) {
-        rc = -1;
-    }
     const SDL_Rect bands[] = {{0, 0, ow, y_lo}, {0, y_hi, ow, oh - y_hi}};
     for (int i = 0; i < 2; i++) {
         SDL_FRect band = scene_frect(bands[i]);
@@ -279,7 +309,8 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
     /* World quads: per-sprite, camera-projected (screen_x = x - view_left),
      * clipped to the camera-reachable world columns AND the playfield rows. */
     {
-        int cx0 = s->wclip_x0 - s->view_left, cx1 = s->wclip_x1 - s->view_left;
+        int cx0 = (int)SDL_floorf((float)s->wclip_x0 - s->draw_view);
+        int cx1 = (int)SDL_ceilf((float)s->wclip_x1 - s->draw_view);
         if (cx0 < 0) {
             cx0 = 0;
         }
@@ -295,7 +326,12 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
                     continue;
                 }
                 SDL_FRect src = scene_frect(pos[i]);
-                SDL_FRect d = {(float)(q->x - s->view_left), (float)q->y, (float)q->w, (float)q->h};
+                if (q->line) {
+                    draw_line(r, s, q, cache->scale);
+                    continue;
+                }
+                SDL_FRect d = {snap(q->draw_x - s->draw_view, cache->scale),
+                               snap(q->draw_y, cache->scale), (float)q->w, (float)q->h};
                 if (cache->shadows && q->shadow && !draw_shadow(r, cache->atlas, &src, d)) {
                     rc = -1;
                 }
@@ -324,7 +360,6 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
             rc = -1;
         }
     }
-    free(pos);
     return rc;
 }
 

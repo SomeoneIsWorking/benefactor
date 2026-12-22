@@ -45,6 +45,15 @@ typedef struct {
                      * that gets the drop-shadow effect — not items/tiles/UI.
                      * Consumed only by the BenRen VK shadow pass; CPU/SDL
                      * consumers ignore it. */
+    uint8_t line;   /* 1 = a rope: one-texel line from (ax,ay) to (bx,by) in `line_ci` */
+    uint8_t line_ci;
+    /* Motion between ticks (render/scene_motion.h). `key` names the guest record
+     * the quad was drawn from, 0 for terrain and UI that never moves by itself;
+     * (ax,ay) is that record's position and (bx,by) a line's other end. All in
+     * the quad's own coordinates. draw_* is where to draw it at this moment. */
+    uint32_t key;
+    int ax, ay, bx, by;
+    float draw_x, draw_y, draw_dx, draw_dy;
 } SceneQuad;
 
 typedef struct {
@@ -58,6 +67,8 @@ typedef struct {
      * in [wclip_x0, wclip_x1) (outside = the void the camera never reveals). */
     int view_left;
     int wclip_x0, wclip_x1;
+    float draw_view; /* view_left at the moment being drawn */
+    uint32_t serial; /* a new number for every tick's scene */
     /* Quads added while this is set get shadow=1 (character sprites). The emitter
      * raises it around the player/character composers; reset by scene_reset. */
     uint8_t shadow_next;
@@ -78,6 +89,15 @@ uint8_t *scene_alloc_idx(Scene *s, uint32_t nbytes);
 /* Append a WORLD-space quad (no-op if the quad list is full). `idx` must point
  * into the arena (from scene_alloc_idx). */
 void scene_add_quad(Scene *s, int x, int y, int w, int h, const uint8_t *idx, int stride);
+
+/* Name the record the quad just added was drawn from, and where that record is. */
+void scene_track(Scene *s, uint32_t key, int ax, int ay);
+
+/* Append a rope: a one-texel WORLD-space line in palette index `ci`. */
+void scene_add_line(Scene *s, uint32_t key, int x0, int y0, int x1, int y1, uint8_t ci);
+
+/* The texels of a line from (0,0) to (dx,dy), in order. Calls `plot` for each. */
+void scene_line_walk(int dx, int dy, void (*plot)(void *user, int x, int y), void *user);
 
 /* Append a SCREEN-space quad (screen-fixed UI; x is final output X). */
 void scene_add_quad_screen(Scene *s, int x, int y, int w, int h, const uint8_t *idx, int stride);

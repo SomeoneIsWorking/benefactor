@@ -69,8 +69,6 @@ static int sdl_init(const char *title, int content_w, int content_h) {
         return -1;
     }
 
-    /* No PRESENTVSYNC: vsync would lock the game to the monitor's refresh
-     * (e.g. 60 Hz -> 20% too fast). hw_present_frame paces to PAL 50 Hz. */
     s_renderer = sdl_create_renderer(s_window);
     if (!s_renderer) {
         return -1;
@@ -191,6 +189,7 @@ static void sdl_present_scene(const Scene *s, int y_lo, int y_hi, const uint32_t
     int drawn = 0;
     if (sdl_canvas_ensure(w, h) == 0 && SDL_SetRenderTarget(s_renderer, s_canvas)) {
         SDL_SetRenderScale(s_renderer, (float)s_canvas_scale, (float)s_canvas_scale);
+        s_scene_cache.scale = s_canvas_scale;
         drawn = scene_draw_sdl_window(s_renderer, s, y_lo, y_hi, base, w, h, &s_scene_cache) == 0;
         /* PC overlay rects (HUD icons / profiler): re-assert those regions of the
          * composed surface, which the cache's base texture holds, over the scene. */
@@ -219,6 +218,20 @@ static void sdl_set_effects(const FxFrame *fx) {
     s_scene_cache.ambient = fx->valid && (fx->flags & FX_AMBIENT);
 }
 
+/* The game's speed never comes from here: the pacer owns that, and only shows
+ * more or fewer pictures of a tick to fit the display (engine/frame_pacer.h). */
+static void sdl_set_vsync(int on) {
+    static int s_vsync = 0;
+    if (on == s_vsync) {
+        return;
+    }
+    s_vsync = on;
+    if (!SDL_SetRenderVSync(s_renderer, on)) {
+        benefactor_log_write(BENEFACTOR_LOG_WARNING, "render", "cannot set vsync %d: %s", on,
+                             SDL_GetError());
+    }
+}
+
 static SDL_Window *sdl_window(void) {
     return s_window;
 }
@@ -242,9 +255,9 @@ static void sdl_shutdown(void) {
 }
 
 static const PresentBackend SDL_BACKEND = {
-    "sdl",           sdl_init,    sdl_present, sdl_present_scene,
+    "sdl",           sdl_init,   sdl_present, sdl_present_scene,
     sdl_set_effects, /* the per-sprite scene only; a composed blit has none */
-    sdl_window,      sdl_shutdown};
+    sdl_set_vsync,   sdl_window, sdl_shutdown};
 
 const PresentBackend *present_backend_sdl(void) {
     return &SDL_BACKEND;

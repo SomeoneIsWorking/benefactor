@@ -46,6 +46,8 @@ typedef struct PresentBackend {
      * shows none. Called by hw.c each
      * frame with the renderer's published FxFrame (light + playfield + flags). */
     void (*set_effects)(const FxFrame *fx);
+    /* Present in step with the display's flips, or without waiting for them. */
+    void (*set_vsync)(int on);
     SDL_Window *(*window)(void); /* hw.c still pumps SDL events */
     void (*shutdown)(void);
 } PresentBackend;

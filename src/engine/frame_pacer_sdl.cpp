@@ -33,11 +33,16 @@ namespace {
 struct GamePacer {
     benefactor::engine::SdlPacerHost host;
     benefactor::engine::FramePacer pacer{host};
+    benefactor::engine::FlipClock flips;
 };
 
-benefactor::engine::FramePacer &pacer() {
+GamePacer &game() {
     static GamePacer only;
-    return only.pacer;
+    return only;
+}
+
+benefactor::engine::FramePacer &pacer() {
+    return game().pacer;
 }
 
 } // namespace
@@ -52,17 +57,13 @@ unsigned pc_pace_speed_percent(void) {
     return pacer().speed_percent();
 }
 
-void pc_pace_set_display_refresh(uint64_t refresh_ns) {
-    pacer().set_display_refresh(refresh_ns);
-}
-
-void pc_pace_set_display_match_at_any_speed(int always) {
-    pacer().set_display_match(always ? benefactor::engine::FramePacer::DisplayMatch::Always
-                                     : benefactor::engine::FramePacer::DisplayMatch::WhenFree);
-}
-
 uint64_t pc_pace_frame_wait(void) {
     return pacer().wait();
+}
+
+void pc_pace_show_until_next(uint64_t refresh_ns, void (*show)(void *user, double t), void *user) {
+    game().flips.set_refresh(refresh_ns);
+    pacer().show_until_next(game().flips, show, user);
 }
 
 void pc_pace_resync(void) {
@@ -89,12 +90,14 @@ void pc_pace_report(PcPacingReport *out) {
     out->longest_ns = report.longest;
     out->on_target = report.on_target;
     out->resyncs = report.resyncs;
-    out->display_refresh_ns = report.display_refresh;
-    out->refreshes_per_frame = report.refreshes_per_frame;
+    out->display_refresh_ns = game().flips.refresh();
+    out->flips_shown = game().flips.shown();
+    out->flips_missed = game().flips.missed();
 }
 
 void pc_pace_forget_measurements(void) {
     pacer().forget_measurements();
+    game().flips.forget_measurements();
 }
 
 } // extern "C"

@@ -226,6 +226,7 @@ set(BENEFACTOR_SOURCES
     src/common/log.c
     src/engine/disk_boot.c
     src/engine/gameplay_handoff.c
+    src/engine/flip_clock.cpp
     src/engine/frame_pacer.cpp
     src/engine/frame_pacer_sdl.cpp
     src/engine/hw.c
@@ -269,6 +270,7 @@ set(BENEFACTOR_SOURCES
     src/port/overrides/register.c
     src/port/overrides/wait_idioms.c
     src/port/overrides/render.c
+    src/port/overrides/rope.c
     src/port/pause_menu.c
     src/port/pause_menu_draw.c
     src/port/profile.c
@@ -278,6 +280,7 @@ set(BENEFACTOR_SOURCES
     src/render/native_renderer.c
     src/render/present_sdl.c
     src/render/scene.c
+    src/render/scene_motion.c
     src/render/scene_sdl.c
     src/render/vignette.c
     src/render/window_probe.c

@@ -112,6 +112,8 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   overrides through typed accessors.
 - `version.txt` is the single version. CMake, the Android package, and
   `tools/publish_release.py` all read it.
+- Releases need no permission (the user, 2026-12-22): when a milestone's checks
+  pass, bump `version.txt`, tag, check the packages, deploy the web copy, report.
 - Release check: `src/port/update_check.*` owns what an answer means (a check
   that could not run is never "up to date"); each host fetches through
   `platform_update_check_begin` with its own client: libcurl, WinHTTP, the
@@ -236,12 +238,13 @@ resolved paths and aligns them to the pins.
   A breakpoint inside a wait idiom (`$577130` and siblings in
   `src/port/wait_idiom.h`) re-hits on every `/step`; set it on the instruction
   after the loop and use `/resume`.
-- `/pacing` reports the frame period, frames on target, and
-  `refreshes_per_frame`; a non-integer value is judder no pacer can remove.
-  `pace_to_display` (`MATCH DISPLAY` in OPTIONS: `off` / `free`, the default /
-  `always`) rounds the period to whole refreshes; `free` does so only when the
-  speed barely changes, so on 60 and 120 Hz panels it needs `always`.
-  `/pacing?reset=1` reports and then clears.
+- `/pacing` reports the tick period, `flips_shown` and `flips_missed`; a missed
+  flip repeated a picture, which is the judder a player sees.
+  `/pacing?reset=1` reports and then clears. In gameplay on the HARDWARE
+  renderer every display flip gets its own picture, placed between two ticks
+  (`FramePacer::show_until_next`, `src/render/scene_motion.h`), so the speed is
+  always exactly the one asked for. `log_level=trace` prints a `motion` line per
+  picture.
 - `/update?tag=…|error=…` injects an update-check result to drive its panel.
 
 - Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.

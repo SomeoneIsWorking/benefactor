@@ -33,6 +33,7 @@ C_TIDY_PATHS = (
 )
 
 CXX_TIDY_PATHS = (
+    "src/engine/flip_clock.cpp",
     "src/engine/frame_pacer.cpp",
     "tests/test_frame_pacer.cpp",
     "src/runtime/guest_runtime.cpp",
@@ -440,7 +441,7 @@ def main() -> int:
     _compile_and_run_cpp_test(
         cpp_compiler,
         "frame-pacer",
-        ["src/engine/frame_pacer.cpp", "tests/test_frame_pacer.cpp"],
+        ["src/engine/flip_clock.cpp", "src/engine/frame_pacer.cpp", "tests/test_frame_pacer.cpp"],
     )
     # The picker report is the boundary between Android's staged documents and
     # the title's disk-set validation, and needs no product objects.

@@ -5,10 +5,13 @@
  * routed through the seam. The SDL consumer draws the SAME list.
  * See instructions/gpu-renderer-plan.md. */
 #include "render/scene.h"
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
 void scene_reset(Scene *s) {
+    static uint32_t s_serial;
+    s->serial = ++s_serial;
     s->nquads = 0;
     s->arena_used = 0;
     s->shadow_next = 0;
@@ -45,8 +48,11 @@ static void scene_add_quad_space(Scene *s, int x, int y, int w, int h, const uin
         return;
     }
     SceneQuad *q = &s->quads[s->nquads++];
-    q->x = x;
-    q->y = y;
+    memset(q, 0, sizeof *q);
+    q->x = q->ax = x;
+    q->y = q->ay = y;
+    q->draw_x = (float)x;
+    q->draw_y = (float)y;
     q->w = w;
     q->h = h;
     q->idx = idx;
@@ -62,6 +68,66 @@ void scene_add_quad(Scene *s, int x, int y, int w, int h, const uint8_t *idx, in
 
 void scene_add_quad_screen(Scene *s, int x, int y, int w, int h, const uint8_t *idx, int stride) {
     scene_add_quad_space(s, x, y, w, h, idx, stride, SCENE_SPACE_SCREEN);
+}
+
+void scene_track(Scene *s, uint32_t key, int ax, int ay) {
+    if (s->nquads > 0) {
+        SceneQuad *q = &s->quads[s->nquads - 1];
+        q->key = key;
+        q->ax = ax;
+        q->ay = ay;
+    }
+}
+
+void scene_line_walk(int dx, int dy, void (*plot)(void *user, int x, int y), void *user) {
+    const int w = abs(dx), h = -abs(dy);
+    const int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+    int err = w + h, x = 0, y = 0;
+    for (;;) {
+        plot(user, x, y);
+        if (x == dx && y == dy) {
+            return;
+        }
+        const int e2 = 2 * err;
+        if (e2 >= h) {
+            err += h;
+            x += sx;
+        }
+        if (e2 <= w) {
+            err += w;
+            y += sy;
+        }
+    }
+}
+
+typedef struct {
+    uint8_t *idx; /* the texel of the line's first end */
+    int stride;
+    uint8_t ci;
+} LineBitmap;
+
+static void line_bitmap_plot(void *user, int x, int y) {
+    const LineBitmap *b = user;
+    b->idx[(ptrdiff_t)y * b->stride + x] = b->ci;
+}
+
+void scene_add_line(Scene *s, uint32_t key, int x0, int y0, int x1, int y1, uint8_t ci) {
+    const int left = x0 < x1 ? x0 : x1, top = y0 < y1 ? y0 : y1;
+    const int w = abs(x1 - x0) + 1, h = abs(y1 - y0) + 1;
+    uint8_t *idx = scene_alloc_idx(s, (uint32_t)w * (uint32_t)h);
+    if (!idx || s->nquads >= SCENE_MAX_QUADS) {
+        return;
+    }
+    memset(idx, SCENE_TRANSPARENT, (size_t)w * (size_t)h);
+    LineBitmap b = {idx + (ptrdiff_t)(y0 - top) * w + (x0 - left), w, ci};
+    scene_line_walk(x1 - x0, y1 - y0, line_bitmap_plot, &b);
+    scene_add_quad(s, left, top, w, h, idx, w);
+    scene_track(s, key, x0, y0);
+    SceneQuad *q = &s->quads[s->nquads - 1];
+    q->line = 1;
+    q->line_ci = ci;
+    q->bx = x1;
+    q->by = y1;
 }
 
 void scene_composite_argb(const Scene *s, uint32_t *dst, int dst_w, int dst_h, int y_lo, int y_hi) {

@@ -26,6 +26,7 @@
 #include "render/engine_view.h"    /* the wide renderer's only engine-state input (the firewall) */
 #include "render/native_effects.h" /* native_fx_flags() */
 #include "render/scene.h"          /* the per-frame gameplay draw list (renderer/backend seam) */
+#include "render/scene_motion.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -780,7 +781,13 @@ void native_render_scene_dims(int *w, int *h) {
  * marks it ready once it has built this frame's draw list. */
 static int s_scene_ready = 0;
 void native_render_scene_invalidate(void) {
+    if (!s_scene_ready) {
+        scene_motion_cut(); /* the last tick had no scene to move from */
+    }
     s_scene_ready = 0;
+}
+void native_render_scene_at(double t) {
+    scene_motion_pose(&s_scene, t);
 }
 int native_render_scene_ready(void) {
     return s_scene_ready;
@@ -995,6 +1002,7 @@ static void native_wsobj_compose(int pf_top, int pf_bot) {
             }
         }
         scene_add_quad(&s_scene, x, pf_top + y, wpx, h, idx, wpx);
+        scene_track(&s_scene, native_wsobj_key(i), x, pf_top + y);
     }
 }
 
@@ -1098,6 +1106,8 @@ static void native_wsplayer_compose(int pf_top, int pf_bot) {
         }
     }
     scene_add_quad(&s_scene, x, pf_top + y, 16, 16, idx, 16);
+    int ax, ay;
+    scene_track(&s_scene, native_wsplayer_key(&ax, &ay), ax, pf_top + ay);
 }
 
 /* Composite captured cookie-cut CHARACTERS ($57D3F4 walkers/enemies) into
@@ -1167,6 +1177,7 @@ static void native_wschar_compose(int pf_top, int pf_bot) {
             }
         }
         scene_add_quad(&s_scene, x, pf_top + y, wpx, h, idx, wpx);
+        scene_track(&s_scene, native_wschar_key(i), x, pf_top + y);
     }
 }
 
@@ -1227,7 +1238,7 @@ uint32_t native_wsstatic_dbg_first(void) {
 /* Decode one cookie-cut static sprite (mask 1-plane gates; data 5-plane, plane stride
  * h*rs; colour 0 transparent) into s_objlayer at absolute world (wx0, worldY). */
 static void ws_draw_static(const uint8_t *M, int pf_top, int pf_bot, int wx0, int worldY, int h,
-                           int rs, uint32_t data, uint32_t mask) {
+                           int rs, uint32_t data, uint32_t mask, uint32_t key, int ax, int ay) {
     (void)pf_bot;
     int ww = rs / 2;
     if (ww < 1) {
@@ -1264,6 +1275,7 @@ static void ws_draw_static(const uint8_t *M, int pf_top, int pf_bot, int wx0, in
         }
     }
     scene_add_quad(&s_scene, wx0, pf_top + worldY, wpx, h, idx, wpx);
+    scene_track(&s_scene, key, ax, pf_top + ay);
 }
 
 /* Caged "Marry Men" — resolved from the engine's own BUILD-ENTRY capture, NOT by walking
@@ -1368,7 +1380,8 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
             worldY = 0xD7; /* engine clamps d2 to $D7 */
         }
         s_scene.shadow_next = 1; /* caged Marry Man = a character → drop shadow (not the cloud) */
-        ws_draw_static(M, pf_top, pf_bot, worldX - 8, worldY + yoff, h, rs, data, mask);
+        ws_draw_static(M, pf_top, pf_bot, worldX - 8, worldY + yoff, h, rs, data, mask,
+                       native_wsbuild_key(i), worldX, worldY);
         s_scene.shadow_next = 0;
         s_wsstatic_drawn++;
 
@@ -1386,7 +1399,8 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
             if (cw > 0 && chh > 0 && cw <= 64 && chh <= 256 && crs > 0) {
                 uint32_t cdata = (5u * w0 + WS_CLOUD_DATA_ADD) & 0xFFFFFFu;
                 uint32_t cmask = (w0 + WS_CLOUD_MASK_ADD) & 0xFFFFFFu;
-                ws_draw_static(M, pf_top, pf_bot, cx - 12, cy + cyoff, chh, crs, cdata, cmask);
+                ws_draw_static(M, pf_top, pf_bot, cx - 12, cy + cyoff, chh, crs, cdata, cmask,
+                               native_wsbuild_key(i) + 1u, cx, cy);
                 s_wsstatic_drawn++;
             }
         }
@@ -1437,37 +1451,8 @@ static void native_wsrope_compose(int pf_top, int pf_bot) {
     for (int i = 0; i < nseg; i++) {
         int x0, y0, x1, y1;
         native_wsrope_get(i, &x0, &y0, &x1, &y1);
-        /* Emit the segment as one world-space quad: a transparent bounding box
-         * with the Bresenham line texels set to the rope colour index. The
-         * compositor clips to the playfield rows / layer width exactly as the
-         * old direct s_objlayer writes did. */
-        int bx = x0 < x1 ? x0 : x1, by = y0 < y1 ? y0 : y1;
-        int bw = (x1 > x0 ? x1 - x0 : x0 - x1) + 1;
-        int bh = (y1 > y0 ? y1 - y0 : y0 - y1) + 1;
-        uint8_t *idx = scene_alloc_idx(&s_scene, (uint32_t)bw * (uint32_t)bh);
-        if (!idx) {
-            continue;
-        }
-        memset(idx, SCENE_TRANSPARENT, (size_t)bw * (size_t)bh);
-        int dx = (bw - 1), sx = x0 < x1 ? 1 : -1;
-        int dy = -(bh - 1), sy = y0 < y1 ? 1 : -1;
-        int err = dx + dy, x = x0, y = y0;
-        for (;;) {
-            idx[(size_t)(y - by) * bw + (x - bx)] = WS_ROPE_CI;
-            if (x == x1 && y == y1) {
-                break;
-            }
-            int e2 = 2 * err;
-            if (e2 >= dy) {
-                err += dy;
-                x += sx;
-            }
-            if (e2 <= dx) {
-                err += dx;
-                y += sy;
-            }
-        }
-        scene_add_quad(&s_scene, bx, pf_top + by, bw, bh, idx, bw);
+        scene_add_line(&s_scene, native_wsrope_key(i), x0, pf_top + y0, x1, pf_top + y1,
+                       WS_ROPE_CI);
     }
 }
 
@@ -1705,6 +1690,7 @@ void native_render_wide_bg(uint32_t *out, int ow, int margin) {
      * APPENDS index quads to s_scene; the single composite below rasterizes them
      * in insertion order (obj < player < char < static = the old Z-order) into the
      * object layer. */
+    scene_motion_remember(&s_scene);
     scene_reset(&s_scene);
     scene_load_palrows();
     if (!objlayer_ensure(maxcol * 16)) {
@@ -1815,6 +1801,8 @@ void native_render_wide_bg(uint32_t *out, int ow, int margin) {
     /* Banner (GET READY / GAME OVER) — screen-fixed UI quads, on top of everything. */
     scene_composite_screen_argb(&s_scene, out, ow, HW_DISPLAY_H);
 
+    scene_motion_pair(&s_scene);
+    scene_motion_pose(&s_scene, 1.0);
     s_scene_ready = 1; /* this frame's draw list is complete (windowed present may consume it) */
 }
 

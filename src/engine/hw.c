@@ -21,6 +21,7 @@
 #include "port/state_dump.h"
 #include "render/native_renderer.h"
 #include "render/present_backend.h"
+#include "render/scene_motion.h"
 #include "runtime/guest_runtime.h"
 #include <fcntl.h>
 #include <sys/stat.h> /* mkdir for the scratch/ frame-dump dir */
@@ -432,42 +433,16 @@ int hw_ffwd_active(void) {
  * untouched). Faster, game frames outpace real time; music ticks + PCM render
  * only fire on the 50Hz wall-clock grid, so the soundtrack keeps its normal
  * tempo and the SDL queue is fed at exactly the rate it drains. */
-/* The refresh interval to hold frames to a whole number of, or 0 for "pace to
- * the speed alone and let the frames fall where they fall".
- *
- * A PAL-rate game on a modern panel is almost never a whole number of refreshes
- * per frame: 150% of PAL is 75 frames a second, a 120 Hz display shows 120, and
- * 120/75 is 1.6 — so each frame is held for 2, 2, 1, 2, 2, 1 refreshes and slow
- * steady motion wobbles no matter how exact the pacing is. Measured on this
- * port before this existed: the pacer was on target for 100% of frames on the
- * main menu, in the picker and walking through a level, and the picture still
- * juddered, because the pacer was never the thing that was wrong.
- *
- * Nothing measured is matched. The harness, the oracle comparison and every
- * headless run keep the exact PAL-derived period they are compared against, and
- * so does a fast-forward, whose whole point is to outrun the display. */
-static uint64_t hw_display_refresh_to_match(void) {
-    if (s_headless || s_ffwd_held || g_harness_frame_hook || s_ext_input || !s_backend) {
+/* The interval between the display's flips when pictures can follow them, or 0:
+ * measured runs (headless, harness, oracle, unpaced) show each tick once, and a
+ * window nobody can see never flips. */
+static uint64_t hw_display_refresh(void) {
+    if (s_headless || s_no_pace || g_harness_frame_hook || s_ext_input || !s_backend) {
         return 0;
     }
-    /* "free" (the default) matches only when the speed barely changes, "always"
-     * matches whatever it costs, "off" never does. The middle state is not a
-     * fudge: on most displays a whole-refresh period sits within a percent or
-     * two of PAL and matching is free, and on the ones where it does not — 60
-     * and 120 Hz, where PAL lands on 2.4 refreshes — the only match available
-     * runs the game twenty percent fast, which is a thing to be offered and
-     * not a thing to be done to someone. */
-    char how[16];
-    int always = 0;
-    if (pc_cfg_show("pace_to_display", how, sizeof how, NULL) && how[0]) {
-        if (!strcasecmp(how, "off") || !strcasecmp(how, "false") || !strcasecmp(how, "0")) {
-            return 0;
-        }
-        always = !strcasecmp(how, "always") || !strcasecmp(how, "true") || !strcasecmp(how, "1");
-    }
-    pc_pace_set_display_match_at_any_speed(always);
     SDL_Window *window = s_backend->window();
-    if (!window) {
+    if (!window || (SDL_GetWindowFlags(window) &
+                    (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED))) {
         return 0;
     }
     /* Asked every frame rather than cached: the answer changes when the window
@@ -480,42 +455,13 @@ static uint64_t hw_display_refresh_to_match(void) {
     return (uint64_t)(1000000000.0 / (double)mode->refresh_rate + 0.5);
 }
 
-/* Say what the display is doing to the pacing, once each time it changes: which
- * panel the window is on, whether a frame lands on a whole number of its
- * refreshes, and what speed that works out as. Without this the one number a
- * player would want after reporting judder — "is a frame a whole number of
- * refreshes on my screen?" — is not written down anywhere. */
-static void hw_note_display_pacing(void) {
-    PcPacingReport pacing;
-    pc_pace_report(&pacing);
-    static uint64_t s_said_refresh = 0;
-    static unsigned s_said_holds = 0;
-    if (pacing.display_refresh_ns == s_said_refresh && pacing.refreshes_per_frame == s_said_holds) {
-        return;
-    }
-    s_said_refresh = pacing.display_refresh_ns;
-    s_said_holds = pacing.refreshes_per_frame;
-    if (pacing.refreshes_per_frame == 0) {
-        benefactor_log_write(BENEFACTOR_LOG_INFO, "speed",
-                             "not pacing to the display; frames are %d%% of PAL and land where "
-                             "they land (pace_to_display=always to hold them to whole refreshes)",
-                             hw_speed_eff_pct());
-        return;
-    }
-    benefactor_log_write(BENEFACTOR_LOG_INFO, "speed",
-                         "pacing to the display: %.3f Hz, %u refreshes a frame, %.1f%% of PAL",
-                         pacing.display_refresh_ns ? 1e9 / (double)pacing.display_refresh_ns : 0.0,
-                         pacing.refreshes_per_frame,
-                         pacing.target_ns ? 100.0 * 20000000.0 / (double)pacing.target_ns : 0.0);
-}
-
 /* Pace one frame to PAL 50 Hz scaled by the effective speed (microsecond
  * accumulator so fractional targets like turbo 120% = 16.67ms pace exactly;
  * self-corrects and resyncs if we fall far behind). Called for EVERY game
  * frame — including the fast-forward frames whose render/present is skipped;
  * the early-skip path previously returned before pacing, which made
  * fast-forward effectively unbounded instead of 5x. */
-static void hw_pace_frame(void) {
+static void hw_hold_while_paused(void) {
     /* Held still by the control channel: stop advancing the game at all, so a
      * frame can be looked at. The channel answers on its own thread, which is
      * what lets /resume and /step get back in, and the frame watchdog has to
@@ -529,13 +475,64 @@ static void hw_pace_frame(void) {
         /* However long the hold was, it is not a backlog of frames owed. */
         pc_pace_resync();
     }
+}
+
+static void hw_pace_frame(void) {
+    hw_hold_while_paused();
     if (s_no_pace) {
         return;
     }
     pc_pace_set_speed_percent((unsigned)hw_speed_eff_pct());
-    pc_pace_set_display_refresh(hw_display_refresh_to_match());
-    hw_note_display_pacing();
     pc_pace_frame_wait();
+}
+
+/* Present-rect registry for the LIGHT PC overlays (HUD icons / F3 profiler):
+ * regions of the composed surface the per-sprite scene present must re-assert
+ * on top (see PresentRect in present_backend.h). Reset each frame before the
+ * overlay stage; the overlay renderers register what they actually drew. */
+#define HW_OVL_RECT_MAX 8
+static PresentRect s_ovl_rects[HW_OVL_RECT_MAX];
+static int s_ovl_nrects = 0;
+
+void hw_overlay_rect(int x, int y, int w, int h) {
+    if (s_ovl_nrects >= HW_OVL_RECT_MAX || w <= 0 || h <= 0) {
+        return;
+    }
+    s_ovl_rects[s_ovl_nrects++] = (PresentRect){x, y, w, h};
+}
+
+/* One picture of the gameplay scene, `t` of the way from the last tick to this. */
+static void hw_show_scene(void *user, double t) {
+    (void)user;
+    int ylo, yhi;
+    native_render_scene_at(t);
+    native_render_scene_yrange(&ylo, &yhi);
+    const uint64_t perf_t = hw_perf_now_us();
+    s_backend->present_scene(native_render_scene(), ylo, yhi, s_out, s_hw_out_w, HW_DISPLAY_H,
+                             s_ovl_rects, s_ovl_nrects);
+    hw_perf_acc(&g_hw_perf.present_us, perf_t);
+    int moved, matched;
+    scene_motion_counts(&moved, &matched);
+    benefactor_log_write(BENEFACTOR_LOG_TRACE, "motion",
+                         "tick=%u t=%.3f view=%.3f keyed=%d matched=%d", pc_game_frame_num(), t,
+                         (double)native_render_scene()->draw_view, moved, matched);
+}
+
+/* Show the scene and spend the frame's time: a picture for every flip where the
+ * display can be followed, else the tick itself once. */
+static void hw_present_scene_paced(uint64_t refresh_ns) {
+    /* Fast-forward shows a sample of the ticks, with nothing in between them. */
+    if (refresh_ns == 0 || pc_control_paused() || hw_speed_eff_pct() >= 200) {
+        hw_show_scene(NULL, 1.0);
+        hw_pace_frame();
+        return;
+    }
+    pc_pace_set_speed_percent((unsigned)hw_speed_eff_pct());
+    /* A present can wait on the display for as long as the window is covered,
+     * which is not the hang the frame watchdog is for. */
+    hw_watchdog_disarm();
+    pc_pace_show_until_next(refresh_ns, hw_show_scene, NULL);
+    hw_watchdog_rearm();
 }
 
 /* ── Frame-time profiler (F3 overlay) ─────────────────────────────────────────
@@ -594,21 +591,6 @@ int hw_audio_frame_due(void) {
  * fire (missed KEYUP) and ignored presses (missed KEYDOWN). */
 void hw_set_external_input(int on) {
     s_ext_input = on;
-}
-
-/* Present-rect registry for the LIGHT PC overlays (HUD icons / F3 profiler):
- * regions of the composed surface the per-sprite scene present must re-assert
- * on top (see PresentRect in present_backend.h). Reset each frame before the
- * overlay stage; the overlay renderers register what they actually drew. */
-#define HW_OVL_RECT_MAX 8
-static PresentRect s_ovl_rects[HW_OVL_RECT_MAX];
-static int s_ovl_nrects = 0;
-
-void hw_overlay_rect(int x, int y, int w, int h) {
-    if (s_ovl_nrects >= HW_OVL_RECT_MAX || w <= 0 || h <= 0) {
-        return;
-    }
-    s_ovl_rects[s_ovl_nrects++] = (PresentRect){x, y, w, h};
 }
 
 /* CIA-B timer */
@@ -1580,23 +1562,24 @@ static int hw_present_body(void) {
         if (s_backend->set_effects) {
             s_backend->set_effects(native_render_fx_frame());
         }
-        perf_t = hw_perf_now_us();
         /* Per-sprite GPU path only for the Hardware renderer; Software/Vanilla present
          * the CPU-composed surface (one quad). Full-screen overlays use the composite. */
+        const uint64_t refresh_ns = hw_display_refresh();
+        s_backend->set_vsync(refresh_ns != 0);
         if (hw_scene_render_enabled() && s_backend->present_scene && native_render_scene_ready() &&
             !overlay) {
-            int ylo, yhi;
-            native_render_scene_yrange(&ylo, &yhi);
-            s_backend->present_scene(native_render_scene(), ylo, yhi, s_out, s_hw_out_w,
-                                     HW_DISPLAY_H, s_ovl_rects, s_ovl_nrects);
+            hw_present_scene_paced(refresh_ns);
         } else {
+            perf_t = hw_perf_now_us();
             s_backend->present(s_out, s_hw_out_w, HW_DISPLAY_H);
+            hw_perf_acc(&g_hw_perf.present_us, perf_t);
+            hw_pace_frame();
         }
-        hw_perf_acc(&g_hw_perf.present_us, perf_t);
         hw_perf_fps_tick();
+    } else {
+        /* Headless means no window, not no time (the harness opts out via hw_set_no_pace). */
+        hw_pace_frame();
     }
-    /* Headless means no window, not no time (the harness opts out via hw_set_no_pace). */
-    hw_pace_frame(); /* PAL 50 Hz scaled by the effective speed */
     s_in_present_frame = 0;
 
     /* The scripted, unattended run: frame dumps, timed input, memory dumps and

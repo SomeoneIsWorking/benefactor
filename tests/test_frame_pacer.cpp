@@ -11,6 +11,7 @@
 #include <cassert>
 #include <vector>
 
+using benefactor::engine::FlipClock;
 using benefactor::engine::FramePacer;
 using benefactor::engine::Nanoseconds;
 using benefactor::engine::NS_PER_SECOND;
@@ -290,168 +291,79 @@ void the_measurement_can_be_started_again_without_disturbing_the_pacing() {
     assert(pacer.report().frames == 1);
 }
 
-void a_matched_display_holds_every_frame_for_the_same_whole_number_of_refreshes() {
-    /* The judder the pacer cannot otherwise reach. 150% of PAL is 13.333 ms and
-     * a 120 Hz refresh is 8.333 ms, so a frame is shown for 1.6 refreshes —
-     * 2, 2, 1 over and over, whatever the pacing does. Matching rounds the
-     * period to two whole refreshes, and every frame is then held the same. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
+/* A display that shows queued pictures one per refresh, and the pictures the
+ * pacer gave it, each as a moment of the game: ticks finished plus the fraction. */
+struct Screen {
     FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    assert(pacer.target_period() == NS_PER_SECOND * 100ULL / (50ULL * 150ULL));
+    FramePacer pacer{host};
+    FlipClock flips;
+    int tick = 0;
+    Nanoseconds draw = 1000000ULL; /* how long one picture takes to draw */
+    std::vector<double> moments;
 
-    pacer.set_display_refresh(refresh120);
-    assert(pacer.refreshes_per_frame() == 2);
-    assert(pacer.target_period() == 2 * refresh120);
-    /* And the speed asked for is still reported as asked for: the setting the
-     * player chose has not silently become a different one. */
-    assert(pacer.speed_percent() == 150);
-}
-
-void a_matched_frame_is_paced_to_the_matched_period_not_the_speed() {
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    pacer.wait();
-    const Nanoseconds period = pacer.wait();
-    assert(host.slept.size() == 1);
-    assert(host.slept[0] == 2 * refresh120);
-    assert(period == 2 * refresh120);
-}
-
-void a_matched_cadence_does_not_drift_over_a_long_run() {
-    /* A refresh interval is a whole number of nanoseconds, so a minute of
-     * frames must arrive on an exact multiple of it. The point of matching is
-     * that a frame lands on a refresh; a cadence that slid by a microsecond a
-     * minute would slide off one every few minutes and stutter. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    pacer.wait();
-    constexpr std::uint64_t frames = 3600;
-    for (std::uint64_t i = 0; i < frames; i++) {
-        pacer.wait();
+    static void show(void *user, double t) {
+        auto *screen = static_cast<Screen *>(user);
+        assert(t >= 0.0 && t < 1.0);
+        screen->moments.push_back(screen->tick + t);
+        screen->host.advance(screen->draw);
     }
-    assert(host.now() == 1000000000ULL + frames * 2 * refresh120);
+    void run(int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            tick++;
+            pacer.show_until_next(flips, show, this);
+        }
+    }
+};
+
+void every_picture_is_the_same_step_of_the_game_after_the_last(unsigned hz, unsigned percent) {
+    Screen screen;
+    const Nanoseconds refresh = NS_PER_SECOND / hz;
+    screen.flips.set_refresh(refresh);
+    screen.pacer.set_speed_percent(percent);
+    screen.run(500);
+    const double step = 50.0 * percent / 100.0 / hz;
+    for (std::size_t i = 1; i < screen.moments.size(); i++) {
+        const double moved = screen.moments[i] - screen.moments[i - 1];
+        assert(moved > step - 0.0001 && moved < step + 0.0001);
+    }
+    assert(screen.flips.missed() == 0);
 }
 
-void a_display_that_already_divides_the_speed_changes_nothing() {
-    /* 120% of PAL is 60 frames a second and a 120 Hz display shows each of them
-     * for exactly two refreshes already. Matching must be a no-op there, not a
-     * rounding that nudges the period by a nanosecond. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(120);
-    const Nanoseconds before = pacer.target_period();
-    pacer.set_display_refresh(refresh120);
-    assert(pacer.refreshes_per_frame() == 2);
-    assert(pacer.target_period() == before);
+void following_the_display_never_changes_the_speed() {
+    for (const unsigned hz : {50U, 60U, 75U, 120U, 144U, 165U, 240U}) {
+        Screen screen;
+        const Nanoseconds start = screen.host.now();
+        const Nanoseconds refresh = NS_PER_SECOND / hz;
+        screen.flips.set_refresh(refresh);
+        screen.run(3000); /* a minute of game */
+        const Nanoseconds took = screen.host.now() - start;
+        /* A tick starts early for the flip that needs it, by two refreshes at most,
+         * and that never adds up. */
+        assert(took <= 3000 * kPal);
+        assert(took + 2 * refresh + kPal >= 3000 * kPal);
+    }
 }
 
-void a_speed_faster_than_the_refresh_is_still_held_for_one_whole_refresh() {
-    /* 500% of PAL is 4 ms, less than half a 120 Hz refresh. There is no
-     * fraction of a refresh to hold a frame for, so the floor is one. In the
-     * product a fast-forward passes no refresh at all and is never matched;
-     * this only says the arithmetic cannot divide by zero or ask for none. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(500);
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    assert(pacer.refreshes_per_frame() == 1);
-    assert(pacer.target_period() == refresh120);
+void a_slow_picture_costs_flips_and_not_speed() {
+    Screen screen;
+    const Nanoseconds start = screen.host.now();
+    screen.flips.set_refresh(NS_PER_SECOND / 144);
+    screen.draw = 12000000ULL; /* longer than one 144 Hz refresh */
+    screen.run(1000);
+    const Nanoseconds took = screen.host.now() - start;
+    assert(took < 1000 * kPal + kPal);
+    assert(took + 2 * kPal > 1000 * kPal);
 }
 
-void letting_go_of_the_display_returns_to_the_exact_speed() {
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    const Nanoseconds unmatched = pacer.target_period();
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    pacer.set_display_refresh(0);
-    assert(pacer.refreshes_per_frame() == 0);
-    assert(pacer.target_period() == unmatched);
-    assert(pacer.report().display_refresh == 0);
-}
-
-void matching_the_display_does_not_produce_a_short_frame_at_the_seam() {
-    /* Same seam as a speed change, and the same rule: the frame spanning the
-     * change is a whole frame of the OLD period. A display change arrives when
-     * the window is dragged to another monitor, mid-game and mid-frame. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.wait();
-    pacer.wait();
-    const Nanoseconds at_change = host.now();
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    const Nanoseconds first = pacer.wait();
-    assert(first == 2 * refresh120);
-    assert(host.now() == at_change + 2 * refresh120);
-}
-
-void the_report_says_what_the_display_is_doing() {
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    pacer.set_display_refresh(refresh120);
-    const PacingReport report = pacer.report();
-    assert(report.display_refresh == refresh120);
-    assert(report.refreshes_per_frame == 2);
-    assert(report.target == 2 * refresh120);
-}
-
-void a_match_that_would_cost_real_speed_is_refused_by_default() {
-    /* PAL on a 120 Hz display: the nearest whole-refresh period is 16.667 ms,
-     * which is the game running twenty percent fast. Nobody asked for that, so
-     * the default limit leaves the speed exactly where it was and the player
-     * keeps the judder they can at least recognise as the display's. */
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_display_refresh(refresh120);
-    assert(pacer.refreshes_per_frame() == 0);
-    assert(pacer.target_period() == kPal);
-}
-
-void a_match_that_costs_almost_nothing_is_taken_by_default() {
-    /* 144 Hz: three refreshes is 20.833 ms, four percent slow. That is inside
-     * the default limit, so it happens without anyone choosing it, and the
-     * judder of 2.88 refreshes a frame goes away for free. */
-    constexpr Nanoseconds refresh144 = NS_PER_SECOND / 144;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_display_refresh(refresh144);
-    assert(pacer.refreshes_per_frame() == 3);
-    assert(pacer.target_period() == 3 * refresh144);
-}
-
-void asking_for_it_takes_the_match_the_default_refused() {
-    constexpr Nanoseconds refresh120 = NS_PER_SECOND / 120;
-    FakeHost host;
-    FramePacer pacer(host);
-    pacer.set_speed_percent(150);
-    pacer.set_display_refresh(refresh120);
-    assert(pacer.refreshes_per_frame() == 0); /* 150% -> 120% costs 25% of the period */
-    pacer.set_display_match(FramePacer::DisplayMatch::Always);
-    assert(pacer.refreshes_per_frame() == 2);
-    assert(pacer.target_period() == 2 * refresh120);
+void a_stall_is_not_made_up_while_following_the_display() {
+    Screen screen;
+    screen.flips.set_refresh(NS_PER_SECOND / 60);
+    screen.run(10);
+    screen.host.advance(2 * NS_PER_SECOND);
+    const Nanoseconds resumed = screen.host.now();
+    screen.run(10);
+    assert(screen.pacer.report().resyncs == 1);
+    assert(screen.host.now() - resumed > 8 * kPal);
 }
 
 } // namespace
@@ -473,16 +385,13 @@ int main() {
     the_audio_and_display_samples_do_not_consume_each_other();
     the_audio_cadence_does_not_drift_over_a_long_fast_forward();
     the_measurement_can_be_started_again_without_disturbing_the_pacing();
-    a_matched_display_holds_every_frame_for_the_same_whole_number_of_refreshes();
-    a_matched_frame_is_paced_to_the_matched_period_not_the_speed();
-    a_matched_cadence_does_not_drift_over_a_long_run();
-    a_display_that_already_divides_the_speed_changes_nothing();
-    a_speed_faster_than_the_refresh_is_still_held_for_one_whole_refresh();
-    letting_go_of_the_display_returns_to_the_exact_speed();
-    matching_the_display_does_not_produce_a_short_frame_at_the_seam();
-    the_report_says_what_the_display_is_doing();
-    a_match_that_would_cost_real_speed_is_refused_by_default();
-    a_match_that_costs_almost_nothing_is_taken_by_default();
-    asking_for_it_takes_the_match_the_default_refused();
+    for (const unsigned hz : {50U, 60U, 75U, 120U, 144U, 165U, 240U}) {
+        every_picture_is_the_same_step_of_the_game_after_the_last(hz, 100);
+        every_picture_is_the_same_step_of_the_game_after_the_last(hz, 120);
+        every_picture_is_the_same_step_of_the_game_after_the_last(hz, 150);
+    }
+    following_the_display_never_changes_the_speed();
+    a_slow_picture_costs_flips_and_not_speed();
+    a_stall_is_not_made_up_while_following_the_display();
     return 0;
 }

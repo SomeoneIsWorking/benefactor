@@ -31,6 +31,8 @@ int native_scanline_palette_luma(int y);
  * a half-built one. Invalidate on anything that changes the world under it. */
 void native_render_scene_invalidate(void);
 int native_render_scene_ready(void);
+/* Place the scene `t` of the way (0..1) from the last tick to this one. */
+void native_render_scene_at(double t);
 
 /* The guest's own DIWSTRT/DIWSTOP display window, in framebuffer columns. */
 void native_std_display_window(int *x0, int *x1);

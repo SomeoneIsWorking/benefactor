@@ -46,6 +46,10 @@ typedef struct SceneSdlCache {
     SDL_Texture *atlas; /* SCENE_SDL_ATLAS_W x _H, BLEND, streaming */
     SDL_Texture *base;  /* composed-output copy for non-scene rows  */
     int base_w, base_h;
+    /* The tick's scene is baked and uploaded once, however often it is drawn. */
+    uint32_t serial;               /* the Scene.serial the textures hold, 0 = none */
+    SDL_Rect pos[SCENE_MAX_QUADS]; /* where each quad is in the atlas; w = 0: nowhere */
+    int scale;         /* target pixels per content pixel; positions land on whole ones */
     int shadows;       /* draw the drop shadow under character quads */
     int ambient;       /* darken the play area towards its edges */
     Vignette vignette; /* the ambient darkness texture */

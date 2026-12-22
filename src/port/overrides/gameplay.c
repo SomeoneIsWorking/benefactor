@@ -10,6 +10,7 @@
 #include "port/overlay_ui.h"
 #include "port/port_internal.h"
 #include "render/native_renderer.h"
+#include "render/scene_motion.h"
 #include "runtime/guest_runtime.h"
 
 /* gameplay work-area globals (a5 = $0057EE12) */
@@ -355,6 +356,7 @@ typedef struct {
     uint32_t src, mod;
     uint32_t a1, gfxbase;
     int d5;
+    uint32_t node; /* the walker's record: this object's identity */
 } WsObj;
 #define WS_OBJ_MAX 256
 static WsObj s_wsobj[WS_OBJ_MAX];
@@ -381,6 +383,7 @@ static int s_wsobj_commit_n = 0;
 
 void native_wsobj_commit_reset(void) {
     s_wsobj_commit_n = 0;
+    scene_motion_cut(); /* a level or savestate load */
 }
 
 static WsObj *wsobj_commit_find(uint32_t node) {
@@ -420,6 +423,10 @@ int native_wsobj_get(int i, int *x, int *y, int *w, int *h, uint32_t *src, uint3
     *src = o->src;
     *mod = o->mod;
     return 1;
+}
+
+uint32_t native_wsobj_key(int i) {
+    return s_wsobj_done[i].node;
 }
 
 /* Raw descriptor inputs (debug): A1 handler, gfxBase=MR32(A1-$A), D5 anim offset.
@@ -463,6 +470,7 @@ typedef struct {
     int x, y, w, h;
     uint32_t data, mask;
     int rowstride;
+    uint32_t rec; /* the character's record ($12E6(a5) table) */
 } WsChar;
 #define WS_CHAR_MAX 64
 static WsChar s_wschar[WS_CHAR_MAX];
@@ -487,6 +495,10 @@ int native_wschar_get(int i, int *x, int *y, int *w, int *h, uint32_t *data, uin
     *mask = c->mask;
     *rowstride = c->rowstride;
     return 1;
+}
+
+uint32_t native_wschar_key(int i) {
+    return s_wschar_done[i].rec;
 }
 
 /* ── Marry-Man build-entry capture ────────────────────────────────────────────
@@ -523,6 +535,7 @@ typedef struct {
     int worldX, worldY, frame, flags, blind;
     uint32_t handler;
     int cloud, cloudX, cloudY, cloudIdx;
+    uint32_t rec; /* placement record */
 } WsBuild;
 #define WS_BUILD_MAX 32
 static WsBuild s_wsbuild[WS_BUILD_MAX];
@@ -544,6 +557,10 @@ int native_wsbuild_get(int i, int *x, int *y, int *frame, int *flags, int *blind
     *flags = b->flags;
     *blind = b->blind;
     return 1;
+}
+
+uint32_t native_wsbuild_key(int i) {
+    return s_wsbuild_done[i].rec;
 }
 
 /* Repair dust-cloud overlay of build i (see WsBuild). Returns 0 when none. */
@@ -588,7 +605,8 @@ static void wsbuild_capture(M68KCtx *ctx, int blind) {
                                          cloud,
                                          (int16_t)MR16(rec + 2u),
                                          (int16_t)MR16(rec + 4u),
-                                         (int)MR16(rec + 0xAu)};
+                                         (int)MR16(rec + 0xAu),
+                                         rec};
 }
 void native_build_red(M68KCtx *ctx) {
     wsbuild_capture(ctx, 0);
@@ -626,7 +644,8 @@ void native_char_capture(M68KCtx *ctx) {
     int rowstride = w * 2 + bmod;
 
     if (s_wschar_n < WS_CHAR_MAX && w > 0 && h > 0 && rowstride > 0) {
-        s_wschar[s_wschar_n++] = (WsChar){worldX, worldY, w, h, data, mask, rowstride};
+        s_wschar[s_wschar_n++] =
+            (WsChar){worldX, worldY, w, h, data, mask, rowstride, MR32(ctx->A[7] + 16u)};
     }
 
     int log_cam = (int16_t)(uint16_t)MR16(0x57FDBAu);
@@ -637,38 +656,6 @@ void native_char_capture(M68KCtx *ctx) {
     rt_continue_original(ctx, ctx->image);
 }
 
-/* ROPES — the engine builds a per-frame line-segment list ($57DCAE driver) by walking a
- * handler list ($1292(a5)) in parallel with source records ($2006(a5), stride $20); each
- * handler computes a segment {x0,y0,x1,y1} (e.g. $59B0A8 just reads it from its record)
- * and `jmp`s to the SHARED clip/emit code at $57DCD4 (= a5-$113e), which clips the segment
- * to the vanilla window [cam,cam+0x170] and CULLS any fully outside it before storing to
- * $5ABB5E. So $5ABB5E omits ropes for anything off the vanilla view — the wide renderer
- * then misses them. $57DCD4 is the UNIVERSAL choke (every rope creator jmps there via
- * rt_jump → real dispatch), reached BEFORE the cull, so capture the raw UNCLIPPED endpoints
- * there. Reset at the driver $57DCAE (rt_jump is a trampoline, so the emit chain runs after
- * the driver wrapper returns — don't promote here; the renderer reads the buffer at present,
- * after the whole frame's chain has run). WORLD coords. */
-typedef struct {
-    int16_t x0, y0, x1, y1;
-} WsRope;
-#define WS_ROPE_MAX 128
-static WsRope s_wsrope[WS_ROPE_MAX];
-static int s_wsrope_n = 0;
-int native_wsrope_count(void) {
-    return s_wsrope_n;
-}
-void native_wsrope_get(int i, int *x0, int *y0, int *x1, int *y1) {
-    const WsRope *r = &s_wsrope[i];
-    *x0 = r->x0;
-    *y0 = r->y0;
-    *x1 = r->x1;
-    *y1 = r->y1;
-}
-void native_wsrope_build(M68KCtx *ctx) /* $57DCAE — driver; reset before the emit chain */
-{
-    s_wsrope_n = 0;
-    rt_continue_original(ctx, ctx->image);
-}
 /* ANIMATED PAGE PATCHES (water surface line etc.) — the object-list walker's
  * "multi-tile" path $57D81C (reached from $57D7BC via `bmi` when the object record's
  * first word is negative) draws a 16px-wide, 2-row, 5-plane patch by CPU `move.w`
@@ -724,15 +711,6 @@ void native_anim_patch(M68KCtx *ctx) /* $57D81C — capture pre-cull, then deleg
         uint32_t sp = a1 + 16u + (uint32_t)(int16_t)rec4 + (uint32_t)(int16_t)ph;
         uint32_t src = a2 + (uint32_t)(int16_t)MR16(sp);
         s_wswater[s_wswater_n++] = (WsWater){wx, (int16_t)(off / 46u), (int16_t)(off % 46u), src};
-    }
-    rt_continue_original(ctx, ctx->image);
-}
-
-void native_wsrope_seg(M68KCtx *ctx) /* $57DCD4 — shared clip/emit entry, PRE-cull */
-{
-    if (s_wsrope_n < WS_ROPE_MAX) {
-        s_wsrope[s_wsrope_n++] = (WsRope){(int16_t)ctx->D[0], (int16_t)ctx->D[1],
-                                          (int16_t)ctx->D[2], (int16_t)ctx->D[3]};
     }
     rt_continue_original(ctx, ctx->image);
 }
@@ -802,6 +780,7 @@ typedef struct {
     int x, y;
     uint32_t dbase, mbase;
     int valid, black;
+    int ax, ay; /* his own position; x,y is this pose's artwork */
 } WsPlayer;
 static WsPlayer s_wsplayer_done;
 
@@ -1069,7 +1048,7 @@ void native_objdraw_capture(M68KCtx *ctx) {
     uint32_t gfxbase = MR32(obj - 0x0Au);
     int d5raw = (int)(int16_t)(uint16_t)ctx->D[5];
     uint32_t src = gfxbase + (uint32_t)(int32_t)d5raw;
-    WsObj cur = (WsObj){worldX, worldY, w, h, src, mod, obj, gfxbase, d5raw};
+    WsObj cur = (WsObj){worldX, worldY, w, h, src, mod, obj, gfxbase, d5raw, 0};
 
     /* Replicate the body's OWN clip/dirty decision (read BEFORE the super-call;
      * the body consumes/updates the a4 record). Stack at entry: the dispatch
@@ -1083,6 +1062,7 @@ void native_objdraw_capture(M68KCtx *ctx) {
      *        $57DA1A); anything else EMITs. */
     uint32_t a4slot = MR32(ctx->A[7] + 8u);
     uint32_t node = MR32(ctx->A[7] + 12u);
+    cur.node = node;
     uint16_t cam = (uint16_t)MR16(0x57FDBAu);
     uint16_t w16 = (uint16_t)(MR16(obj - 0x0Cu) & 0x3Fu);
     enum { EMIT, PERSIST, CULL } dec;
@@ -1170,6 +1150,12 @@ int native_wsplayer_get(int *x, int *y, uint32_t *dbase, uint32_t *mbase, int *b
  * Compute table addresses as A5 + disp so hand hex-arithmetic can't go wrong. */
 #define GP_A5 0x57EE12u
 
+uint32_t native_wsplayer_key(int *ax, int *ay) {
+    *ax = s_wsplayer_done.ax;
+    *ay = s_wsplayer_done.ay;
+    return GP_A5 + 0x10A6u; /* the player block */
+}
+
 void native_player_capture(M68KCtx *ctx) {
     int worldX = (int16_t)(uint16_t)MR16(GP_A5 + 0x10A6u);
     int worldY = (uint16_t)MR16(GP_A5 + 0x10A8u); /* unsigned clamp below */
@@ -1213,7 +1199,9 @@ void native_player_capture(M68KCtx *ctx) {
                                  0x19E02u + frameoff, /* B = DATA (5-plane, stride $2800) */
                                  0x52AA0u + frameoff, /* A = MASK (single plane)          */
                                  1,
-                                 black};
+                                 black,
+                                 worldX,
+                                 worldY > 0xD8 ? 0xD8 : worldY};
 
     rt_continue_original(ctx, ctx->image);
 }

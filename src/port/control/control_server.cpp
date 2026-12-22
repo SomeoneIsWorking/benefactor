@@ -267,12 +267,10 @@ Response route_poke(const Request &request) {
  * forgets, so a stretch can be measured as a stretch. The deadline itself is
  * untouched — forgetting the measurements is not a resync.
  *
- * `speed_pct` is the speed the player asked for and `shown_pct_of_pal` the one
- * being run, which differ when the period has been rounded to a whole number of
- * display refreshes. `refreshes_per_frame` is 0 when the display is not being
- * matched at all; anything other than a whole number of refreshes a frame is
- * judder no pacing can remove, so this is the field that says whether the
- * picture can be smooth before any of the others say whether it is.
+ * `flips_missed` counts display flips that repeated a picture while the gameplay
+ * scene was following the display; those, not uneven ticks, are what a player sees
+ * as judder. Following it, a tick runs when its first flip needs it, so single
+ * periods vary by up to a refresh and only the mean says whether the speed is right.
  */
 Response route_pacing(const Request &request) {
     PcPacingReport pacing;
@@ -286,8 +284,8 @@ Response route_pacing(const Request &request) {
         formatted("{\"frames\":%llu,\"target_ns\":%llu,\"mean_ns\":%llu,"
                   "\"shortest_ns\":%llu,\"longest_ns\":%llu,\"on_target\":%llu,"
                   "\"on_target_pct\":%.1f,\"mean_pct_of_target\":%.1f,\"resyncs\":%llu,"
-                  "\"speed_pct\":%u,\"display_hz\":%.3f,\"refreshes_per_frame\":%u,"
-                  "\"shown_pct_of_pal\":%.1f}\n",
+                  "\"speed_pct\":%u,\"display_hz\":%.3f,\"flips_shown\":%llu,"
+                  "\"flips_missed\":%llu}\n",
                   (unsigned long long)pacing.frames, (unsigned long long)pacing.target_ns,
                   (unsigned long long)pacing.mean_ns, (unsigned long long)pacing.shortest_ns,
                   (unsigned long long)pacing.longest_ns, (unsigned long long)pacing.on_target,
@@ -295,7 +293,7 @@ Response route_pacing(const Request &request) {
                   100.0 * (double)pacing.mean_ns / target, (unsigned long long)pacing.resyncs,
                   pc_pace_speed_percent(),
                   pacing.display_refresh_ns ? 1e9 / (double)pacing.display_refresh_ns : 0.0,
-                  pacing.refreshes_per_frame, 100.0 * 20000000.0 / target));
+                  (unsigned long long)pacing.flips_shown, (unsigned long long)pacing.flips_missed));
 }
 
 /* A key, as the window would have delivered it. /press and /hold move the
