@@ -32,7 +32,10 @@ should show, and draws that moment.
 
 1. Done 2026-12-22: flip clock and blended scene for the Hardware renderer (the default picture).
 2. Software and Vanilla, which show one composed picture a tick.
-3. Screens that scroll outside gameplay: the intro crawl and the credits.
+3. Screens that scroll outside gameplay: the intro crawl and the credits. The crawl (copper list `$7BC8`, two
+   playfields) moves its stars every tick and its text every second tick: plane 2 swaps between two buffers, whose
+   perspective is drawn by the blitter and stretched downward by a modulo per line. An in-between of the text needs
+   that drawing understood first (`$3742` calls `$41A4`).
 4. Done 2026-12-22: MATCH DISPLAY, `pace_to_display` and the display match in `FramePacer` are gone.
 5. Done 2026-12-22: the browser. The page asks for each picture (`hw_show_host_flip`), and a tick runs only when
    the picture needs one, so nothing waits on the page's thread.
