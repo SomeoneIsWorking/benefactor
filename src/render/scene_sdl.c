@@ -195,21 +195,6 @@ static int atlas_pack_bake(SceneSdlCache *c, const Scene *s, SDL_Rect *pos) {
     return 0;
 }
 
-/* The drop shadow: the character's own silhouette in translucent black, down and
- * to the right, drawn just before the character so it lies over the terrain. */
-#define SHADOW_OFFSET 3.0f
-#define SHADOW_ALPHA 115 /* 45% */
-static bool draw_shadow(SDL_Renderer *r, SDL_Texture *atlas, const SDL_FRect *src, SDL_FRect d) {
-    d.x += SHADOW_OFFSET;
-    d.y += SHADOW_OFFSET;
-    SDL_SetTextureColorMod(atlas, 0, 0, 0);
-    SDL_SetTextureAlphaMod(atlas, SHADOW_ALPHA);
-    const bool ok = SDL_RenderTexture(r, atlas, src, &d);
-    SDL_SetTextureColorMod(atlas, 255, 255, 255);
-    SDL_SetTextureAlphaMod(atlas, 255);
-    return ok;
-}
-
 int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, const uint32_t *base,
                           int ow, int oh, SceneSdlCache *cache) {
     if (!r || !s || !base || !cache) {
@@ -294,9 +279,6 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
                 }
                 SDL_FRect src = scene_frect(pos[i]);
                 SDL_FRect d = {(float)(q->x - s->view_left), (float)q->y, (float)q->w, (float)q->h};
-                if (cache->shadows && q->shadow && !draw_shadow(r, cache->atlas, &src, d)) {
-                    rc = -1;
-                }
                 if (!SDL_RenderTexture(r, cache->atlas, &src, &d)) {
                     rc = -1;
                 }

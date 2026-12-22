@@ -48,8 +48,8 @@ typedef struct PresentBackend {
     void (*present_scene)(const Scene *s, int y_lo, int y_hi, const uint32_t *base, int w, int h,
                           const PresentRect *rects, int nrects);
     /* OPTIONAL (NULL = unsupported): set the post-process effect params for the
-     * NEXT present. They apply to present_scene only, so the software renderer
-     * shows none. Called by hw.c each
+     * NEXT present. Effects are Vulkan-only — the SDL backend leaves this NULL, so
+     * the software renderer shows no effects (the hard gate). Called by hw.c each
      * frame with the renderer's published FxFrame (light + playfield + flags). */
     void (*set_effects)(const FxFrame *fx);
     SDL_Window *(*window)(void); /* hw.c still pumps SDL events */

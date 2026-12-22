@@ -201,10 +201,6 @@ static void sdl_present_scene(const Scene *s, int y_lo, int y_hi, const uint32_t
     SDL_RenderPresent(s_renderer);
 }
 
-static void sdl_set_effects(const FxFrame *fx) {
-    s_scene_cache.shadows = fx->valid && (fx->flags & FX_SHADOW);
-}
-
 static SDL_Window *sdl_window(void) {
     return s_window;
 }
@@ -228,9 +224,13 @@ static void sdl_shutdown(void) {
 }
 
 static const PresentBackend SDL_BACKEND = {
-    "sdl",           sdl_init,    sdl_present, sdl_present_scene,
-    sdl_set_effects, /* the per-sprite scene only; a composed blit has none */
-    sdl_window,      sdl_shutdown};
+    "sdl",
+    sdl_init,
+    sdl_present,
+    sdl_present_scene,
+    NULL /* set_effects: software renders no effects (the hard gate) */,
+    sdl_window,
+    sdl_shutdown};
 
 const PresentBackend *present_backend_sdl(void) {
     return &SDL_BACKEND;

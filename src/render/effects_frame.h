@@ -1,11 +1,11 @@
 /* effects_frame.h — the seam between the native renderer (which knows WHERE the
  * light + playfield are this frame) and the present backend (which APPLIES the
- * effects). The renderer projects the player light and
+ * effects). Effects are Vulkan-only: the renderer projects the player light and
  * the playfield row span and publishes them here; hw.c forwards the published
  * FxFrame (plus the live effect flags) to the present backend's set_effects()
- * hook. Only the per-sprite present applies them, so the software renderer shows
- * none. SDL draws the shadow; Vulkan draws both, as shader push constants
- * (see shaders/fx.frag).
+ * hook. The SDL backend has no set_effects → the software renderer shows no
+ * effects (the hard gate). The Vulkan present consumes it as shader push
+ * constants (see shaders/fx.frag).
  *
  * Pure screen/content-space: light_sx/sy and pf_top/pf_bot are in CONTENT pixels
  * (the composed output surface, content_w x content_h). The renderer owns the

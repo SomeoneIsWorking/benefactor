@@ -47,7 +47,6 @@ typedef struct SceneSdlCache {
     SDL_Texture *atlas; /* SCENE_SDL_ATLAS_W x _H, BLEND, streaming */
     SDL_Texture *base;  /* composed-output copy for non-scene rows  */
     int base_w, base_h;
-    int shadows; /* draw the drop shadow under character quads */
 } SceneSdlCache;
 void scene_sdl_cache_free(SceneSdlCache *c);
 
