@@ -11,8 +11,8 @@ SYSTEM_DLLS = frozenset(
         "advapi32.dll",
         "gdi32.dll",
         "imm32.dll",
+        "iphlpapi.dll",
         "kernel32.dll",
-        "msvcrt.dll",
         "ole32.dll",
         "oleaut32.dll",
         "setupapi.dll",
@@ -30,6 +30,10 @@ SYSTEM_DLLS = frozenset(
 #: runs on a stock machine. A DLL that a player would have to install never
 #: belongs in this set.
 
+#: The Universal C Runtime, a part of Windows since version 10, is imported by the
+#: names of its API sets.
+UCRT_PREFIX = "api-ms-win-crt-"
+
 
 def unbundled_imports(import_table: str, packaged_dlls: set[str]) -> list[str]:
     """List PE imports that are neither Windows system DLLs nor in the package."""
@@ -41,7 +45,7 @@ def unbundled_imports(import_table: str, packaged_dlls: set[str]) -> list[str]:
     if not imports:
         raise ValueError("objdump did not report any PE DLL imports")
     provided = SYSTEM_DLLS | {name.lower() for name in packaged_dlls}
-    return sorted(imports - provided)
+    return sorted(name for name in imports - provided if not name.startswith(UCRT_PREFIX))
 
 
 def main() -> int:

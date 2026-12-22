@@ -32,7 +32,7 @@ passes the launcher's schema.
 
 The v0.6.5 packages carry the profile, but that build used the launcher's folder itself where the profile says
 its `benefactor` subfolder, so it ignored the launcher's settings: it was built with an older `lucent` than the one
-tested here. Fixed in v0.6.7, and `tools.release check` now tries it on every release.
+tested here. Fixed in v0.6.8 (v0.6.7 was tagged but its Windows build failed, so it was never published), and `tools.release check` now tries it on every release.
 
 ## Left
 
