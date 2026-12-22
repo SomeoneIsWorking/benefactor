@@ -19,8 +19,14 @@ updated: 2026-12-22
 Shown on an empty config: the window comes up wide through the per-sprite path, and a headless run
 stays at 352x282.
 
-## Shadows are Vulkan's
+## Shadows
 
-Only the Vulkan renderer draws shadows; the user confirmed on 2026-12-22 that this is intended. An
-SDL version landed in `b021e15` and was taken out the same day, before any release. No build has
-the Vulkan backend at present (0042), so the shadow default shows nothing until one does.
+No build has the Vulkan backend (0042), and only it drew shadows, so the default would have shown
+nothing. The SDL per-sprite path now draws them too: the character's silhouette, 45% black, 3 game
+pixels down and right, as the Vulkan pass specifies. The user agreed to this on 2026-12-22 provided it
+is cheap. Level 9 at 1920x1080, millions of instructions a frame, two samples each:
+
+| Driver | Shadow on | Shadow off |
+|---|---|---|
+| This machine's Radeon | 30.8, 38.0 | 32.5, 37.4 |
+| llvmpipe (all on the CPU) | 225.5, 223.8 | 223.8, 217.0 |
