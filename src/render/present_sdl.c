@@ -66,11 +66,15 @@ static SDL_Renderer *sdl_create_renderer(SDL_Window *window) {
 static int sdl_init(const char *title, int content_w, int content_h) {
     s_window = SDL_CreateWindow(title, content_w * 2, content_h * 2, present_window_flags());
     if (!s_window) {
+        benefactor_log_write(BENEFACTOR_LOG_ERROR, "render", "cannot open the window: %s",
+                             SDL_GetError());
         return -1;
     }
 
     s_renderer = sdl_create_renderer(s_window);
     if (!s_renderer) {
+        benefactor_log_write(BENEFACTOR_LOG_ERROR, "render", "cannot start drawing: %s",
+                             SDL_GetError());
         return -1;
     }
     benefactor_log_write(BENEFACTOR_LOG_INFO, "render", "drawing with %s",

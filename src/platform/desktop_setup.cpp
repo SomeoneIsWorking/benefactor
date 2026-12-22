@@ -83,6 +83,15 @@ void request_selection(benefactor::platform::SetupDeliver deliver) {
     deliver(result->paths);
 }
 
+/* The game cannot start and there is no screen to say it on: a player who started
+ * it from a folder sees no log, so the reason also gets a box of its own. */
+int cannot_start(const std::string &reason) {
+    benefactor_log_write(BENEFACTOR_LOG_ERROR, "setup", "cannot start: %s", reason.c_str());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Benefactor cannot start", reason.c_str(),
+                             nullptr);
+    return 0;
+}
+
 /* The C caller is handed `const char *` and keeps them for the rest of the run,
  * so the strings behind them have to outlive this call. One owner holds them,
  * named once, rather than a separate hidden array per path through the
@@ -118,12 +127,15 @@ extern "C" int desktop_named_disks(const char *const *named, const char **disks)
 }
 
 extern "C" int desktop_setup_disks(const char **disks, int capacity) {
-    if (disks == nullptr || capacity < 3 || !SDL_Init(SDL_INIT_VIDEO)) {
+    if (disks == nullptr || capacity < 3) {
         return 0;
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        return cannot_start(SDL_GetError());
     }
     const auto directory = user_data_directory();
     if (!directory) {
-        return 0;
+        return cannot_start("The folder for its settings and disks could not be made.");
     }
 
     const auto &store_root = *directory;
@@ -136,6 +148,9 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity) {
 
     auto flow =
         benefactor::platform::run_setup_flow(request_selection, *directory / "setup", store_root);
+    if (!flow.opened) {
+        return cannot_start(flow.error);
+    }
     if (!flow.ok) {
         return 0;
     }

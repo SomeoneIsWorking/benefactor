@@ -34,7 +34,7 @@ constexpr auto kRefused = std::to_array<Refused>({
     {"game.adf", "DOS\0"sv, 901120, "ordinary Amiga disk"},
     {"custom.adf", ""sv, 901120, "ordinary ADF"},
     {"extended.adf", "UAE-1ADF"sv, 1200000, "extended ADF"},
-    {"Disk.1", ""sv, 1003520, "altered, damaged"},
+    {"Disk.1", ""sv, 1003520, "(CRC B48F5F50): it is altered"},
     {"notes.txt", "hello"sv, 1234567, "(1,234,567 bytes)"},
     {"empty", ""sv, 0, "(0 bytes)"},
 });

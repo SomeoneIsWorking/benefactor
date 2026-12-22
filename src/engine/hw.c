@@ -1339,7 +1339,7 @@ int hw_init(const char *title, const char **disk_paths, int n_disks) {
     } else {
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD) ==
             false) {
-            HW_LOG("SDL_Init: %s\n", SDL_GetError());
+            benefactor_log_write(BENEFACTOR_LOG_ERROR, "video", "cannot start: %s", SDL_GetError());
             return -1;
         }
         /* Controllers already connected at launch (hot-plug arrivals come in as

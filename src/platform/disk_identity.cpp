@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <string_view>
 #include <utility>
@@ -60,13 +61,31 @@ std::string with_thousands(std::uintmax_t value) {
     return digits;
 }
 
+/* The CRC-32 (IEEE) of a file, in the eight digits kDiskCrcs is written in. */
+std::string crc32_of_file(const std::filesystem::path &path) {
+    std::uint32_t crc = 0xFFFFFFFFU;
+    std::ifstream file(path, std::ios::binary);
+    std::array<char, 65536> block{};
+    while (file.read(block.data(), block.size()) || file.gcount() > 0) {
+        for (const char byte :
+             std::string_view(block.data(), static_cast<std::size_t>(file.gcount()))) {
+            crc ^= static_cast<unsigned char>(byte);
+            for (int bit = 0; bit < 8; ++bit) {
+                crc = (crc >> 1U) ^ ((crc & 1U) != 0 ? 0xEDB88320U : 0U);
+            }
+        }
+    }
+    std::array<char, 9> digits{};
+    std::snprintf(digits.data(), digits.size(), "%08X", static_cast<unsigned>(~crc));
+    return digits.data();
+}
+
 /* What a file that is none of the disks is, for the player. */
 std::string describe_refusal(const std::filesystem::path &path, std::uintmax_t size) {
     const std::string name = path.filename().string();
     if (size == kDiskSize) {
-        return name +
-               " has the right size but not the original contents: it is altered, damaged "
-               "or from another edition. " +
+        return name + " has the right size but not the original contents (CRC " +
+               crc32_of_file(path) + "): it is altered, damaged or from another edition. " +
                kNeeded;
     }
     std::array<char, 16> head{};

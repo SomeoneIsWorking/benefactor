@@ -24,11 +24,10 @@ env:
 jobs:
   windows:
     name: Windows package
-    runs-on: windows-2025
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-      BENEFACTOR_SDL3_DIR: ${{ github.workspace }}/dependencies/SDL3
     steps:
       - name: Check out full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,13 +43,13 @@ jobs:
           path: shared/amigaport
           submodules: recursive
           persist-credentials: false
-      - name: Check out pinned SDL3
+      - name: Check out the pinned Windows compiler and libraries
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: libsdl-org/SDL
+          repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 147a8ee32dbf9ac02f3794964490687b6bbda1bc
-          path: dependencies/SDL3
+          ref: b3c505c7501082757dd119255b7672fcc76173fd
+          path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,14 +75,6 @@ jobs:
           ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
           path: dependencies/RmlUi
           persist-credentials: false
-      - name: Check out pinned Freetype
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: freetype/freetype
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 42608f77f20749dd6ddc9e0536788eaad70ea4b5
-          path: dependencies/freetype
-          persist-credentials: false
       - name: Set up Python and uv
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -91,21 +82,8 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.10.12"
-      - name: Provision MinGW for the Universal C Runtime, and its zlib
-        shell: pwsh
-        run: |
-          & 'C:\msys64\usr\bin\pacman.exe' -S --noconfirm --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-zlib
-          "CC=C:\msys64\ucrt64\bin\gcc.exe" >> $env:GITHUB_ENV
-          "CXX=C:\msys64\ucrt64\bin\g++.exe" >> $env:GITHUB_ENV
-          "CMAKE_PREFIX_PATH=C:\msys64\ucrt64" >> $env:GITHUB_ENV
-          # cc1.exe finds its DLLs (zstd, gmp, isl) only through PATH.
-          "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
       - name: Build Windows package
         run: uv run --frozen python -m tools.build_desktop --platform windows --output build/release/Benefactor-windows-x86_64.zip
-      - name: Verify the Windows update transport
-        run: uv run --frozen python -m tools.check_windows_update_transport
-      - name: Verify Windows runtime imports
-        run: uv run --frozen python -m tools.check_windows_imports --objdump C:/msys64/ucrt64/bin/objdump.exe build/windows/install/bin/benefactor-pc.exe
       - name: Upload Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

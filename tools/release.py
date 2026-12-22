@@ -5,8 +5,9 @@
     python -m tools.release web 0.6.7     # browser copy and links in the sibling pages repository
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
-`check` plays the finished AppImage; nothing here runs the Windows, macOS or Android
-package on a device.
+`cut` plays a Linux and a Windows build made here, `check` the finished AppImage and the
+finished Windows package. The Windows ones run under Wine; nothing here runs on Windows
+itself, and nothing runs the macOS or Android package.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -23,6 +25,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from tools import wine
+from tools.control_port import unshared_port
+from tools.ending_check import enter
+from tools.menu_soak import GameDied, StepMissed, start
+from tools.paths import DISK_NAMES
 from tools.pinned_revisions import require_pinned_revisions
 from tools.product_version import VERSION_FILE, VERSION_PATTERN, read_version, version_code
 from tools.release_common import LAUNCHER_PROFILE, ROOT, refuse, replace_directory, run
@@ -34,7 +41,10 @@ WORKFLOW = "release.yml"
 PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
 APPIMAGE = "Benefactor-x86_64.AppImage"
+WINDOWS_PACKAGE = "Benefactor-windows-x86_64.zip"
 SOAK_RUNS = 12
+WINDOWS_NAMES = ("René", "Łukasz")
+"""User and folder names inside and outside the Western code page. The first closed v0.7.1."""
 
 
 def output(*command: str, cwd: Path = ROOT) -> str:
@@ -51,6 +61,48 @@ def play(folder: Path, exe: Path | None = None) -> None:
     run(PREFIX, [sys.executable, "-m", *soak, *built])
     ending = ["tools.ending_check", "--out", str(folder / "ending")]
     run(PREFIX, [sys.executable, "-m", *ending, *built])
+
+
+def play_under_name(name: str, folder: Path, exe: Path) -> None:
+    """A user of this name, with the disks in a folder of this name, gets into a level."""
+    disks = folder / name
+    disks.mkdir(parents=True)
+    for disk in DISK_NAMES:
+        shutil.copyfile(ROOT / disk, disks / disk)
+    wine.prepare(name)
+    game = start(
+        unshared_port(),
+        disks / "crash.log",
+        disks / "game.log",
+        windowed=False,
+        executable=exe,
+        arguments=("--level", "5"),
+        disks_in=disks,
+        windows_user=name,
+    )
+    try:
+        enter(game)
+    except (GameDied, StepMissed, OSError) as problem:
+        refuse(PREFIX, f"the Windows build does not play for {name}: {problem}; see {disks}")
+    finally:
+        game.process.kill()
+        game.process.wait(timeout=10)
+        wine.stop(name)
+    print(f"release: the Windows build plays for {name}")
+
+
+def play_windows(package: Path, folder: Path) -> None:
+    replace_directory(folder)
+    with zipfile.ZipFile(package) as archive:
+        archive.extractall(folder / "program")
+    exe = folder / "program/benefactor-pc.exe"
+    wine.prepare("player")
+    try:
+        play(folder / "play", exe)
+    finally:
+        wine.stop("player")
+    for name in WINDOWS_NAMES:
+        play_under_name(name, folder, exe)
 
 
 def cut(version: str, trailer: str) -> None:
@@ -75,6 +127,11 @@ def cut(version: str, trailer: str) -> None:
     run(PREFIX, ["cmake", "--build", "build/run", "-j3"])
     run(PREFIX, [sys.executable, "-m", "tools.verify"])
     play(ROOT / "build/play-soak")
+    package = ROOT / "build/release" / WINDOWS_PACKAGE
+    windows = ["tools.build_desktop", "--platform", "windows", "--jobs", "3"]
+    run(PREFIX, [sys.executable, "-m", *windows, "--output", str(package)])
+    run(PREFIX, [sys.executable, "-m", "tools.check_windows_update_transport"])
+    play_windows(package, ROOT / "build/play-windows")
 
     VERSION_FILE.write_text(version + "\n", encoding="utf-8")
     message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
@@ -166,7 +223,11 @@ def check(version: str) -> None:
         refuse(PREFIX, "the AppImage carries another launcher profile")
     check_launcher(unpacked / "AppRun", profile, folder)
     play(folder / "play", unpacked / "AppRun")
-    print(f"release: v{version}: packages match their sums and the AppImage plays")
+    play_windows(packages / WINDOWS_PACKAGE, folder / "windows")
+    print(
+        f"release: v{version}: packages match their sums; "
+        "the AppImage plays, and the Windows package plays under Wine"
+    )
 
 
 def live_matches(folder: Path, commit: str) -> bool:

@@ -47,6 +47,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from tools import wine
 from tools.control_port import choose_port
 from tools.paths import DISK_NAMES, ROOT
 
@@ -161,11 +162,14 @@ def start(
     executable: Path | None = None,
     arguments: tuple[str, ...] = (),
     config: Path | None = None,
+    disks_in: Path = ROOT,
+    windows_user: str = "player",
 ) -> Game:
-    disks = list(DISK_NAMES)
-    missing = [name for name in disks if not (ROOT / name).exists()]
+    """Start a built game; an .exe is started under Wine by `windows_user`."""
+    disks = [str(disks_in / name) for name in DISK_NAMES]
+    missing = [disk for disk in disks if not Path(disk).exists()]
     if missing:
-        raise SystemExit(f"need the disk images in {ROOT}: {', '.join(missing)}")
+        raise SystemExit(f"need the disk images: {', '.join(missing)}")
     if executable is None:
         executable = ROOT / "build/run/Benefactor.app/Contents/MacOS/Benefactor"
         if not executable.exists():
@@ -176,8 +180,9 @@ def start(
     # SDL's dummy audio device: the mixer is opened, fed and drained exactly as
     # usual, and nothing reaches the speakers. A soak that sang for ten minutes
     # while someone was working is a soak that gets turned off.
+    windows = executable.suffix == ".exe"
     environment = dict(
-        os.environ,
+        wine.environment(windows_user) if windows else os.environ,
         BENEFACTOR_HTTP=str(port),
         BENEFACTOR_CRASH_LOG=str(log),
         # The soak wins levels, and must not mark them cleared for the player.
@@ -187,7 +192,7 @@ def start(
     )
     if config is not None:
         environment["BENEFACTOR_CONFIG"] = str(config)
-    command = [str(executable)]
+    command = ["wine", str(executable)] if windows else [str(executable)]
     if not windowed:
         command.append("--headless")
     elif not shown:

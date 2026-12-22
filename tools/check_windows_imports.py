@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import subprocess
 from pathlib import Path
 
@@ -48,30 +47,13 @@ def unbundled_imports(import_table: str, packaged_dlls: set[str]) -> list[str]:
     return sorted(name for name in imports - provided if not name.startswith(UCRT_PREFIX))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("executable", type=Path)
-    parser.add_argument("--objdump", default="objdump")
-    args = parser.parse_args()
-    executable = args.executable.resolve()
-    if not executable.is_file():
-        raise SystemExit(f"Windows import check: missing executable: {executable}")
+def check(executable: Path, objdump: Path) -> None:
+    """Refuse an executable that needs a DLL its package does not bring."""
     inspected = subprocess.run(
-        [args.objdump, "-p", str(executable)],
-        check=True,
-        capture_output=True,
-        text=True,
+        [str(objdump), "-p", str(executable)], check=True, capture_output=True, text=True
     )
     packaged = {path.name for path in executable.parent.glob("*.dll")}
-    try:
-        missing = unbundled_imports(inspected.stdout, packaged)
-    except ValueError as error:
-        raise SystemExit(f"Windows import check: {error}") from error
+    missing = unbundled_imports(inspected.stdout, packaged)
     if missing:
         raise SystemExit("Windows import check: unbundled DLLs: " + ", ".join(missing))
     print("Windows import check: all non-system DLL imports are bundled")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

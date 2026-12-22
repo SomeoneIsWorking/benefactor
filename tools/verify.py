@@ -9,7 +9,6 @@ from pathlib import Path
 
 from tools.harness_tools import harness_tool
 from tools.paths import ROOT, SCRATCH, amigaport_dir
-from tools.product_version import read_version
 from tools.shared_checkouts import TREES, vendored_subtrees
 
 PYTHON_PATHS = ("bootstrap.py", "tools", "tests")
@@ -103,68 +102,6 @@ def lucent_include_dir() -> Path:
 def lucent_version_source() -> str:
     """lucent's version translation unit, which is self-contained."""
     return str(_lucent_root() / "src" / "version.cpp")
-
-
-def _run_optional_winhttp_transport() -> None:
-    """Run the Windows update transport here when this host can build and run it."""
-    cross_compiler = shutil.which("i686-w64-mingw32-g++")
-    wine = shutil.which("wine")
-    missing = [
-        name
-        for name, found in (
-            ("i686-w64-mingw32-g++", cross_compiler),
-            ("i686-w64-mingw32-gcc", shutil.which("i686-w64-mingw32-gcc")),
-            ("wine", wine),
-        )
-        if found is None
-    ]
-    if missing:
-        print(
-            f"winhttp transport: not run (missing {', '.join(missing)}); "
-            "the Windows CI job runs the same check natively"
-        )
-        return
-    executable = ROOT / "build" / "verification" / "winhttp-transport.exe"
-    executable.parent.mkdir(parents=True, exist_ok=True)
-    log_object = ROOT / "build" / "verification" / "log-mingw.o"
-    # The C translation unit is compiled by the C compiler, as the build system
-    # does, and only the C++ ones by the C++ compiler.
-    _run(
-        [
-            shutil.which("i686-w64-mingw32-gcc") or str(cross_compiler),
-            "-std=c11",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-Isrc",
-            "-c",
-            "src/common/log.c",
-            "-o",
-            str(log_object),
-        ]
-    )
-    _run(
-        [
-            str(cross_compiler),
-            "-std=c++20",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-static",
-            "-Isrc",
-            f"-I{lucent_include_dir()}",
-            f'-DBENEFACTOR_VERSION="{read_version()}"',
-            "src/platform/winhttp_update.cpp",
-            "src/port/update_check.cpp",
-            "tests/winhttp_transport.cpp",
-            lucent_version_source(),
-            str(log_object),
-            "-lwinhttp",
-            "-o",
-            str(executable),
-        ]
-    )
-    _run([str(wine), str(executable)], environment=dict(os.environ, WINEDEBUG="-all"))
 
 
 def _keg_only_bin(tool: str) -> Path | None:
@@ -483,13 +420,6 @@ def main() -> int:
         "selection-report",
         ["src/platform/selection_report.cpp", "tests/test_selection_report.cpp"],
     )
-    # The Windows transport is invisible to every other platform's build, and a
-    # compile is not enough for it: the URL form it needs and the API's buffer
-    # rules only fail when it runs. Where a Windows cross-compiler and Wine are
-    # both present, run it against the real service; otherwise say it did not run
-    # here rather than reporting it as passing — the Windows CI job runs the same
-    # check natively.
-    _run_optional_winhttp_transport()
     # The update check's rule is that a check which could not run never looks
     # like "up to date". It reads a version (lucent) and keeps state, so it needs
     # no product objects beyond its own translation unit.

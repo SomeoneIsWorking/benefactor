@@ -299,6 +299,16 @@ FREETYPE = SharedTree(
 )
 
 
+TARGET_PLATFORM = SharedTree(
+    name="target-platform",
+    repository="SomeoneIsWorking/target-platform",
+    variable="BENEFACTOR_TARGET_PLATFORM_DIR",
+    candidates=(BESIDE / "shared/target-platform", ROOT / "shared/target-platform"),
+    provision=ROOT / "shared/target-platform",
+)
+"""The Windows compiler and libraries. Only the Windows build asks for it."""
+
+
 def vendored_subtrees() -> tuple[Path, ...]:
     """Every place a shared tree can sit INSIDE this repository.
 
@@ -311,7 +321,7 @@ def vendored_subtrees() -> tuple[Path, ...]:
     paths the resolver may fill and nothing else.
     """
     inside = []
-    for tree in (*TREES, FREETYPE):
+    for tree in (*TREES, FREETYPE, TARGET_PLATFORM):
         for path in (*tree.candidates, tree.provision):
             if path.is_relative_to(ROOT) and path != ROOT and path not in inside:
                 inside.append(path)
@@ -321,7 +331,7 @@ def vendored_subtrees() -> tuple[Path, ...]:
 def trees_off_their_pins() -> tuple[str, ...]:
     """The shared trees this machine builds from that are not what a release builds from."""
     off = []
-    for tree in TREES:
+    for tree in (*TREES, TARGET_PLATFORM):
         checkout = resolve_tree(tree, provision=False)
         revision = pinned_revision(tree.repository)
         head = _git("rev-parse", "HEAD", cwd=checkout).stdout.strip()

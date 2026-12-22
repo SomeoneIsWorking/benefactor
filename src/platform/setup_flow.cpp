@@ -33,10 +33,10 @@ setup_ui::Config setup_config() {
         "ADF, IPF and DMS files and cracked versions do not work.";
     config.footer = "Your disks are copied into this device's private storage and never uploaded.";
     for (std::size_t index = 0; index < kDiskCount; ++index) {
-        config.files.push_back(setup_ui::FileSpec{disk_key(index), kDiskNames[index],
-                                                  std::string{"Original disk "} +
-                                                      std::to_string(index + 1) + " (" +
-                                                      kDiskNames[index] + ")"});
+        config.files.push_back(
+            setup_ui::FileSpec{disk_key(index), kDiskNames[index],
+                               std::string{"Original disk "} + std::to_string(index + 1) + " (" +
+                                   kDiskNames[index] + ", CRC " + kDiskCrcs[index] + ")"});
     }
     config.accepts_archive = true;
     config.identify = [](const std::filesystem::path &path, std::string &reason) {
@@ -237,6 +237,7 @@ SetupFlowResult run_setup_flow(const SetupRequestSelection &request_selection,
         result.error = flow.error();
         return result;
     }
+    result.opened = true;
     while (flow.step()) {
     }
     if (flow.accepted()) {

@@ -38,6 +38,7 @@ struct SetupFlowOptions {
 
 struct SetupFlowResult {
     bool ok = false;
+    bool opened = false; /* false: the screen never appeared, and error says why */
     std::array<std::filesystem::path, 3> disks;
     std::string error;
 };

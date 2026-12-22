@@ -1,7 +1,5 @@
 # Benefactor
 
-**The Windows version closes right after it starts. A fix is being made. The Linux version works.**
-
 *Benefactor* is a 1994 Amiga puzzle platformer by Digital Illusions, published by Psygnosis. Sixty levels, each with
 Merry Men locked in cells: find the keys, work the levers and machines, and bring everyone home. This is the original
 game as a program of its own for today's computers and phones. No emulator to set up, no disk swapping, no loading.
@@ -44,13 +42,13 @@ window. The names do not matter: the game knows the disks by their contents, and
 
 These do not work: `.adf` files (901,120 bytes), `.ipf`, `.dms`, and cracked or altered versions.
 
-To check your files, these are their SHA-256 sums:
+To check your files, compare these. The CRC is also shown on the setup screen:
 
-```text
-Disk.1  25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916
-Disk.2  f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73
-Disk.3  8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42
-```
+| Disk | CRC-32 | SHA-256 |
+| --- | --- | --- |
+| `Disk.1` | `97DD4424` | `25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916` |
+| `Disk.2` | `B4351245` | `f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73` |
+| `Disk.3` | `F3C54B24` | `8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42` |
 
 ## What it adds
 
@@ -83,8 +81,8 @@ All of it can be switched off, and the game underneath is the original one.
 ## Known problems
 
 - The Linux download does not start on systems older than the ones named above.
-- The newest Windows, macOS and Android builds have been built but not played by us. Please
-  [report](https://github.com/SomeoneIsWorking/benefactor/issues) what you meet.
+- The newest Windows build has been played on Linux through Wine, not on Windows itself. The newest macOS and Android
+  builds have not been played by us. Please [report](https://github.com/SomeoneIsWorking/benefactor/issues) what you meet.
 - The intro's story text scrolls in small steps, as it did on the Amiga, not at your screen's refresh rate. So does
   everything with the Original renderer.
 - Merry Men can die, and some levels cannot be won without them. Retry, rewind or skip the level from there.

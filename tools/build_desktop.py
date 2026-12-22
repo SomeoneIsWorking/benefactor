@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
-"""Build and package the native desktop product for Windows or macOS."""
+"""Build and package the native desktop product for Windows or macOS.
+
+The Windows build is made on Linux with the compiler and libraries that
+target-platform pins. It was made on Windows with MSYS2's GCC until v0.7.1, whose
+code for the 68000's registers was wrong (docs/issues/0062).
+"""
 
 from __future__ import annotations
 
 import argparse
+import os
 import plistlib
 import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
-from tools import draw_app_icon
+from tools import check_windows_imports, draw_app_icon
 from tools.release_common import (
     INSTALL_COMPONENT,
     LAUNCHER_PROFILE,
@@ -19,9 +27,11 @@ from tools.release_common import (
     require_runtime,
     run,
 )
+from tools.shared_checkouts import TARGET_PLATFORM, resolve_tree
 
 WINDOWS_ICON = ROOT / "platforms/windows/benefactor.ico"
 WINDOWS_ICON_FRAME = 256
+WINDOWS_LIBRARIES = ("SDL3", "zlib", "freetype")
 MACOS_ICON_NAME = "Benefactor.icns"
 
 
@@ -68,12 +78,36 @@ def sign_macos_bundle(app: Path) -> None:
     print(f"desktop: {app.name} carries an ad-hoc signature sealing its resources")
 
 
-def package_windows(build: Path, output: Path) -> None:
+def windows_definitions() -> list[str]:
+    """What CMake is told to build for Windows here: the compiler and the libraries."""
+    checkout = resolve_tree(TARGET_PLATFORM)
+    provision = [sys.executable, "-m", "target_platform", "provision", "windows"]
+    for library in WINDOWS_LIBRARIES:
+        provision += ["--library", library]
+    provided = subprocess.run(
+        provision,
+        env=os.environ | {"PYTHONPATH": str(checkout)},
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    return provided.stdout.splitlines()
+
+
+def windows_objdump(definitions: list[str]) -> Path:
+    root = "-DLLVM_MINGW_ROOT="
+    return Path(next(d for d in definitions if d.startswith(root)).removeprefix(root)) / (
+        "bin/llvm-objdump"
+    )
+
+
+def package_windows(build: Path, output: Path, objdump: Path) -> None:
     install = build / "install"
     executable = next(install.rglob("benefactor-pc.exe"), None)
     if executable is None:
         raise SystemExit(f"desktop: Windows install did not produce {install}/benefactor-pc.exe")
     check_windows_icon(executable)
+    check_windows_imports.check(executable, objdump)
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(LAUNCHER_PROFILE, LAUNCHER_PROFILE.name)
@@ -108,16 +142,17 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--platform", choices=("windows", "macos"), required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--jobs", type=int, default=os.cpu_count())
     args = parser.parse_args()
 
     require_runtime("desktop")
     build = ROOT / "build" / args.platform
     replace_directory(build)
-    run(
-        "desktop",
-        ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"],
-    )
-    run("desktop", ["cmake", "--build", str(build), "--target", "benefactor_product", "--parallel"])
+    definitions = windows_definitions() if args.platform == "windows" else []
+    configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
+    run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *definitions])
+    compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
+    run("desktop", [*compile_all, "--parallel", str(args.jobs)])
     install = build / "install"
     replace_directory(install)
     run(
@@ -125,7 +160,7 @@ def main() -> int:
         ["cmake", "--install", str(build), "--prefix", str(install), *INSTALL_COMPONENT],
     )
     if args.platform == "windows":
-        package_windows(build, args.output.resolve())
+        package_windows(build, args.output.resolve(), windows_objdump(definitions))
     else:
         package_macos(build, args.output.resolve())
     print(f"desktop: wrote {args.output.resolve()}")

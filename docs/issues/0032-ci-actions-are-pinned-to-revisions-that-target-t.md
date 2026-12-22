@@ -1,11 +1,11 @@
 ---
 id: 32
 title: CI actions are pinned to revisions that target the deprecated Node.js 20 runtime
-status: open
+status: resolved
 symptom: Every hosted run logs: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@11d5960a326750d5838078e36cf38b85af677262, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
 tags: ci,maintenance,dependency
 created: 2026-09-14
-updated: 2026-09-14
+updated: 2026-12-22
 ---
 
 ## What is known
@@ -34,4 +34,4 @@ commit.
 
 2026-12-22: every action in both workflows is pinned to the commit of a release that runs on Node 24, checked in each
 action's own `action.yml`: checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, setup-java v6.3.0,
-setup-emsdk v16. Resolved once a tagged release has run on them, since only a tag runs the publish job.
+setup-emsdk v16. The tagged releases v0.7.0 and v0.7.1 ran on them, publish job included.
