@@ -43,7 +43,7 @@ The canonical inventory is `docs/project-state.md`. In summary:
 | True 16:9, 21:9, and live-window widescreen | partial |
 | Native disk loading, instant boot, and no floppy waits | partial |
 | Free camera, cheats, accessibility, savestate diagnostics | partial |
-| Player save-slot UI and rewind | missing |
+| Save slots with pictures, and rewind | partial |
 | `amigaport` maintained 68000 interpreter integration | partial; adapter builds, gameplay evidence remains |
 | Static translator, generated corpus, and dispatcher removed | verified |
 | Single-owner native/interpreter gameplay composition | partial; link boundary is in place, runtime audit remains |

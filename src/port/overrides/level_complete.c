@@ -12,6 +12,7 @@
  * waiting a frame for each, so the guest's own code still adds every point, and
  * the fire poll is already answered.
  */
+#include "common/state_parts.h"
 #include "engine/hw.h"
 #include "port/port_internal.h"
 
@@ -80,4 +81,9 @@ void level_complete_register(void) {
     rt_register_override_gp(0x00577296u, native_lc_jingle_pass);
     rt_register_override_gp(0x005772CAu, native_lc_count_pass);
     rt_register_override_gp(0x005772D0u, native_lc_counted);
+}
+
+void level_complete_state_parts(void) {
+    STATE_PART(s_fire_was_up);
+    STATE_PART(s_skipping);
 }

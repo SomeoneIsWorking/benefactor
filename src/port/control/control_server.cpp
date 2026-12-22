@@ -30,6 +30,7 @@ extern "C" {
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
 #include "port/port.h"
+#include "port/save_states.h"
 #include "port/update_check.h"
 #include "render/window_probe.h"
 #include "runtime/guest_runtime.h"
@@ -308,9 +309,11 @@ struct NamedKey {
 };
 
 const NamedKey kNamedKeys[] = {
-    {"escape", SDLK_ESCAPE}, {"return", SDLK_RETURN}, {"space", SDLK_SPACE}, {"up", SDLK_UP},
-    {"down", SDLK_DOWN},     {"left", SDLK_LEFT},     {"right", SDLK_RIGHT}, {"tab", SDLK_TAB},
-    {"s", SDLK_S},           {"d", SDLK_D},           {"z", SDLK_Z},         {"p", SDLK_P},
+    {"escape", SDLK_ESCAPE}, {"return", SDLK_RETURN}, {"space", SDLK_SPACE},
+    {"up", SDLK_UP},         {"down", SDLK_DOWN},     {"left", SDLK_LEFT},
+    {"right", SDLK_RIGHT},   {"tab", SDLK_TAB},       {"backspace", SDLK_BACKSPACE},
+    {"s", SDLK_S},           {"d", SDLK_D},           {"z", SDLK_Z},
+    {"p", SDLK_P},
 };
 
 Response route_key(const Request &request) {
@@ -633,7 +636,12 @@ Response dispatch(const Request &request) {
          * something a script can poll, and polling is exactly what a driver
          * needs between a keypress and the frame that acts on it. */
         if (!has(request, "show")) {
-            pc_pause_toggle();
+            /* The page Escape opens here: outside a level that is OPTIONS. */
+            if (g_gameplay_active || pc_pause_active()) {
+                pc_pause_toggle();
+            } else {
+                pc_pause_open_options();
+            }
         }
         return Response::json(200, "OK",
                               formatted("{\"menu\":%d,\"view\":%s}\n", pc_pause_active() ? 1 : 0,
@@ -664,12 +672,16 @@ Response dispatch(const Request &request) {
             200, "OK", formatted("{\"interact_extend\":%d}\n", pc_cfg_int("interact_extend", 0)));
     }
     if (path == "/save") {
-        g_pc_pending_save = 1;
+        pc_state_request_save(number(request, "slot"));
         return Response::text(200, "OK", "save queued\n");
     }
     if (path == "/load") {
-        g_pc_pending_load = 1;
+        pc_state_request_load(number(request, "slot"));
         return Response::text(200, "OK", "load queued\n");
+    }
+    if (path == "/rewind") {
+        pc_rewind_hold(number(request, "held"));
+        return Response::json(200, "OK", "{\"ok\":true}\n");
     }
     if (path == "/gameover") {
         pc_debug_game_over();

@@ -6,6 +6,7 @@
  */
 
 #include "common/log.h"
+#include "common/state_parts.h"
 #include "engine/hw_private.h"
 #include "port/config.h"
 #include "runtime/guest_runtime.h"
@@ -68,6 +69,10 @@ typedef struct {
     int64_t tick;      /* exact-rate accumulator               */
 } SfxVoice;
 static SfxVoice s_sfx[2];
+
+void hw_audio_state_parts(void) {
+    STATE_PART(s_sfx);
+}
 
 /* Start a native SFX voice on ch (0/1). len_bytes = total one-shot length;
  * loop_len>0 makes it loop from loop_ptr after the first pass. */

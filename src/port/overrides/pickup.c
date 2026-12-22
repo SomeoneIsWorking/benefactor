@@ -23,6 +23,7 @@
  *
  * Reach: `interact_extend` cfg knob (px, horizontal only). Logging: REPL `pklog`.
  */
+#include "common/state_parts.h"
 #include "engine/hw.h"
 #include "port/config.h"
 #include "port/port_internal.h"
@@ -130,6 +131,13 @@ static int nudged_px(M68KCtx *ctx, uint32_t addr, int px, int extend) {
  * (latch=0) keep firing each frame (they vanish on collect, so there's no flip-flop). */
 static int s_interact_consumed = 0;
 
+/* The guest's object walkers jump to a handler, with their registers on the stack,
+ * and the handler ends by jumping to the draw of its list: this is the only way out
+ * of each one wrapped here. */
+#define DRAW_CHAR 0x0057D3F4u
+#define DRAW_OBJECT 0x0057D8D0u
+#define DRAW_ROPE 0x0057DCD4u
+
 /* Native interaction-reach extension around the engine's object-driven handlers.
  *
  * Each collectible/interactable handler reads the player ($f94/$f96) + its own object
@@ -145,7 +153,8 @@ static int s_interact_consumed = 0;
  *     never touched, so vertical reach is exactly the original.
  * $f80/$f94 are restored immediately after the handler runs. latch=1 (levers) fires once
  * per key press (consumed on a real state change); latch=0 (collectibles) every frame. */
-static void interact_wide(M68KCtx *ctx, uint32_t addr, int extend, int latch) {
+static void interact_wide(M68KCtx *ctx, uint32_t addr, uint32_t draw, int latch) {
+    const int extend = interact_extend_px();
 
     /* VANILLA controls: keep FIRE as the trigger and the handler's own semantics —
      * only EXTEND the horizontal reach by `extend` px (nudge the player toward the
@@ -166,7 +175,7 @@ static void interact_wide(M68KCtx *ctx, uint32_t addr, int extend, int latch) {
                                  (int)(int16_t)MR16(ctx->A[0] + 2u), px,
                                  (int)(int16_t)MR16(ctx->A[5] + A5_F94), npx);
         }
-        rt_call(ctx, ctx->image, addr);
+        rt_call_until(ctx, ctx->image, draw);
         MW16(ctx->A[5] + A5_F96, s_f96); /* restore X (f80 untouched)    */
         return;
     }
@@ -215,7 +224,7 @@ static void interact_wide(M68KCtx *ctx, uint32_t addr, int extend, int latch) {
 
     uint32_t pre0 = MR32(ctx->A[0]);      /* obj +0/+2 (coords / active)  */
     uint32_t pre4 = MR32(ctx->A[0] + 4u); /* obj +4/+6 (state)            */
-    rt_call(ctx, ctx->image, addr);
+    rt_call_until(ctx, ctx->image, draw);
     int triggered = active && (MR32(ctx->A[0]) != pre0 || MR32(ctx->A[0] + 4u) != pre4);
 
     MW16(ctx->A[5] + A5_F80, s_f80); /* restore input                */
@@ -237,17 +246,10 @@ int interact_extend_px(void) {
     return e < 0 ? 0 : e;
 }
 
-static void pickup_wide(M68KCtx *ctx, uint32_t addr) {
-    interact_wide(ctx, addr, interact_extend_px(), 0);
-}
-static void lever_wide(M68KCtx *ctx, uint32_t addr) {
-    interact_wide(ctx, addr, interact_extend_px(), 1);
-}
-
 /* Thin per-handler thunks (the override dispatch can't pass the address). */
 #define PK(hex)                                                                                    \
     void native_pickup_##hex(M68KCtx *ctx) {                                                       \
-        pickup_wide(ctx, 0x##hex##u);                                                              \
+        interact_wide(ctx, 0x##hex##u, DRAW_CHAR, 0);                                              \
     }
 PK(586B1C)
 PK(586B2A)
@@ -277,22 +279,22 @@ PK(5876C4)
  * PLAYER input/movement handler (lea $f70(a5),a0; reads $f90/$fa4), so wrapping it
  * would clear the player's fire bit every frame and break jump/throw. Only handlers
  * that read a real world object via `movem.w (a0)` belong here. */
-#define IK(hex)                                                                                    \
+#define IK(hex, draw)                                                                              \
     void native_interact_##hex(M68KCtx *ctx) {                                                     \
-        lever_wide(ctx, 0x##hex##u);                                                               \
+        interact_wide(ctx, 0x##hex##u, draw, 1);                                                   \
     }
-IK(589572)
-IK(589642)
-IK(58A828)
-IK(58BCF2)
-IK(58BF24)
-IK(595FE4)
-IK(595FF4)
-IK(596064)
-IK(59610A)
-IK(597548)
-IK(597892)
-IK(59B0B0)
+IK(589572, DRAW_CHAR)
+IK(589642, DRAW_CHAR)
+IK(58A828, DRAW_CHAR)
+IK(58BCF2, DRAW_CHAR)
+IK(58BF24, DRAW_CHAR)
+IK(595FE4, DRAW_OBJECT)
+IK(595FF4, DRAW_OBJECT)
+IK(596064, DRAW_OBJECT)
+IK(59610A, DRAW_OBJECT)
+IK(597548, DRAW_OBJECT)
+IK(597892, DRAW_OBJECT)
+IK(59B0B0, DRAW_ROPE)
 
 /* ── $57EA76 — MERRY-MAN pickup pose-action ──────────────────────────────────
  * Reached from the player handler $579690's FIRE pose dispatch (verified live:
@@ -346,7 +348,7 @@ void native_mm_pickup_gate(M68KCtx *ctx) {
     if (pc_modern_any() && !(hw_get_interact() || hw_get_fire_vanilla())) {
         ctx->D[4] &= ~0x4000u;
     }
-    rt_call(ctx, ctx->image, 0x0057EA76u);
+    rt_continue_original(ctx, ctx->image);
 }
 
 void pickup_register(void) {
@@ -401,7 +403,7 @@ void interact_register(void) {
                 BENEFACTOR_LOG_DEBUG, "override", "[pkscan] $" #hex " objX=%d objY=%d\n",          \
                 (int)(int16_t)MR16(ctx->A[0] + 2u), (int)(int16_t)MR16(ctx->A[0]));                \
         }                                                                                          \
-        rt_call(ctx, ctx->image, 0x##hex##u);                                                      \
+        rt_continue_original(ctx, ctx->image);                                                     \
     }
 PKSCAN(586B1C)
 PKSCAN(586B2A)
@@ -443,4 +445,8 @@ void pickup_register_scan(void) {
     rt_register_override_gp(0x587616u, pkscan_587616);
     rt_register_override_gp(0x58766Eu, pkscan_58766E);
     rt_register_override_gp(0x5876C4u, pkscan_5876C4);
+}
+
+void pickup_state_parts(void) {
+    STATE_PART(s_interact_consumed);
 }

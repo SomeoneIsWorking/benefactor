@@ -183,6 +183,7 @@ static const struct {
                 "(per sprite with effects, HARDWARE; benren only)"},
     {"fx_ambient", "GPU effect (Hardware): ambient darkness vignette (bool)"},
     {"fx_shadow", "GPU effect (Hardware): drop shadow behind characters (bool)"},
+    {"states_dir", "where saved states are kept (default: the user-data directory)"},
     {"update_check", "ask the release service for the latest version once a launch (bool)"},
 };
 int pc_cfg_count(void) {

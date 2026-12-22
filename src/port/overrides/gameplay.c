@@ -5,6 +5,7 @@
  * high-level behavior (the "what" and "when") and delegate the heavy
  * hardware/teardown work to the existing handlers for now.
  */
+#include "common/state_parts.h"
 #include "engine/hw.h"
 #include "port/config.h"
 #include "port/overlay_ui.h"
@@ -66,7 +67,7 @@ void native_end_of_level(M68KCtx *ctx) {
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game-flow",
                          "$578C3E enter $1E=%u cop1lc=%06X $10AC=%04X", r16(GP_MODE_001E),
                          hw_get_cop1lc(), r16(ctx->A[5] + GP_FLAGS_10AC));
-    rt_call(ctx, ctx->image, 0x00578C3Eu);
+    rt_continue_original(ctx, ctx->image);
 }
 
 /* ── $59C5B0 — card/menu screen renderer: port the game-over transition ───────
@@ -152,6 +153,8 @@ void native_gameover_menu(M68KCtx *ctx) {
  * Adding a controller button later is just OR-ing another source into `drop`; the
  * translation + prone handling below are binding-agnostic. $bfe001 bit7 reads as
  * (s_fire_pressed || s_mouse_lmb), so both are driven. State is restored after decode. */
+static int s_mm_intent_consumed = 0; /* interact fires once per press */
+
 void native_gameplay_input(M68KCtx *ctx) {
     /* No device on the modern scheme → fully vanilla decode, untouched. (hw.c
      * gates interact/drop/hop signals to modern devices, so they'd all be 0
@@ -183,7 +186,6 @@ void native_gameplay_input(M68KCtx *ctx) {
      * interact = pick up AND put down, symmetric. Stationary-only in BOTH
      * states: with a direction held the presented fire would decode as a
      * long jump, not a lift/let-go ($f80 != $20). */
-    static int s_mm_intent_consumed = 0;
     int interact = hw_get_interact();
     if (!interact) {
         s_mm_intent_consumed = 0; /* release → rearm */
@@ -311,7 +313,7 @@ void native_place_probe(M68KCtx *ctx) {
                          "$57EB20 from $%06X $f80=%04X d4=%08X $1094=%04X $109c=%08X",
                          rt_get_last_insn(), MR16(a5 + 0xf80u), ctx->D[4], MR16(a5 + 0x1094u),
                          MR32(a5 + 0x109Cu));
-    rt_call(ctx, ctx->image, 0x0057EB20u);
+    rt_continue_original(ctx, ctx->image);
 }
 
 /* ── $5782B4 — level setup (runs on every level entry, incl. the win's next
@@ -332,7 +334,7 @@ void native_level_setup(M68KCtx *ctx) {
         used += snprintf(lead_up + used, sizeof lead_up - (size_t)used, " %06X", ins[i]);
     }
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "level-setup", "%s", lead_up);
-    rt_call(ctx, ctx->image, 0x005782B4u);
+    rt_continue_original(ctx, ctx->image);
 }
 
 /* ── Native object capture for widescreen ($57D79A walk + $57D8D0 draw) ───────
@@ -1380,4 +1382,26 @@ void native_levelcomplete_text_capture(M68KCtx *ctx) {
      * winning level 3 reads $20 == 4 here. */
     pc_profile_mark_completed((int)((g_mem[0x20] << 8) | g_mem[0x21]) - 1);
     banner_text_capture(ctx, GP_A5 - 0x64FCu);
+}
+
+void gameplay_state_parts(void) {
+    STATE_PART(s_mm_intent_consumed);
+    STATE_PART(g_diag_objwalk);
+    STATE_PAIR(s_wsobj, s_wsobj_n);
+    STATE_PAIR(s_wsobj_done, s_wsobj_done_n);
+    STATE_PAIR(s_wsobj_commit, s_wsobj_commit_n);
+    STATE_PAIR(s_wschar, s_wschar_n);
+    STATE_PAIR(s_wschar_done, s_wschar_done_n);
+    STATE_PAIR(s_wsbuild, s_wsbuild_n);
+    STATE_PAIR(s_wsbuild_done, s_wsbuild_done_n);
+    STATE_PAIR(s_wswater, s_wswater_n);
+    STATE_PART(s_wsplayer_done);
+    STATE_PAIR(s_banner_active, s_banner_ttl);
+    STATE_PAIR(s_banner_row, s_banner_rel);
+    STATE_PAIR(s_banner_fresh, s_banner_objwalk_at);
+    STATE_PART(s_banner_ash);
+    STATE_PAIR(s_tel_active, s_tel_src);
+    STATE_PART(s_tel_rel);
+    STATE_PAIR(s_txt_active, s_txt_str);
+    STATE_PART(s_txt_rel);
 }

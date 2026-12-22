@@ -50,9 +50,8 @@ int pc_init_to_gameplay(const char **disks, int n_disks, int level);
 int pc_run(void);
 int pc_step(void); /* single frame, returns 0=continue, 1=quit */
 void pc_fini(void);
-/* Save/restore the game coroutine + 8MB M68K memory to disk. Call between
- * pc_step()s — the coro is paused at coro_yield then, the cleanest boundary.
- * Returns 0 on success, -1 on failure. */
+/* The game's whole state, to and from a file, between pc_step()s. The player's
+ * slots are in port/save_states.h. 0 on success, -1 on failure. */
 int pc_savestate(const char *path);
 int pc_loadstate(const char *path);
 
@@ -115,8 +114,6 @@ int pc_on_game_thread(void);
 /* Non-NULL *reason explains why a save is refused. */
 int pc_savestate_allowed(const char **reason);
 void pc_request_cold_restart(void);
-/* Save/load requested from the UI, applied by the host at a safe boundary. */
-extern int g_pc_pending_save, g_pc_pending_load;
 /* Diagnostics: silence the level-6 music ISR; delay the native renderer. */
 extern int g_mute_music;
 extern int g_native_render_delay;

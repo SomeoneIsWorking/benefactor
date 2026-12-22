@@ -46,9 +46,9 @@ the reporter's entry route, but the general sweep does not need it.
 | S014 | Easy, Normal, and Hard selection is restored in the main menu | partial | S005 | G002 |
 | S015 | Skip intro, unlock all levels, and reduced/disabled fall damage are configurable | partial | S005 | G002 |
 | S016 | Pickup and interaction reach can be extended independently of control scheme | partial | S005 | G002 |
-| S017 | Savestates, direct level entry, headless driving, profiling, and runtime probes support development | partial | S020; issue 0010 enabled CLI argument forwarding in `tools/config.py` and `tools/launcher.py` (`./run.sh --level 1 --headless`), accepted scanline wait `$577130` as a valid savestate resume point, and verified in-game save and restore via `/save` and `/load` HTTP endpoints | G002 |
-| S018 | Player-facing save slots provide names, timestamps, and screenshot previews | missing | S017 | G002 |
-| S019 | Hold-to-rewind restores recent states from a bounded history | missing | S017, S020 | G002 |
+| S017 | Savestates, direct level entry, headless driving, profiling, and runtime probes support development | partial | S020; plan 0046, issue 0010 | G002 |
+| S018 | Player-facing save slots provide names, timestamps, and screenshot previews | partial | S017; plan 0046: verified on Linux; browser saves are lost on reload (0048), macOS, Windows and Android not run | G002 |
+| S019 | Hold-to-rewind restores recent states from a bounded history | partial | S017, S020; plan 0046: verified on Linux and in the browser; no touch button, controller trigger untried | G002 |
 | S020 | `shared/amigaport` supplies complete 68000 PC/SR/exception/cycle state and a maintained interpreter owner | partial | Shared runtime tests cover interrupt/RTE and original-subroutine boundaries, the unterminated-override guard, native-continuation image re-authorization, and the retired-instruction trace; the Benefactor disk run boots to the menu and plays, while title conformance and ARM64 gameplay evidence remain open | G001 |
 | S021 | Image-generation-aware execution, overrides, and scoped original calls work across all four address-reusing images | partial | S005; adapter binds image tags/generations, native registrations, interrupt calls, title-owned `GuestCallPolicy` boundaries, unified `rt_call` dispatch with scoped self-suppression, and opaque CPU snapshots; calls and continuations now reject a stale image token, and the host rebinds its context before IRQ delivery; issue 0012 propagates host hand-off exits across nested override calls; four-image runtime evidence remains open | G001, G003 |
 | S022 | Gameplay uses one shared interpreter CPU owner and contains no generated/static execution or direct diagnostic-emulator dependency | partial | S005; the Clang product target links only `amigaport::amigaport`, and an authenticated Disk.1-Disk.3 run reaches `$577000`; title-wide conformance and symbol/build audit remain open | G001, G003 |
@@ -223,19 +223,21 @@ Gap: re-exercise and verify the retained behavior through S005's interpreter pro
 The existing host supports save/load state, direct level entry, headless
 execution, frame profiling, framebuffer/scene probes, and interactive control.
 
-Gap: savestate and CPU inspection still need serialization through the complete
-`amigaport` CPU state; diagnostics must then exercise the shipping interpreter
-path.
+Gap: the probes are exercised on Linux only.
 
 ### S018 — Save-slot UI
 
-Missing capability: provide a player-facing slot browser with names,
-timestamps, thumbnails, validation, and OS user-data storage.
+Nine slots with a picture, the level's name and the time, in the pause menu and in
+OPTIONS outside a level. See `docs/plans/0046-save-states-and-rewind.md`.
+
+Gap: issue 0048 for the browser, and a run on macOS, Windows and Android.
 
 ### S019 — Rewind
 
-Missing capability: provide a bounded recent-state history and hold-to-rewind
-action over complete image-aware runtime state.
+Held, it goes back two frames for each one shown. See
+`docs/plans/0046-save-states-and-rewind.md`.
+
+Gap: a touch button, and a run with a controller.
 
 ### S020 — Complete 68000 framework
 

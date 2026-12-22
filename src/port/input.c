@@ -195,6 +195,9 @@ static const struct {
     {PI_DROP, {"bind_drop", "pad_drop"}, {"", ""}},
     {PI_FFWD, {"bind_ffwd", "pad_ffwd"}, {"Tab", "RightTrigger"}},
     {PI_FREECAM, {"bind_freecam", "pad_freecam"}, {"C", "Back"}},
+    {PI_REWIND, {"bind_rewind", "pad_rewind"}, {"Backspace", "LeftTrigger"}},
+    {PI_STATE_SAVE, {"bind_save_state", "pad_save_state"}, {"S", ""}},
+    {PI_STATE_LOAD, {"bind_load_state", "pad_load_state"}, {"D", ""}},
 };
 
 static const char *binding_cfg_key(int dev, int action) {
@@ -204,6 +207,22 @@ static const char *binding_cfg_key(int dev, int action) {
         }
     }
     return NULL;
+}
+
+/* Drop an action's keys that something else also uses: a player who moves with
+ * WASD must not save and load with every step. */
+static void unbind_shared(int dev, int action) {
+    Binding *own = &s_bind[dev][action];
+    for (int other = 0; other < PI_NUM; other++) {
+        const Binding *b = &s_bind[dev][other];
+        for (int i = 0; other != action && i < b->n; i++) {
+            for (int k = 0; k < b->chord[i].n; k++) {
+                if (own->n && own->chord[0].sym[0] == b->chord[i].sym[k]) {
+                    own->n = 0;
+                }
+            }
+        }
+    }
 }
 
 void pc_input_load(void) {
@@ -230,6 +249,8 @@ void pc_input_load(void) {
                 pc_cfg_show(k_defaults[i].key[d], buf, sizeof buf, NULL) && buf[0] ? buf : def;
             parse_binding(d, s, &s_bind[d][k_defaults[i].act]);
         }
+        unbind_shared(d, PI_STATE_SAVE);
+        unbind_shared(d, PI_STATE_LOAD);
     }
 }
 
@@ -323,8 +344,9 @@ int pc_input_active(int action) {
 /* ── Menu / rebinding support ───────────────────────────────────────────────── */
 
 const char *pc_input_action_name(int action) {
-    static const char *names[PI_NUM] = {"LEFT", "RIGHT",    "UP",   "DOWN",         "JUMP",
-                                        "FIRE", "INTERACT", "DROP", "FAST FORWARD", "FREE CAM"};
+    static const char *names[PI_NUM] = {
+        "LEFT", "RIGHT",        "UP",       "DOWN",   "JUMP",       "FIRE",      "INTERACT",
+        "DROP", "FAST FORWARD", "FREE CAM", "REWIND", "SAVE STATE", "LOAD STATE"};
     return (action >= 0 && action < PI_NUM) ? names[action] : "?";
 }
 

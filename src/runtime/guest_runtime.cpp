@@ -23,9 +23,11 @@ extern "C" {
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -179,6 +181,20 @@ struct Registration final {
      * a continuation, or its own return). */
     bool replaces_subroutine{};
 };
+
+/* Thrown through the native overrides a parked game thread is inside when the
+ * host discards that thread, so every scope the executor opened for them closes.
+ * pthread_exit unwinds C++ frames on glibc only. */
+struct RunAbandoned final {};
+
+/* What a saved state holds of the runtime, besides guest memory. */
+struct RuntimeState final {
+    amigaport::CpuState cpu;
+    std::uint64_t cycle_base;
+    std::uint64_t cycles_seen;
+    std::uint32_t image_kind;
+};
+static_assert(std::is_trivially_copyable_v<RuntimeState>);
 
 class Runtime final {
   public:
@@ -351,10 +367,62 @@ class Runtime final {
      * Held per thread, a frame cannot outlive its stack and cannot be reached
      * from another one. */
     struct NativeFrames {
+        /* A guest subroutine a native override called and is waiting on. The
+         * guest never returns to it once it has cut its stack back past the
+         * call, which is how a level's end leaves what it was in the middle of. */
+        struct HostCall {
+            std::uint32_t slot;      /* where the return address is on the guest stack */
+            std::uint32_t return_pc; /* what it holds */
+            bool abandoned;
+        };
         std::vector<bool *> continuations;
         std::vector<bool *> host_exits;
         std::vector<benefactor::runtime::NativeEntry> entries;
+        std::vector<HostCall> calls;
     };
+
+    class HostCallScope final {
+      public:
+        HostCallScope(std::uint32_t slot, std::uint32_t return_pc) {
+            frames().calls.push_back({slot, return_pc, false});
+        }
+        ~HostCallScope() {
+            frames().calls.pop_back();
+        }
+        HostCallScope(const HostCallScope &) = delete;
+        HostCallScope &operator=(const HostCallScope &) = delete;
+    };
+
+    /* How many of the calling thread's host calls the guest can still return to. */
+    int host_calls_waiting() {
+        int waiting = 0;
+        const std::uint32_t stack = executor.state().address[7];
+        for (NativeFrames::HostCall &call : frames().calls) {
+            call.abandoned = call.abandoned || stack > call.slot ||
+                             memory.read32(call.slot).value != call.return_pc;
+            waiting += call.abandoned ? 0 : 1;
+        }
+        return waiting;
+    }
+
+    void save_state(RuntimeState &out) {
+        (void)guest_cycles();
+        out = RuntimeState{};
+        out.cpu = executor.state();
+        out.cycle_base = cycle_base;
+        out.cycles_seen = cycles_seen.load(std::memory_order_relaxed);
+        out.image_kind = static_cast<std::uint32_t>(current_image().kind);
+    }
+
+    void load_state(const RuntimeState &in) {
+        const auto kind = static_cast<BenefactorImageKind>(in.image_kind);
+        if (kind != current_image().kind) {
+            activate(kind);
+        }
+        executor.state() = in.cpu;
+        cycle_base = in.cycle_base;
+        cycles_seen.store(in.cycles_seen, std::memory_order_relaxed);
+    }
 
     static NativeFrames &frames() noexcept {
         static thread_local NativeFrames only;
@@ -373,13 +441,49 @@ class Runtime final {
         if (!frames().entries.empty()) {
             const auto nested = call_policy.nested_boundary(frames().entries.back(), address);
             if (nested == benefactor::runtime::GuestCallBoundary::TailTransfer) {
-                boundary = amigaport::CallBoundary::TailTransfer;
-            } else if (nested == benefactor::runtime::GuestCallBoundary::HostSubroutine) {
+                /* It would run the rest of the game inside this override, and
+                 * keep the override switched off for as long. */
+                benefactor_log_write(BENEFACTOR_LOG_ERROR, "runtime",
+                                     "the override at $%06X was jumped to and has no return: use "
+                                     "rt_continue_original or rt_call_until",
+                                     address);
+                throw std::logic_error("self-call from an override the guest jumped to");
+            }
+            if (nested == benefactor::runtime::GuestCallBoundary::HostSubroutine) {
                 boundary = amigaport::CallBoundary::HostSubroutine;
             }
         }
+        std::optional<HostCallScope> waiting;
+        if (!frames().entries.empty()) {
+            const std::uint32_t stack = executor.state().address[7];
+            if (boundary == amigaport::CallBoundary::HostSubroutine) {
+                waiting.emplace(stack - 4U, executor.state().pc);
+            } else {
+                waiting.emplace(stack, memory.read32(stack).value);
+            }
+        }
         amigaport::CallContinuation continuation{};
-        amigaport::ExecutionExit result = executor.call(address, boundary, {}, &continuation);
+        return finish_call(executor.call(address, boundary, {}, &continuation), continuation);
+    }
+
+    /* Run the original body of the current override until it jumps to `stop`. */
+    amigaport::ExecutionExit execute_until(std::uint32_t stop) {
+        if (frames().entries.empty() || frames().entries.back().address != executor.state().pc) {
+            throw std::logic_error("rt_call_until outside an override's own entry");
+        }
+        const std::uint32_t stack = executor.state().address[7];
+        const HostCallScope waiting(stack, memory.read32(stack).value);
+        const amigaport::CallContinuation continuation{
+            .boundary = amigaport::CallBoundary::GuestSubroutine,
+            .return_pc = stop,
+            .image = executor.image(),
+            .owner = {.image = executor.image(), .address = executor.state().pc},
+            .valid = true};
+        return finish_call(executor.continue_call(continuation), continuation);
+    }
+
+    amigaport::ExecutionExit finish_call(amigaport::ExecutionExit result,
+                                         const amigaport::CallContinuation &continuation) {
         while (result.reason == amigaport::ExitReason::InstructionBudget ||
                result.reason == amigaport::ExitReason::NativeOverride ||
                result.reason == amigaport::ExitReason::Breakpoint) {
@@ -700,6 +804,28 @@ void rt_register_replacement_title(uint32_t address, NativeFn function) {
     runtime().register_native(BENEFACTOR_IMAGE_MASK_TITLE, address, function, true);
 }
 
+int rt_host_calls_waiting(void) {
+    return runtime().host_calls_waiting();
+}
+
+int rt_native_depth(void) {
+    return static_cast<int>(Runtime::frames().entries.size());
+}
+
+void rt_abandon_run(void) {
+    /* Not a std::exception, so that no handler for a failure can stop it. */
+    throw RunAbandoned{}; // NOLINT(bugprone-std-exception-baseclass)
+}
+
+int rt_run(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address) {
+    try {
+        rt_call(ctx, image, address);
+        return 1;
+    } catch (const RunAbandoned &) {
+        return 0;
+    }
+}
+
 void rt_context_bind(M68KCtx *ctx) {
     runtime().bind(ctx);
 }
@@ -723,6 +849,18 @@ void rt_call(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address) {
     const auto exit = runtime().execute(address);
     log_exit("execute", address, exit);
     if (exit.hand_off_to_host && Runtime::inside_native()) {
+        runtime().exit_to_host();
+    }
+}
+
+void rt_call_until(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t stop) {
+    runtime().require_image(image);
+    if (ctx != nullptr) {
+        rt_context_bind(ctx);
+    }
+    const auto exit = runtime().execute_until(stop);
+    log_exit("execute until", stop, exit);
+    if (exit.hand_off_to_host) {
         runtime().exit_to_host();
     }
 }
@@ -769,9 +907,6 @@ int rt_return_from_native(M68KCtx *ctx) {
     return runtime().return_from_native();
 }
 
-void rt_reset_callstack(void) {
-}
-
 int rt_init(const char *, uint32_t, uint32_t) {
     if (g_runtime) {
         return -1;
@@ -793,40 +928,26 @@ void rt_fini(void) {
     g_runtime.reset();
 }
 
-void rt_resume(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address) {
-    rt_call(ctx, image, address);
-}
-
 int rt_has_guest_code(BenefactorImageIdentity image, uint32_t address) {
     return g_runtime != nullptr && runtime().image_matches(image) &&
            address < BENEFACTOR_GUEST_MEMORY_SIZE;
 }
 
-int rt_is_resume_point(const M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address) {
-    if (ctx == nullptr || ctx->amigaport_runtime != g_runtime.get()) {
-        return 0;
-    }
-    return runtime().image_matches(image) && runtime().executor.state().pc == address;
+size_t rt_state_size(void) {
+    return sizeof(RuntimeState);
 }
 
-size_t rt_state_blob_size(void) {
-    return sizeof(amigaport::CpuState);
+void rt_state_save(void *destination) {
+    RuntimeState state;
+    runtime().save_state(state);
+    std::memcpy(destination, &state, sizeof state);
 }
 
-int rt_state_blob_save(void *destination, size_t capacity) {
-    if (destination == nullptr || capacity < sizeof(amigaport::CpuState)) {
-        return -1;
-    }
-    std::memcpy(destination, &runtime().executor.state(), sizeof(amigaport::CpuState));
-    return 0;
-}
-
-int rt_state_blob_load(const void *source, size_t size) {
-    if (source == nullptr || size != sizeof(amigaport::CpuState)) {
-        return -1;
-    }
-    std::memcpy(&runtime().executor.state(), source, sizeof(amigaport::CpuState));
-    return 0;
+void rt_state_load(M68KCtx *ctx, const void *source) {
+    RuntimeState state;
+    std::memcpy(&state, source, sizeof state);
+    runtime().load_state(state);
+    runtime().bind(ctx);
 }
 
 void rt_chip_rwatch_add(uint32_t, uint32_t) {

@@ -33,10 +33,8 @@ extern "C" {
     } while (0)
 
 /* ── Game loop (game_loop.c) ───────────────────────────────────────────────────── */
-/* Discard the game thread and spawn a fresh one that re-enters the steady
- * gameplay cycle at $577114. Used by the savestate load (savestate.c), which
- * restores g_state + g_mem under a thread parked on the pre-load memory. */
-void pc_resume_gameplay_thread(void);
+/* At the next frame, start the game thread again where the guest's CPU is now. */
+void pc_game_thread_restart_here(void);
 
 /* ── Override registration ─────────────────────────────────────────────────────── */
 void pc_register_overrides(void);
@@ -103,6 +101,13 @@ void native_password_build(M68KCtx *ctx);
 void native_gameover_menu(M68KCtx *ctx);
 /* overrides/level_complete.c — fire skips the LEVEL COMPLETE banner */
 void level_complete_register(void);
+/* Each module's statics that a saved state must hold (common/state_parts.h). */
+void boot_state_parts(void);
+void gameplay_state_parts(void);
+void rope_state_parts(void);
+void level_complete_state_parts(void);
+void pickup_state_parts(void);
+void platformer_state_parts(void);
 /* overrides/level_load.c */
 void native_level_decrunch(M68KCtx *ctx);
 /* overrides/gameplay.c — capture + widescreen world state */
@@ -121,6 +126,8 @@ void native_wsrope_build(M68KCtx *ctx);
 void native_wsrope_seg(M68KCtx *ctx);
 /* Widescreen world state, published for the renderer after a complete frame. */
 void native_ws_promote(void);
+/* native_renderer.c: the guest's memory was replaced, forget the frames before. */
+void native_render_state_restored(void);
 void native_wsobj_commit_reset(void);
 int native_wsrope_count(void);
 void native_wsrope_get(int i, int *x0, int *y0, int *x1, int *y1);

@@ -24,6 +24,7 @@ src/port/control/input_script.cpp:block-scope static:only
 src/port/debug/debugger.cpp:block-scope static:only
 src/port/frame_accounting.cpp:block-scope static:the_accounting
 src/port/guest_profile.cpp:block-scope static:only
+src/port/save_states.cpp:block-scope static:only
 
 # A once-guard on a C entry point.
 #
@@ -71,8 +72,6 @@ src/port/overlay_ui.h:extern declaration:g_pc_restart_reinit
 src/port/port.h:extern declaration:g_chip
 src/port/port.h:extern declaration:g_mute_music
 src/port/port.h:extern declaration:g_native_render_delay
-src/port/port.h:extern declaration:g_pc_pending_load
-src/port/port.h:extern declaration:g_pc_pending_save
 src/runtime/guest_runtime.h:extern declaration:g_mem
 
 # The one per-thread owner, which is the opposite of a process-wide one.

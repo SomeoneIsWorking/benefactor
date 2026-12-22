@@ -8,6 +8,7 @@
 #include "platform/setup_flow.h"
 
 #include "common/log.h"
+#include "common/version.h"
 
 #include <SDL3/SDL.h>
 #include <lucent/platform.h>
@@ -23,10 +24,8 @@
 
 namespace {
 
-constexpr const char *kApplicationName = "benefactor";
-
 std::optional<std::filesystem::path> user_data_directory() {
-    auto directory = lucent::platform::user_data_directory(kApplicationName);
+    auto directory = lucent::platform::user_data_directory(BENEFACTOR_APP_NAME);
     if (!directory) {
         return std::nullopt;
     }

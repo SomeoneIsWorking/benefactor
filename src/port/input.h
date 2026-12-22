@@ -34,6 +34,9 @@ enum {
     PI_DROP,
     PI_FFWD,    /* hold-to-fast-forward (5x) */
     PI_FREECAM, /* toggle the detachable free camera */
+    PI_REWIND,  /* hold to run the last minutes backwards */
+    PI_STATE_SAVE,
+    PI_STATE_LOAD, /* the quick save slot */
     PI_NUM
 };
 

@@ -41,6 +41,8 @@ CXX_TIDY_PATHS = (
     "src/platform/disk_selection_store.cpp",
     "tests/test_disk_selection_store.cpp",
     "tests/test_guest_call_policy.cpp",
+    "src/port/state_patch.cpp",
+    "tests/test_state_patch.cpp",
 )
 
 
@@ -434,6 +436,11 @@ def main() -> int:
     )
     _compile_and_run_cpp_test(
         cpp_compiler, "guest-call-policy", ["tests/test_guest_call_policy.cpp"]
+    )
+    # Save files and the rewind history are both patches; one that comes back
+    # wrong is a game that comes back wrong.
+    _compile_and_run_cpp_test(
+        cpp_compiler, "state-patch", ["src/port/state_patch.cpp", "tests/test_state_patch.cpp"]
     )
     # The frame deadline is arithmetic against an injected clock, so it needs no
     # SDL and no product objects — which is the point of keeping the rule out of

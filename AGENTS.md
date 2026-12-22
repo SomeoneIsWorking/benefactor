@@ -66,6 +66,8 @@ body explicitly completes its guest boundary:
 | Native body | Register with | Completion |
 | --- | --- | --- |
 | Wraps a guest routine | `rt_register_override` / `_gp` | `rt_call(ctx, ctx->image, its address)` suppresses only the active override |
+| Wraps a routine the guest jumps to, with work after it | `rt_register_override` / `_gp` | `rt_call_until(ctx, ctx->image, where it ends)`; a self `rt_call` is refused |
+| Only looks, then lets the original run | `rt_register_override` / `_gp` | `rt_continue_original` |
 | Replaces an RTS-terminated subroutine | `rt_register_replacement` / `_gp` | Adapter completes the RTS |
 | Tail-jumps, including into a loaded image | Either | `rt_jump` |
 | Unwinds to host screen ownership | Either | `rt_exit_to_host` |
@@ -211,7 +213,7 @@ resolved paths and aligns them to the pins.
   with one of them. Server: `src/port/control/` (Lucent).
 - Endpoints: `/` (interactive page), `/state`, `/cpu`, `/mem`, `/poke`, `/hold`,
   `/press?fire=1&frames=4`, `/key?name=escape`, `/pause`, `/resume`,
-  `/step?frames=N`, `/fb.ppm`, `/trace`, `/recent`, `/save`, `/load`, `/menu`,
+  `/step?frames=N`, `/fb.ppm`, `/trace`, `/recent`, `/save?slot=N`, `/load?slot=N`, `/rewind?held=1`, `/menu`,
   `/pacing`, `/break?at=3732`, `/breaks`, `/update?tag=…|error=…`,
   `/window.ppm`, `/window?w=1250&h=705`.
 - `/press` and `/hold` move the emulated joystick (what the engine reads);

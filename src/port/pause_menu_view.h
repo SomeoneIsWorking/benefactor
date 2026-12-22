@@ -19,9 +19,20 @@
 /* Pages, in the order they were added. The drawing half sizes its panel per
  * page, so it needs these names; the per-page ROW ids stay private to
  * pause_menu.c, which resolves them into labels and values below. */
-enum { PG_MAIN = 0, PG_OPTIONS, PG_GRAPHICS, PG_CONTROLS, PG_EXTRA, PG_BIND_KB, PG_BIND_PAD };
+enum {
+    PG_MAIN = 0,
+    PG_OPTIONS,
+    PG_GRAPHICS,
+    PG_CONTROLS,
+    PG_EXTRA,
+    PG_BIND_KB,
+    PG_BIND_PAD,
+    PG_SAVE,
+    PG_LOAD
+};
 
 #define PC_PAUSE_MAX_ROWS 14
+#define PC_PAUSE_GRID_COLUMNS 3 /* PG_SAVE and PG_LOAD: a row is a slot of a grid */
 #define PC_PAUSE_LABEL_MAX 32
 #define PC_PAUSE_VALUE_MAX 64 /* a bindings row: "Z, LCtrl, Space, Return" */
 

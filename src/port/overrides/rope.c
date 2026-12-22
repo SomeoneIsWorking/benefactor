@@ -1,4 +1,5 @@
 /* src/port/overrides/rope.c — capture of the engine's chandelier ropes. */
+#include "common/state_parts.h"
 #include "port/port_internal.h"
 #include "runtime/guest_runtime.h"
 
@@ -46,4 +47,8 @@ void native_wsrope_seg(M68KCtx *ctx) /* $57DCD4 — shared clip/emit entry, PRE-
                                           (int16_t)ctx->D[2], (int16_t)ctx->D[3], MR32(ctx->A[7])};
     }
     rt_continue_original(ctx, ctx->image);
+}
+
+void rope_state_parts(void) {
+    STATE_PAIR(s_wsrope, s_wsrope_n);
 }

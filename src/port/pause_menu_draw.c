@@ -4,7 +4,8 @@
  * centred on it, and one row per line inside it. What the rows SAY is decided
  * in src/port/pause_menu.c and handed over as a PcPauseView snapshot (see
  * pause_menu_view.h); this file turns that into fills and glyphs and knows
- * nothing else about the menu.
+ * nothing else about the menu. The save and load pages are a grid instead, with
+ * the picture of each slot (port/save_states.h).
  *
  * Called from hw_present_frame (src/engine/hw.c) after native_render_frame has
  * composed the game's frame, the same hook point as pc_level_select_overlay.
@@ -14,6 +15,7 @@
 #include "port/config.h"
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
+#include "port/save_states.h"
 #include "port/update_check.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -220,10 +222,58 @@ static void draw_pause_page(uint32_t *fb, const PcPauseView *view) {
     }
 }
 
+static void draw_picture(uint32_t *fb, int x, int y, const PcStateSlot *slot, int dimmed) {
+    const int ow = pc_overlay_w(), oh = pc_overlay_h();
+    for (int row = 0; row < PC_STATE_PICTURE_H; row++) {
+        for (int column = 0; column < PC_STATE_PICTURE_W; column++) {
+            const int to_x = x + column, to_y = y + row;
+            if (to_x < 0 || to_y < 0 || to_x >= ow || to_y >= oh) {
+                continue;
+            }
+            const uint32_t pixel = slot->picture[row * PC_STATE_PICTURE_W + column];
+            fb[to_y * ow + to_x] = dimmed ? 0xFF000000 | ((pixel >> 2) & 0x3F3F3F) : pixel;
+        }
+    }
+}
+
+static void draw_slot_page(uint32_t *fb, const PcPauseView *view) {
+    enum { kGap = 8, kLabel = 14, kTop = 20, kFooter = 18 };
+    const int cell_w = PC_STATE_PICTURE_W + kGap, cell_h = PC_STATE_PICTURE_H + kLabel;
+    const int rows = (view->row_count + PC_PAUSE_GRID_COLUMNS - 1) / PC_PAUSE_GRID_COLUMNS;
+    const int pw = PC_PAUSE_GRID_COLUMNS * cell_w + kGap;
+    const int ph = kTop + rows * cell_h + kFooter;
+    const int px = (pc_overlay_w() - pw) / 2, py = (pc_overlay_h() - ph) / 2;
+    dim_background(fb);
+    draw_panel(fb, px, py, pw, ph, view->title);
+    for (int i = 0; i < view->row_count; i++) {
+        const PcPauseRow *row = &view->rows[i];
+        const PcStateSlot *slot = pc_state_slot(i);
+        const int selected = i == view->cursor;
+        const int x = px + kGap + (i % PC_PAUSE_GRID_COLUMNS) * cell_w;
+        const int y = py + kTop + (i / PC_PAUSE_GRID_COLUMNS) * cell_h;
+        pc_fill_rect(fb, x - 2, y - 2, PC_STATE_PICTURE_W + 4, PC_STATE_PICTURE_H + 4,
+                     selected ? 0xFFFFD040 : 0xFF35516A);
+        if (slot->used) {
+            draw_picture(fb, x, y, slot, row->disabled);
+        } else {
+            pc_fill_rect(fb, x, y, PC_STATE_PICTURE_W, PC_STATE_PICTURE_H, 0xFF080C18);
+            pc_draw_text(fb, x + (PC_STATE_PICTURE_W - text_width("EMPTY")) / 2,
+                         y + PC_STATE_PICTURE_H / 2 - 3, "EMPTY", 1, 0xFF606070);
+        }
+        pc_draw_text(fb, x, y + PC_STATE_PICTURE_H + 4, row->label, 1,
+                     selected ? 0xFFFFFFFF : 0xFFB0B0C0);
+    }
+    pc_draw_text(fb, px + kGap, py + ph - 12, view->rows[view->cursor].value, 1, 0xFFFFE070);
+}
+
 /* The page's own drawing, then the one line that is not part of any page. */
 void pc_pause_menu_overlay(uint32_t *fb) {
     PcPauseView view;
     if (!pc_pause_view_build(&view)) {
+        return;
+    }
+    if (view.page == PG_SAVE || view.page == PG_LOAD) {
+        draw_slot_page(fb, &view); /* fills the screen, the update line's place too */
         return;
     }
     draw_pause_page(fb, &view);

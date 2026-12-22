@@ -3,11 +3,36 @@
  * src/port/wait_idiom.h and src/port/overrides/wait_idioms.c. */
 #include "engine/hw_private.h"
 
+#include "common/state_parts.h"
 #include "port/port.h"
 #include "port/wait_idiom.h"
 #include "runtime/guest_runtime.h"
 
 static int s_gameplay_frame_start_pending = 0;
+
+/* A game thread resumed from a saved state re-enters the wait it was parked in.
+ * That wait is already over: its frame was charged and shown before the save. */
+static int s_resumed_wait = 0;
+
+void hw_resume_past_wait(int resumed) {
+    s_resumed_wait = resumed;
+}
+
+int hw_wait_resumed(void) {
+    return s_resumed_wait;
+}
+
+static int wait_is_over(void) {
+    if (!s_resumed_wait || !pc_on_game_thread()) {
+        return 0;
+    }
+    s_resumed_wait = 0;
+    return 1;
+}
+
+void hw_beam_state_parts(void) {
+    STATE_PART(s_gameplay_frame_start_pending);
+}
 
 void hw_begin_gameplay_frame_sequence(void) {
     s_gameplay_frame_start_pending = 1;
@@ -39,7 +64,7 @@ void hw_beam_wait_below(void) {
 }
 
 void hw_beam_wait_above(void) {
-    if (!pc_on_game_thread()) {
+    if (!pc_on_game_thread() || wait_is_over()) {
         return;
     }
     const uint64_t per_frame = (uint64_t)BEAM_CYCLES_PER_LINE * BEAM_LINES_PER_FRAME;
@@ -56,7 +81,7 @@ void hw_beam_wait_above(void) {
 }
 
 void hw_beam_wait_scanline(uint8_t line) {
-    if (!pc_on_game_thread()) {
+    if (!pc_on_game_thread() || wait_is_over()) {
         return;
     }
     const uint64_t per_frame = (uint64_t)BEAM_CYCLES_PER_LINE * BEAM_LINES_PER_FRAME;
@@ -103,6 +128,9 @@ void hw_beam_wait_scanline(uint8_t line) {
  * replacing it with this call, gives the crawl a second clock and it runs
  * ~165x too fast. See docs/issues/0008. */
 void hw_vblank_wait(void) {
+    if (wait_is_over()) {
+        return;
+    }
     if (pc_on_game_thread()) {
         const uint64_t per_frame = (uint64_t)BEAM_CYCLES_PER_LINE * BEAM_LINES_PER_FRAME;
         rt_add_guest_cycles(per_frame - rt_get_guest_cycles() % per_frame);

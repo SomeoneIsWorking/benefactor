@@ -18,6 +18,7 @@
 #include "port/overlay_ui.h"
 #include "port/port.h" /* level/world layout accessors (single source of truth) */
 #include "port/port_internal.h"
+#include "port/save_states.h"
 #include "port/state_dump.h"
 #include "render/native_renderer.h"
 #include "render/present_backend.h"
@@ -744,6 +745,16 @@ static void apply_bound_input(void) {
             pc_freecam_toggle();
         }
         prev_fc = fc;
+        static int prev_save = 0, prev_load = 0;
+        const int save = pc_input_active(PI_STATE_SAVE), load = pc_input_active(PI_STATE_LOAD);
+        if (save && !prev_save) {
+            pc_state_request_save(PC_STATE_QUICK);
+        }
+        if (load && !prev_load) {
+            pc_state_request_load(PC_STATE_QUICK);
+        }
+        prev_save = save;
+        prev_load = load;
         if (pc_freecam_active()) {
             s_joy_left = s_joy_right = s_joy_up = s_joy_down = 0;
             s_hop = s_interact = s_drop = 0;
@@ -897,20 +908,6 @@ void hw_handle_key(int sym, int down) {
     case SDLK_O: /* debug: force GAME OVER (death) */
         if (down) {
             pc_debug_game_over();
-        }
-        break;
-    case SDLK_S: /* save: defer to the main-thread frame boundary in pc_step (the
-                  * game thread must be parked so its M68K ctx + chip RAM are
-                  * coherent; pc_savestate_allowed then gates on steady gameplay). */
-        if (down) {
-            g_pc_pending_save = 1;
-            (void)g_pc_pending_load;
-        }
-        break;
-    case SDLK_D: /* load: same deferral as save */
-        if (down) {
-            g_pc_pending_load = 1;
-            (void)g_pc_pending_save;
         }
         break;
     default:
@@ -1519,6 +1516,7 @@ static int hw_present_body(void) {
      * playfield, so they stack on top of everything (the wide renderer would otherwise
      * overpaint them) and span the full widescreen width. Level-select first, then the
      * pause menu above it, then the save/load toast topmost. */
+    pc_save_states_picture(s_out, s_hw_out_w, HW_DISPLAY_H);
     s_ovl_nrects = 0; /* per-frame: overlays re-register their present rects */
     {
         pc_overlay_set_dims(s_hw_out_w, HW_DISPLAY_H);
@@ -2679,6 +2677,9 @@ void hw_wait_fire(int want_pressed) {
      * model the spin never yields, so input never updates and the watchdog
      * fires. Yield a frame per check so the input layer can flip s_fire_pressed
      * (either via the keyboard mapper or the harness REPL). */
+    if (hw_wait_resumed()) {
+        hw_vblank_wait(); /* the one a saved state was parked in */
+    }
     if (want_pressed) {
         while (!s_fire_pressed && !s_mouse_lmb && hw_running) {
             hw_vblank_wait();

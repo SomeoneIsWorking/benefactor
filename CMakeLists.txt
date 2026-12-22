@@ -39,7 +39,8 @@ if(BENEFACTOR_WEB)
     # the product target is declared. Apply the Emscripten pthread feature at
     # this directory boundary so every object linked into the shared-memory
     # module is compiled with atomics and bulk-memory support.
-    add_compile_options(-pthread)
+    add_compile_options(-pthread -fwasm-exceptions)
+    add_link_options(-fwasm-exceptions)
 endif()
 
 set(BENEFACTOR_AMIGAPORT_DEFAULT "${CMAKE_CURRENT_SOURCE_DIR}/../shared/amigaport")
@@ -246,7 +247,13 @@ set(BENEFACTOR_SOURCES
     src/port/state_dump.c
     src/port/guest_profile.cpp
     src/port/game_loop.c
-    src/port/savestate.c
+    src/common/state_parts.c
+    src/port/save_states.cpp
+    src/port/slot_page.c
+    src/port/state_file.cpp
+    src/port/state_history.cpp
+    src/port/state_image.cpp
+    src/port/state_patch.cpp
     src/port/update_check.cpp
     src/platform/update_transport.cpp
     src/port/guest_vectors.c
@@ -360,6 +367,12 @@ else()
 endif()
 
 target_include_directories(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src)
+if(NOT MSVC)
+    # The game thread is stopped by an exception that unwinds it out of the C
+    # overrides it is parked in (rt_abandon_run).
+    target_compile_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
+        $<$<COMPILE_LANGUAGE:C>:-fexceptions>)
+endif()
 target_compile_definitions(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
     BENEFACTOR_VERSION="${BENEFACTOR_VERSION}")
 target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE

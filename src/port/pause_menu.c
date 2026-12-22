@@ -6,7 +6,9 @@
  * bottom of this file (port/pause_menu_view.h) and never sees the statics.
  *
  * Pages:
- *   MAIN     — RESUME / OPTIONS / RETRY / EXIT TO MAIN MENU / QUIT TO DESKTOP
+ *   MAIN     — RESUME / SAVE STATE / LOAD STATE / OPTIONS / RETRY / EXIT TO MAIN
+ *              MENU / QUIT TO DESKTOP
+ *   SAVE and LOAD — the save slots (port/save_states.h) as a grid of pictures.
  *   OPTIONS  — game speed, jump physics, free-cam, and links to the GRAPHICS,
  *              CONTROLS and EXTRA submenus. Every change is applied LIVE and
  *              persisted to benefactor.json (pc_cfg_persist).
@@ -43,6 +45,8 @@
 #include "port/input.h"
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
+#include "port/save_states.h"
+#include "port/slot_page.h"
 #include "port/update_check.h"
 #include <SDL3/SDL.h> /* SDLK_/SDL_GAMEPAD_ constants only */
 #include <stdint.h>
@@ -67,9 +71,29 @@ static int s_cursor = 0; /* per current page */
  * shown, and a QUIT row is appended (ESC no longer quits directly there). */
 static int s_title_mode = 0;
 
-enum { OPT_RESUME = 0, OPT_OPTIONS, OPT_RETRY, OPT_EXIT_TO_MENU, OPT_QUIT, NUM_MAIN };
+enum {
+    OPT_RESUME = 0,
+    OPT_SAVE,
+    OPT_LOAD,
+    OPT_OPTIONS,
+    OPT_RETRY,
+    OPT_EXIT_TO_MENU,
+    OPT_QUIT,
+    NUM_MAIN
+};
 /* OPTIONS-page row ids (rows are built per-mode by options_rows). */
-enum { OO_GRAPHICS = 0, OO_SPEED, OO_PHYSICS, OO_FREECAM, OO_CONTROLS, OO_EXTRA, OO_BACK, OO_QUIT };
+enum {
+    OO_SAVE = 0,
+    OO_LOAD,
+    OO_GRAPHICS,
+    OO_SPEED,
+    OO_PHYSICS,
+    OO_FREECAM,
+    OO_CONTROLS,
+    OO_EXTRA,
+    OO_BACK,
+    OO_QUIT
+};
 /* GRAPHICS-page row ids. EFFECTS rows (AMBIENT/SHADOW) are flattened in here —
  * they apply only on the HARDWARE renderer and are greyed out otherwise. */
 enum { RR_RENDERER = 0, RR_ASPECT, RR_FULLSCREEN, RR_AMBIENT, RR_SHADOW, RR_BACK };
@@ -133,7 +157,10 @@ static int bind_rows(int dev, int *actions /* >= 14 */) {
     if (modern) {
         actions[n++] = PI_INTERACT;
     }
-    actions[n++] = PI_FFWD;    /* hold-to-fast-forward, both schemes */
+    actions[n++] = PI_FFWD; /* hold-to-fast-forward, both schemes */
+    actions[n++] = PI_REWIND;
+    actions[n++] = PI_STATE_SAVE;
+    actions[n++] = PI_STATE_LOAD;
     actions[n++] = PI_FREECAM; /* free-cam toggle */
     actions[n++] = -1;         /* BACK */
     return n;
@@ -147,10 +174,14 @@ static const char *bind_row_label(int dev, int action) {
     return pc_input_action_name(action);
 }
 
-/* OPTIONS-page rows, built per mode: title mode appends QUIT (there is no MAIN
- * page outside gameplay, and ESC no longer quits directly — it opens this). */
+/* OPTIONS-page rows, built per mode: there is no MAIN page outside gameplay, so
+ * title mode also has that page's SAVE STATE, LOAD STATE and QUIT. */
 static int options_rows(int *rows /* >= 14 */) {
     int n = 0;
+    if (s_title_mode) {
+        rows[n++] = OO_SAVE;
+        rows[n++] = OO_LOAD;
+    }
     rows[n++] = OO_GRAPHICS;
     rows[n++] = OO_SPEED;
     rows[n++] = OO_PHYSICS;
@@ -211,6 +242,9 @@ static int page_rows(int page) {
         return controls_rows(acts);
     case PG_EXTRA:
         return extra_rows(acts);
+    case PG_SAVE:
+    case PG_LOAD:
+        return PC_STATE_SLOTS;
     default:
         return bind_rows(page == PG_BIND_PAD, acts);
     }
@@ -219,6 +253,15 @@ static int page_rows(int page) {
 static void enter_page(int page) {
     s_page = page;
     s_cursor = 0;
+}
+
+static int on_slot_page(void) {
+    return s_page == PG_SAVE || s_page == PG_LOAD;
+}
+
+static void enter_slot_page(int page) {
+    pc_slot_page_open();
+    enter_page(page);
 }
 
 /* ── Option values (resolved live, persisted on change) ───────────────────────── */
@@ -462,12 +505,20 @@ void pc_pause_input_up(void) {
     if (!s_paused || s_capture) {
         return;
     }
+    if (on_slot_page()) {
+        s_cursor = pc_slot_page_move(s_cursor, -PC_PAUSE_GRID_COLUMNS);
+        return;
+    }
     int n = page_rows(s_page);
     s_cursor = (s_cursor + n - 1) % n;
 }
 
 void pc_pause_input_down(void) {
     if (!s_paused || s_capture) {
+        return;
+    }
+    if (on_slot_page()) {
+        s_cursor = pc_slot_page_move(s_cursor, PC_PAUSE_GRID_COLUMNS);
         return;
     }
     int n = page_rows(s_page);
@@ -502,6 +553,8 @@ void pc_pause_input_left(void) {
         if (s_cursor < n) {
             extra_cycle(rows[s_cursor]);
         }
+    } else if (on_slot_page()) {
+        s_cursor = pc_slot_page_move(s_cursor, -1);
     }
 }
 
@@ -533,6 +586,8 @@ void pc_pause_input_right(void) {
         if (s_cursor < n) {
             extra_cycle(rows[s_cursor]);
         }
+    } else if (on_slot_page()) {
+        s_cursor = pc_slot_page_move(s_cursor, +1);
     }
 }
 
@@ -561,6 +616,18 @@ static void enter_controls_at(int row_id) {
     }
 }
 
+/* Back to the row that opened a slot page: a MAIN row, or in title mode an
+ * OPTIONS one. */
+static void leave_slot_page(void) {
+    const int saving = s_page == PG_SAVE;
+    if (s_title_mode) {
+        enter_options_at(saving ? OO_SAVE : OO_LOAD);
+    } else {
+        enter_page(PG_MAIN);
+        s_cursor = saving ? OPT_SAVE : OPT_LOAD;
+    }
+}
+
 void pc_pause_input_select(void) {
     if (!s_paused || s_capture) {
         return;
@@ -570,6 +637,12 @@ void pc_pause_input_select(void) {
         switch (s_cursor) {
         case OPT_RESUME:
             s_pending_action = ACT_RESUME;
+            break;
+        case OPT_SAVE:
+            enter_slot_page(PG_SAVE);
+            break;
+        case OPT_LOAD:
+            enter_slot_page(PG_LOAD);
             break;
         case OPT_OPTIONS:
             enter_page(PG_OPTIONS);
@@ -592,6 +665,12 @@ void pc_pause_input_select(void) {
             s_cursor = n - 1;
         }
         switch (rows[s_cursor]) {
+        case OO_SAVE:
+            enter_slot_page(PG_SAVE);
+            break;
+        case OO_LOAD:
+            enter_slot_page(PG_LOAD);
+            break;
         case OO_GRAPHICS:
             enter_page(PG_GRAPHICS);
             break;
@@ -666,6 +745,12 @@ void pc_pause_input_select(void) {
         }
         break;
     }
+    case PG_SAVE:
+    case PG_LOAD:
+        if (pc_slot_page_select(s_cursor, s_page == PG_SAVE)) {
+            s_pending_action = ACT_RESUME;
+        }
+        break;
     case PG_BIND_KB:
     case PG_BIND_PAD: {
         int acts[14];
@@ -721,6 +806,10 @@ void pc_pause_escape(void) {
         break;
     case PG_EXTRA:
         enter_options_at(OO_EXTRA);
+        break;
+    case PG_SAVE:
+    case PG_LOAD:
+        leave_slot_page();
         break;
     case PG_OPTIONS:
         if (s_title_mode) {
@@ -843,11 +932,13 @@ static void view_title(PcPauseView *view, const char *title) {
 
 static int build_main(PcPauseView *view) {
     static const char *k_main_labels[NUM_MAIN] = {
-        "RESUME", "OPTIONS", "RETRY", "EXIT TO MAIN MENU", "QUIT TO DESKTOP",
+        "RESUME", "SAVE STATE",        "LOAD STATE",      "OPTIONS",
+        "RETRY",  "EXIT TO MAIN MENU", "QUIT TO DESKTOP",
     };
     view_title(view, "PAUSED");
     for (int i = 0; i < NUM_MAIN; i++) {
         view_row(&view->rows[i], k_main_labels[i], NULL);
+        view->rows[i].submenu = i == OPT_SAVE || i == OPT_LOAD || i == OPT_OPTIONS;
     }
     return NUM_MAIN;
 }
@@ -859,6 +950,14 @@ static int build_options(PcPauseView *view) {
     for (int i = 0; i < n; i++) {
         PcPauseRow *row = &view->rows[i];
         switch (rows[i]) {
+        case OO_SAVE:
+            view_row(row, "SAVE STATE", NULL);
+            row->submenu = 1;
+            break;
+        case OO_LOAD:
+            view_row(row, "LOAD STATE", NULL);
+            row->submenu = 1;
+            break;
         case OO_GRAPHICS:
             view_row(row, "GRAPHICS", NULL); /* renderer/aspect/fullscreen/effects live inside */
             row->submenu = 1;
@@ -1050,6 +1149,11 @@ int pc_pause_view_build(PcPauseView *view) {
         break;
     case PG_EXTRA:
         view->row_count = build_extra(view);
+        break;
+    case PG_SAVE:
+    case PG_LOAD:
+        view_title(view, s_page == PG_SAVE ? "SAVE STATE" : "LOAD STATE");
+        view->row_count = pc_slot_page_rows(view->rows, s_page == PG_SAVE);
         break;
     default:
         view->row_count = build_bindings(view);

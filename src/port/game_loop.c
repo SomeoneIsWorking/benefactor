@@ -15,6 +15,7 @@
 #include "port/overlay_ui.h"
 #include "port/port.h"
 #include "port/port_internal.h"
+#include "port/save_states.h"
 #include "port/update_check.h"
 #include "runtime/guest_runtime.h"
 #include <pthread.h>
@@ -211,13 +212,6 @@ int pc_get_start_level(void) {
     return 1;
 }
 
-/* Deferred save/load: SDLK_S / SDLK_D fire from inside hw_present_frame, on the
- * MAIN thread. The keys set these flags and the work happens at the next pc_step
- * boundary, where the game thread is parked at its vblank wait (its M68K context
- * quiescent). */
-int g_pc_pending_save = 0;
-int g_pc_pending_load = 0;
-
 /* Set by pc_request_level_restart (pause-menu Retry, native game-over → level
  * card). When the restart actually fires in pc_step_threaded, re-decrunch the
  * gameplay overlay + re-pin the card-render sentinels first, so the entry starts
@@ -241,7 +235,12 @@ int g_pc_restart_reinit = 0;
 /* The update state the log has already reported, so a transition is logged once. */
 static PcUpdateState s_update_logged = PC_UPDATE_IDLE;
 static uint32_t s_game_entry = 0x003000u; /* address the game thread runs from */
-static int s_game_resume = 0;             /* 1 = re-enter via rt_resume (savestate load) */
+static int s_game_resume = 0;             /* 1 = continue at the wait it was parked in */
+static int s_game_stale = 0; /* the thread's place is not the guest's: start it again there */
+/* As the game thread parked: guest calls its native overrides still wait for,
+ * and how many overrides it is inside. -1 = it has not parked yet. */
+static int s_calls_waiting = -1;
+static int s_native_depth = 0;
 /* s_game_done lives on g_state (macro): set when the game flow returns from rt_call */
 
 static pthread_t s_game_thread;
@@ -266,6 +265,8 @@ static int game_thread_yield(void) {
         return 0;
     }
     pc_note_wait_parked();
+    s_calls_waiting = rt_host_calls_waiting();
+    s_native_depth = rt_native_depth();
     pthread_mutex_lock(&s_hand_mtx);
     s_turn = 0; /* hand the turn back to main */
     pthread_cond_broadcast(&s_hand_cv);
@@ -275,7 +276,7 @@ static int game_thread_yield(void) {
     int exit_req = s_game_exit_req;
     pthread_mutex_unlock(&s_hand_mtx);
     if (exit_req) {
-        pthread_exit(NULL);
+        rt_abandon_run();
     }
     return 1;
 }
@@ -301,10 +302,8 @@ static void *game_thread_main(void *arg) {
         return NULL;
     }
 
-    if (s_game_resume) {
-        rt_resume(&s_game_ctx, s_game_ctx.image, s_game_entry);
-    } else {
-        rt_call(&s_game_ctx, s_game_ctx.image, s_game_entry);
+    if (!rt_run(&s_game_ctx, s_game_ctx.image, s_game_entry)) {
+        return NULL; /* the host stopped it */
     }
 
     /* The cold-start flow is an endless state machine. A screen hand-off unwinds
@@ -333,6 +332,10 @@ static void *game_thread_main(void *arg) {
 static void game_thread_spawn(void) {
     s_game_done = 0;
     s_game_exit_req = 0;
+    s_game_stale = 0;
+    s_calls_waiting = -1;
+    s_native_depth = 0;
+    hw_resume_past_wait(s_game_resume);
     s_turn = 0;
     pthread_create(&s_game_thread, NULL, game_thread_main, NULL);
     s_game_thread_live = 1;
@@ -483,14 +486,7 @@ int pc_step(void) {
     }
     pc_credits_skip_tick();
 
-    if (g_pc_pending_load) {
-        g_pc_pending_load = 0;
-        if (pc_loadstate("logs/savestate.bin") == 0) {
-            pc_toast_show("STATE LOADED", 0);
-        } else {
-            pc_toast_show("LOAD FAILED (no/old savestate)", 1);
-        }
-    }
+    const int rewinding = pc_save_states_tick();
     if (!hw_running) {
         return 1;
     }
@@ -498,11 +494,13 @@ int pc_step(void) {
     /* While paused, freeze the game thread entirely — don't release it.
      * Still call hw_present_frame so the pause overlay stays visible and
      * SDL events keep flowing (so the user can navigate the menu). */
-    if (pc_pause_active() || pc_freecam_paused()) {
+    if (pc_pause_active() || pc_freecam_paused() || rewinding) {
         /* Both pause modes freeze the GAME but not the SOUNDTRACK — the
          * music ISR is vblank/CIA-driven, independent of the game loop (same
-         * as the original's pause). */
-        pc_paused_audio_frame();
+         * as the original's pause). Rewinding is silent. */
+        if (!rewinding) {
+            pc_paused_audio_frame();
+        }
         if (g_harness_prerender_hook) {
             g_harness_prerender_hook();
         }
@@ -523,7 +521,8 @@ int pc_step(void) {
     {
         static uint64_t last_exit_cycles = 0;
         const uint64_t now = rt_get_guest_cycles();
-        pc_account_iteration(last_exit_cycles ? now - last_exit_cycles : 0);
+        pc_account_iteration(last_exit_cycles && now > last_exit_cycles ? now - last_exit_cycles
+                                                                        : 0);
         last_exit_cycles = now;
     }
     /* The label is the report's headline, so it says what happened rather than
@@ -534,17 +533,6 @@ int pc_step(void) {
     int r = pc_step_threaded(); /* release the game thread for one frame */
     hw_perf_acc(&g_hw_perf.game_us, perf_t);
     hw_watchdog_disarm();
-    if (g_pc_pending_save) {
-        g_pc_pending_save = 0;
-        const char *reason = NULL;
-        if (!pc_savestate_allowed(&reason)) {
-            pc_toast_show(reason ? reason : "Cannot save here", 1);
-        } else if (pc_savestate("logs/savestate.bin") == 0) {
-            pc_toast_show("STATE SAVED", 0);
-        } else {
-            pc_toast_show("SAVE FAILED", 1);
-        }
-    }
 
     pc_audio_frame();
     return r;
@@ -761,17 +749,27 @@ static void pc_cps_reset(void) {
     game_thread_spawn();
 }
 
-/* Savestate LOAD resume: re-enter the steady-gameplay cycle at $577114 with the
- * restored interpreter state. No native stack is restored; the cycle reads its
- * state from the guest memory and CPU owner. */
-void pc_resume_gameplay_thread(void) {
-    game_thread_stop();
-    rt_reset_callstack();
-    g_pc_screen = PC_SCR_GAMEPLAY;
-    const uint32_t pc = rt_get_pc();
-    s_game_entry = pc ? pc : 0x00577114u;
-    s_game_resume = 1;
-    game_thread_spawn();
+/* Run the game from where the guest is now, on a fresh thread: a state was
+ * restored under the old one, or it is inside native calls the guest has left. */
+void pc_game_thread_restart_here(void) {
+    s_game_stale = 1;
+}
+
+/* Where the game is must be all in the guest's own state. It is not while a
+ * native override waits for a guest call to come back, and there is nothing to
+ * resume before the thread's first wait or across a screen hand-off. */
+int pc_savestate_allowed(const char **reason) {
+    const char *why = NULL;
+    if (s_game_done || s_game_stale || s_calls_waiting < 0 || g_enter_gameplay ||
+        g_pc_enter_title || g_pc_restart_reinit) {
+        why = "between screens";
+    } else if (s_calls_waiting > 0) {
+        why = "a native call is waiting on the guest";
+    }
+    if (reason) {
+        *reason = why;
+    }
+    return why == NULL;
 }
 
 /* (Re)start the flow at an explicit entry with a given register/bank setup —
@@ -933,10 +931,24 @@ int pc_step_threaded(void) {
     }
     const uint64_t frame_cycles_before = rt_get_guest_cycles();
 
+    if (s_game_stale) {
+        game_thread_stop();
+        s_game_entry = rt_get_pc();
+        s_game_resume = 1;
+        game_thread_spawn();
+    }
     {
         uint64_t before = rt_get_guest_cycles();
         game_thread_run_one_frame(); /* run the game to its next vblank wait (parks) */
         pc_account_flow(rt_get_guest_cycles() - before);
+    }
+    /* A level's end cuts the guest's stack back past the calls overrides are
+     * waiting on; without this the thread would stay inside them for good. */
+    if (!s_game_done && s_native_depth > 1 && s_calls_waiting == 0) {
+        benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game",
+                             "the guest left %d native calls behind; starting again at $%06X",
+                             s_native_depth - 1, rt_get_pc());
+        pc_game_thread_restart_here();
     }
 
     if (g_harness_prerender_hook) {

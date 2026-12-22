@@ -88,6 +88,10 @@ void rt_activate_image(M68KCtx *ctx, BenefactorImageKind image_kind);
  * a native call to another address creates its own guest subroutine frame
  * and dispatches that address's override if present. */
 void rt_call(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address);
+/* The same for an override the guest jumped to, whose original body ends by
+ * jumping on to `stop`: run it up to there. Such an override has no return on the
+ * stack, so a self rt_call from it is refused. */
+void rt_call_until(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t stop);
 /* A tail-entered observer that has finished its native capture resumes the
  * original guest instruction in the outer interpreter run. */
 void rt_continue_original(M68KCtx *ctx, BenefactorImageIdentity image);
@@ -106,18 +110,26 @@ void rt_exit_to_host(M68KCtx *ctx);
 /* Transitional host seams awaiting the adapter implementation. They are
  * declarations only; no gameplay target is built until shared/amigaport owns
  * their implementation. */
-void rt_reset_callstack(void);
 int rt_init(const char *binary_path, uint32_t load_addr, uint32_t stack_top);
 void rt_fini(void);
-void rt_resume(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address);
 int rt_has_guest_code(BenefactorImageIdentity image, uint32_t address);
-int rt_is_resume_point(const M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address);
 
-/* The snapshot is an opaque serialization of amigaport::CpuState. It keeps
- * save files from introducing a second CPU model in this title. */
-size_t rt_state_blob_size(void);
-int rt_state_blob_save(void *destination, size_t capacity);
-int rt_state_blob_load(const void *source, size_t size);
+/* Everything of the runtime a saved state needs besides g_mem: the CPU, the
+ * guest clock and which image is running. Loading puts that image in force. */
+size_t rt_state_size(void);
+void rt_state_save(void *destination);
+void rt_state_load(M68KCtx *ctx, const void *source);
+
+/* The native overrides the calling thread is inside, and how many of them wait
+ * for a guest call that can still return. At a frame wait with none waiting, the
+ * guest's CPU and memory are the whole of where the game is. */
+int rt_native_depth(void);
+int rt_host_calls_waiting(void);
+
+/* Run the guest from an address; 0 if the run was abandoned. */
+int rt_run(M68KCtx *ctx, BenefactorImageIdentity image, uint32_t address);
+/* Unwind the calling thread out of its rt_run, native overrides included. */
+void rt_abandon_run(void);
 
 #define BENEFACTOR_GUEST_MEMORY_SIZE (8u * 1024u * 1024u)
 #define RT_MEM_SIZE BENEFACTOR_GUEST_MEMORY_SIZE

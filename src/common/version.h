@@ -6,6 +6,9 @@
  * placeholder: pc_version() would then lie about which build is running. */
 #pragma once
 
+/* Names the user-data directory on every platform. */
+#define BENEFACTOR_APP_NAME "benefactor"
+
 #ifdef __cplusplus
 extern "C" {
 #endif

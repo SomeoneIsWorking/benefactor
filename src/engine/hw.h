@@ -218,6 +218,12 @@ void hw_vblank_wait(void);
 /* The two halves of that wait, for guest code that polls VPOSR bit 8 itself:
  * _below waits for the beam to come down past line 256, _above for it to wrap
  * back. See src/port/wait_idiom.h for why this port recognises those loops. */
+/* As the game thread is started: 1 on a restored state. hw_wait_resumed is 1
+ * until the re-entered wait returns, for a native body that waits in a loop. */
+void hw_resume_past_wait(int resumed);
+int hw_wait_resumed(void);
+void hw_beam_state_parts(void);
+void hw_audio_state_parts(void);
 void hw_beam_wait_below(void);
 void hw_beam_wait_above(void);
 void hw_beam_wait_scanline(uint8_t line);

@@ -8,10 +8,12 @@
  *
  *   FAST-FORWARD (two right-pointing triangles + bar)  — while the PI_FFWD
  *     binding is held (hw_ffwd_active).
+ *   REWIND (the same, mirrored)                        — while rewinding.
  *   CAMERA (body + lens + viewfinder bump)             — while the free cam
  *     is active (pc_freecam_active).
  */
 #include "engine/hw.h" /* g_hw_perf / g_hw_perf_overlay (F3 profiler) */
+#include "port/save_states.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -36,7 +38,7 @@ extern void hw_overlay_rect(int x, int y, int w, int h); /* scene-present re-ass
  * hw_overlay_rect() and the per-sprite scene present re-asserts those regions
  * on top, so fast-forward / free cam keep the Hardware renderer running. */
 int pc_hud_icons_active(void) {
-    return hw_ffwd_active() || pc_freecam_active() || g_hw_perf_overlay;
+    return pc_rewinding() || hw_ffwd_active() || pc_freecam_active() || g_hw_perf_overlay;
 }
 
 /* ── Shape coverage tests (icon-local px) ──────────────────────────────────── */
@@ -57,6 +59,10 @@ static int ff_shape(int x, int y) {
         return 1; /* end bar */
     }
     return 0;
+}
+
+static int rewind_shape(int x, int y) {
+    return ff_shape(ICON_W - 1 - x, y);
 }
 
 /* Camera: viewfinder bump on top, rounded body, lens ring. */
@@ -127,6 +133,11 @@ void pc_hud_icons_overlay(uint32_t *fb) {
     }
     int ow = pc_overlay_w(), oh = pc_overlay_h();
     int x = ICON_X;
+    if (pc_rewinding()) {
+        draw_icon(fb, ow, oh, x, ICON_Y, rewind_shape, 0);
+        hw_overlay_rect(x - 1, ICON_Y - 1, ICON_W + 2, ICON_H + 2);
+        x += ICON_W + ICON_GAP;
+    }
     if (hw_ffwd_active()) {
         draw_icon(fb, ow, oh, x, ICON_Y, ff_shape, 0);
         hw_overlay_rect(x - 1, ICON_Y - 1, ICON_W + 2, ICON_H + 2); /* incl. outline */

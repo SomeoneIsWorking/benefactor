@@ -1,4 +1,5 @@
 /* src/port/overrides/boot.c — Boot-time animation overrides (native PC C, no M68K emulation) */
+#include "common/state_parts.h"
 #include "engine/disk_boot.h"
 #include "engine/gameplay_handoff.h" /* $150 loader-body low-memory init */
 #include "engine/hw.h"
@@ -74,7 +75,8 @@ static void anim_step_colors(uint32_t src, uint32_t dst, int16_t stride, int16_t
  * ───────────────────────────────────────────────────────────────────────────── */
 /* Runs on the game thread, so the per-pass vblank wait is a plain BLOCKING
  * hw_vblank_wait() — it blocks the game thread one frame and the host releases
- * it, exactly like the original retail-image hold loops. No continuation state needed. */
+ * it, exactly like the original retail-image hold loops. Its place in the ramp is in
+ * g_state, so a saved state resumes it. */
 void native_boot_anim_iterator(M68KCtx *ctx) {
     uint32_t a4 = ctx->A[4];
     uint16_t outer = r16(a4);
@@ -91,11 +93,16 @@ void native_boot_anim_iterator(M68KCtx *ctx) {
      * gone — so the tail of this function reports asked-for against paid. */
     const uint32_t frame_before = pc_game_frame_num();
 
-    for (uint16_t pass = 0; pass < outer; pass++) {
+    if (!hw_wait_resumed()) {
+        g_state.fade_pass = 0;
+        g_state.fade_frame = 0;
+    }
+    for (; g_state.fade_pass < outer; g_state.fade_pass++) {
         /* $74B2-$74C2: wait (delay+1) vblank frames before stepping the palette. */
-        for (uint16_t wv = 0; wv <= delay; wv++) {
+        for (; g_state.fade_frame <= delay; g_state.fade_frame++) {
             hw_vblank_wait();
         }
+        g_state.fade_frame = 0;
 
         uint32_t a3 = a4 + 2; /* skip delay word -> first entry */
         for (int guard = 0; guard < 500; guard++) {
@@ -238,7 +245,7 @@ void native_level_decrunch(M68KCtx *ctx) {
         (void)rt_return_from_native(ctx);
         return;
     }
-    rt_call(ctx, ctx->image, 0x00577E96u);
+    rt_continue_original(ctx, ctx->image);
 }
 
 /* Native port of the title-bank glyph blitter at $0049B6 — the routine
@@ -381,14 +388,19 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
 
         g_level_select_visible = 1;
 
+        if (!hw_wait_resumed()) {
+            g_state.picker_open = 0;
+            memset(g_state.picker_held, 0, sizeof g_state.picker_held);
+        }
         /* Wait for the entry fire press to release. */
-        while (hw_get_fire()) {
+        while (!g_state.picker_open && hw_get_fire()) {
             hw_vblank_wait();
         }
+        g_state.picker_open = 1;
 
         /* World/level geometry comes from the SSoT accessors in pc.h
          * (pc_levels_in_world / pc_world_first_level) — never re-hardcode. */
-        int prev_u = 0, prev_d = 0, prev_l = 0, prev_r = 0;
+        uint8_t *held = g_state.picker_held;
         int cancelled = 0;
         for (;;) {
             hw_vblank_wait();
@@ -420,10 +432,10 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
              * LOCKED targets refuse (pc_profile_try_select): the cursor can
              * only reach completed levels + the next one (or anything with
              * the unlock_all_levels knob on). */
-            if (u && !prev_u && liw > 0) {
+            if (u && !held[0] && liw > 0) {
                 pc_profile_try_select(pc_world_first_level(world) + (liw - 1));
             }
-            if (d && !prev_d && liw < liw_max) {
+            if (d && !held[1] && liw < liw_max) {
                 pc_profile_try_select(pc_world_first_level(world) + (liw + 1));
             }
 
@@ -436,14 +448,14 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
              * UNDERWORLD (world 0) lands on the extras, per their billing
              * as the "before Underworld" bonus shelf. */
             int nw = pc_num_worlds_ui();
-            if (lt && !prev_l) {
+            if (lt && !held[2]) {
                 for (int k = 1; k < nw; k++) {
                     if (pc_profile_try_select(pc_world_first_level((world + nw - k) % nw))) {
                         break;
                     }
                 }
             }
-            if (rt && !prev_r) {
+            if (rt && !held[3]) {
                 for (int k = 1; k < nw; k++) {
                     if (pc_profile_try_select(pc_world_first_level((world + k) % nw))) {
                         break;
@@ -451,15 +463,17 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
                 }
             }
 
-            prev_u = u;
-            prev_d = d;
-            prev_l = lt;
-            prev_r = rt;
+            held[0] = (uint8_t)u;
+            held[1] = (uint8_t)d;
+            held[2] = (uint8_t)lt;
+            held[3] = (uint8_t)rt;
             if (f) {
                 break;
             }
         }
         g_level_select_visible = 0;
+        /* The level shown, which after a fresh start nobody has set yet. */
+        pc_set_start_level(pc_get_start_level());
         if (cancelled) { /* back to the menu, no level start.
                           * $39D0 is NOT a jsr'd function — it's
                           * a branch target inside the menu loop;
@@ -584,7 +598,7 @@ void native_menu_setup(M68KCtx *ctx) {
      * ($3700 hook) — the engine renders the menu on page 1 only (GLYPH_LOG:
      * every item draw targets $4xxxx; page 2 is the pwfield restore source). */
 
-    rt_call(ctx, ctx->image, 0x00003872u);
+    rt_continue_original(ctx, ctx->image);
 }
 
 /* $3700 — menu-art unpacker post-hook: page 1 ($49000) is unpacked from the
@@ -807,4 +821,12 @@ void native_overlay_loader_reloc(M68KCtx *ctx) {
      * restarts the game thread on the gameplay image. Unwind this run
      * deliberately rather than leaving the boundary unspoken. */
     rt_exit_to_host(ctx);
+}
+
+void boot_state_parts(void) {
+    STATE_PART(s_menu_page_base);
+    STATE_PART(g_pc_menu_visible);
+    STATE_PART(g_menu_continue_x);
+    STATE_PART(g_menu_continue_y);
+    STATE_PART(g_level_select_visible);
 }

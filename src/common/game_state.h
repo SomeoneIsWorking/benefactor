@@ -68,6 +68,11 @@ typedef struct GameState {
     int enter_title;
     uint32_t gameplay_entry;
     int pc_start_level;
+
+    /* ── Where a native body that waits many frames has got to ───────────── */
+    uint16_t fade_pass, fade_frame; /* $74AA palette ramp */
+    int picker_open;                /* LEVEL SELECT is past the press that opened it */
+    uint8_t picker_held[4];         /* up, down, left, right last frame */
 } GameState;
 
 extern GameState g_state;

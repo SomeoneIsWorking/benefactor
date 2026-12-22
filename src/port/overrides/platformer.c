@@ -52,6 +52,7 @@
  *
  * All overrides are registered unconditionally and are pure passthroughs when
  * the knob is off (vanilla stays byte-identical). */
+#include "common/state_parts.h"
 #include "port/config.h"
 #include "port/port_internal.h"
 #include <strings.h>
@@ -670,4 +671,22 @@ void native_pf_collision(M68KCtx *ctx) {
     }
 
     MW32(ctx->A[5] + 0xF70u, ST_HOP);
+}
+
+void platformer_state_parts(void) {
+    STATE_PART(s_vx);
+    STATE_PART(s_vy);
+    STATE_PART(s_steer);
+    STATE_PART(s_fly);
+    STATE_PART(s_track);
+    STATE_PART(s_cut_done);
+    STATE_PART(s_y_acc);
+    STATE_PART(s_x_acc);
+    STATE_PART(s_d5);
+    STATE_PART(s_roll);
+    STATE_PART(s_air_frames);
+    STATE_PART(s_fire_jump);
+    STATE_PART(s_jump_prev);
+    STATE_PART(s_x_expect);
+    STATE_PART(s_x_expect_valid);
 }

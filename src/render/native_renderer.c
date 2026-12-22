@@ -392,6 +392,11 @@ static void native_fx_publish(int ow, int oh, int pf_top, int pf_bot, int light_
     s_fx.flags = native_fx_flags();
 }
 
+void native_render_state_restored(void) {
+    s_snap_count = 0; /* the delayed copies are of the game that was replaced */
+    scene_motion_cut();
+}
+
 void native_render_frame(void) {
     s_fx.valid = 0; /* re-published below iff this frame finds a gameplay playfield */
 
