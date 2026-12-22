@@ -6,6 +6,7 @@
 #include "common/log.h"
 #include "render/present_backend.h"
 #include "render/scene_sdl.h"
+#include "render/window_probe.h"
 #include <string.h>
 
 static SDL_Window *s_window = NULL;
@@ -110,35 +111,93 @@ static void sdl_present(const uint32_t *argb, int w, int h) {
     sdl_clear_frame();
     SDL_RenderTexture(s_renderer, s_texture, NULL, NULL);
     sdl_draw_overlay(w, h);
+    window_probe_before_present(s_renderer, s_window);
     SDL_RenderPresent(s_renderer);
 }
 
-/* P4 — windowed PER-SPRITE present: draw the BenRen draw list straight to the
- * window (base rows + camera-projected world quads + banner) instead of
- * blitting the composed surface. Verified byte-identical to the composed
- * surface via scene_sdl_window_selftest (harness `scenewin`). */
+/* The scene is drawn into an off-screen canvas at a WHOLE multiple of the content
+ * size, and that one picture is scaled to the window. Drawn straight to the
+ * window at a fractional scale, a tile edge can land exactly on a pixel centre;
+ * some drivers then sample one row past the tile, into its atlas neighbour, and
+ * every tile on that edge does it at once: a line of stray pixels across the
+ * screen (docs/issues/0039). At a whole multiple no edge meets a pixel centre. */
+#define CANVAS_MAX_SCALE 8
+static SDL_Texture *s_canvas = NULL;
+static int s_canvas_w = 0, s_canvas_h = 0, s_canvas_scale = 0;
+
+static void sdl_canvas_free(void) {
+    if (s_canvas) {
+        SDL_DestroyTexture(s_canvas);
+    }
+    s_canvas = NULL;
+}
+
+/* The smallest whole scale that is no coarser than the window. */
+static int sdl_canvas_scale(int w, int h) {
+    int out_w = 0, out_h = 0;
+    SDL_GetRenderOutputSize(s_renderer, &out_w, &out_h);
+    int scale = 1;
+    while (scale < CANVAS_MAX_SCALE && w * scale < out_w && h * scale < out_h) {
+        scale++;
+    }
+    const Sint64 largest = SDL_GetNumberProperty(SDL_GetRendererProperties(s_renderer),
+                                                 SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
+    while (scale > 1 && largest > 0 && (w * scale > largest || h * scale > largest)) {
+        scale--;
+    }
+    return scale;
+}
+
+static int sdl_canvas_ensure(int w, int h) {
+    const int scale = sdl_canvas_scale(w, h);
+    if (s_canvas && s_canvas_w == w && s_canvas_h == h && s_canvas_scale == scale) {
+        return 0;
+    }
+    sdl_canvas_free();
+    s_canvas = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET,
+                                 w * scale, h * scale);
+    if (!s_canvas) {
+        return -1;
+    }
+    SDL_SetTextureBlendMode(s_canvas, SDL_BLENDMODE_NONE);
+    s_canvas_w = w;
+    s_canvas_h = h;
+    s_canvas_scale = scale;
+    return 0;
+}
+
+/* P4 — windowed PER-SPRITE present: draw the BenRen draw list (base rows +
+ * camera-projected world quads + banner) instead of blitting the composed
+ * surface. Verified byte-identical to the composed surface via
+ * scene_sdl_window_selftest (harness `scenewin`). */
 static void sdl_present_scene(const Scene *s, int y_lo, int y_hi, const uint32_t *base, int w,
                               int h, const PresentRect *rects, int nrects) {
     if (sdl_ensure_content(w, h) != 0) {
         return;
     }
-    sdl_clear_frame();
-    if (scene_draw_sdl_window(s_renderer, s, y_lo, y_hi, base, w, h, &s_scene_cache) != 0) {
+    int drawn = 0;
+    if (sdl_canvas_ensure(w, h) == 0 && SDL_SetRenderTarget(s_renderer, s_canvas)) {
+        SDL_SetRenderScale(s_renderer, (float)s_canvas_scale, (float)s_canvas_scale);
+        drawn = scene_draw_sdl_window(s_renderer, s, y_lo, y_hi, base, w, h, &s_scene_cache) == 0;
+        /* PC overlay rects (HUD icons / profiler): re-assert those regions of the
+         * composed surface, which the cache's base texture holds, over the scene. */
+        for (int i = 0; drawn && i < nrects; i++) {
+            SDL_FRect rect = {(float)rects[i].x, (float)rects[i].y, (float)rects[i].w,
+                              (float)rects[i].h};
+            SDL_RenderTexture(s_renderer, s_scene_cache.base, &rect, &rect);
+        }
+        SDL_SetRenderTarget(s_renderer, NULL);
+    }
+    if (!drawn) {
         /* SDL failure mid-frame: fall back to the plain blit so the user
          * still sees the (identical) composed frame. */
         sdl_present(base, w, h);
         return;
     }
-    /* PC overlay rects (HUD icons / profiler): re-assert those composed-surface
-     * regions on top of the scene. The cache's base texture already holds the
-     * full composed frame rows it was updated with; update + copy just the rects. */
-    for (int i = 0; i < nrects && s_scene_cache.base; i++) {
-        SDL_Rect rc = {rects[i].x, rects[i].y, rects[i].w, rects[i].h};
-        SDL_UpdateTexture(s_scene_cache.base, &rc, base + (size_t)rc.y * w + rc.x, w * 4);
-        SDL_FRect frc = {(float)rc.x, (float)rc.y, (float)rc.w, (float)rc.h};
-        SDL_RenderTexture(s_renderer, s_scene_cache.base, &frc, &frc);
-    }
+    sdl_clear_frame();
+    SDL_RenderTexture(s_renderer, s_canvas, NULL, NULL);
     sdl_draw_overlay(w, h);
+    window_probe_before_present(s_renderer, s_window);
     SDL_RenderPresent(s_renderer);
 }
 
@@ -148,6 +207,7 @@ static SDL_Window *sdl_window(void) {
 
 static void sdl_shutdown(void) {
     scene_sdl_cache_free(&s_scene_cache);
+    sdl_canvas_free();
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
     }

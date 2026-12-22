@@ -247,20 +247,14 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
     }
 
     /* Base layer: the rows the scene does NOT own (top border + HUD) come from
-     * the composed output surface unchanged — rect-update just those bands. */
-    if (y_lo > 0) {
-        SDL_Rect rr = {0, 0, ow, y_lo};
-        SDL_FRect frr = scene_frect(rr);
-        if (!SDL_UpdateTexture(cache->base, &rr, base, ow * 4) ||
-            !SDL_RenderTexture(r, cache->base, &frr, &frr)) {
-            rc = -1;
-        }
+     * the composed output surface unchanged. */
+    if (!SDL_UpdateTexture(cache->base, NULL, base, ow * 4)) {
+        rc = -1;
     }
-    if (y_hi < oh) {
-        SDL_Rect rr = {0, y_hi, ow, oh - y_hi};
-        SDL_FRect frr = scene_frect(rr);
-        if (!SDL_UpdateTexture(cache->base, &rr, base + (size_t)y_hi * ow, ow * 4) ||
-            !SDL_RenderTexture(r, cache->base, &frr, &frr)) {
+    const SDL_Rect bands[] = {{0, 0, ow, y_lo}, {0, y_hi, ow, oh - y_hi}};
+    for (int i = 0; i < 2; i++) {
+        SDL_FRect band = scene_frect(bands[i]);
+        if (bands[i].h > 0 && !SDL_RenderTexture(r, cache->base, &band, &band)) {
             rc = -1;
         }
     }

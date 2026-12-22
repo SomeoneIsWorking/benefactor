@@ -31,6 +31,7 @@ extern "C" {
 #include "port/pause_menu_view.h"
 #include "port/port.h"
 #include "port/update_check.h"
+#include "render/window_probe.h"
 #include "runtime/guest_runtime.h"
 }
 
@@ -480,6 +481,22 @@ Response route_framebuffer(bool as_ppm) {
     return Response::binary(200, "OK", "image/x-portable-pixmap", body);
 }
 
+/* The window as the player sees it, at its own resolution; ?w=&h= resizes it. */
+Response route_window(const Request &request) {
+    if (has(request, "w") && has(request, "h")) {
+        window_probe_resize(number(request, "w"), number(request, "h"));
+        return Response::json(200, "OK", "{\"ok\":true}\n");
+    }
+    const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> frame(window_probe_capture(),
+                                                                            &SDL_DestroySurface);
+    if (!frame) {
+        return Response::text(503, "Unavailable", "no window presented a frame\n");
+    }
+    std::string body = formatted("P6\n%d %d\n255\n", frame->w, frame->h);
+    body.append(static_cast<const char *>(frame->pixels), (std::size_t)frame->w * frame->h * 3);
+    return Response::binary(200, "OK", "image/x-portable-pixmap", body);
+}
+
 /* The page a person plays in: the live screen, the buttons, and the frame
  * counter. It only calls the routes above, so anything it can do a script can
  * do too. */
@@ -634,6 +651,9 @@ Response dispatch(const Request &request) {
     }
     if (path == "/fb.ppm") {
         return route_framebuffer(true);
+    }
+    if (path == "/window.ppm" || path == "/window") {
+        return route_window(request);
     }
     if (path == "/fb.bin") {
         return route_framebuffer(false);

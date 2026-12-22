@@ -277,6 +277,7 @@ set(BENEFACTOR_SOURCES
     src/render/present_sdl.c
     src/render/scene.c
     src/render/scene_sdl.c
+    src/render/window_probe.c
     src/runtime/guest_call_policy.cpp
     src/runtime/guest_runtime.cpp)
 

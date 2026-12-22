@@ -210,7 +210,8 @@ resolved paths and aligns them to the pins.
 - Endpoints: `/` (interactive page), `/state`, `/cpu`, `/mem`, `/poke`, `/hold`,
   `/press?fire=1&frames=4`, `/key?name=escape`, `/pause`, `/resume`,
   `/step?frames=N`, `/fb.ppm`, `/trace`, `/recent`, `/save`, `/load`, `/menu`,
-  `/pacing`, `/break?at=3732`, `/breaks`, `/update?tag=…|error=…`.
+  `/pacing`, `/break?at=3732`, `/breaks`, `/update?tag=…|error=…`,
+  `/window.ppm`, `/window?w=1250&h=705`.
 - `/press` and `/hold` move the emulated joystick (what the engine reads);
   `/key` delivers a key as the window would, the only way to reach ESC on the
   level picker and the save/load keys. Neither moves the title menu's option
@@ -226,7 +227,8 @@ resolved paths and aligns them to the pins.
 - `/menu` toggles the pause menu and returns page, cursor and every row's label
   and value; `/menu?show=1` reads without toggling;
   `/menu?nav=up|down|left|right|select|back` walks it. `/fb.ppm` is the
-  composed output with host overlays, not the guest's 4:3 render.
+  composed output with host overlays, not the guest's 4:3 render; it is taken
+  before the window is drawn. `/window.ppm` is what the window itself holds.
 - `/break?at=3732` stops before that guest instruction; the hold stays in the
   game thread. `/state` reports `script_paused:1` and a frozen `frame`, and the
   log says `breakpoint $XXXXXX reached ... holding`. Clearing breakpoints does
