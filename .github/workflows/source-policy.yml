@@ -43,7 +43,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 42f200d9615a2ffcb9607bb5c35c6dd6777e9f82
+          ref: 0919c9279f4804245e3784c7ebcf167fb0edcbc8
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out the shared harness the verifier gates on
