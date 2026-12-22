@@ -115,7 +115,8 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
 - `version.txt` is the single version. CMake, the Android package, and
   `tools/publish_release.py` all read it.
 - Releases need no permission (the user, 2026-12-22): when a milestone's checks
-  pass, bump `version.txt`, tag, check the packages, deploy the web copy, report.
+  pass, run `tools.release cut`, then `check`, then `web` with the new version
+  (`uv run --frozen python -m tools.release ...`), and report. Never tag by hand.
 - Release check: `src/port/update_check.*` owns what an answer means (a check
   that could not run is never "up to date"); each host fetches through
   `platform_update_check_begin` with its own client: libcurl, WinHTTP, the

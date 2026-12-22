@@ -30,8 +30,11 @@ are refused, settings written beforehand are read, and settings, saved state and
 launcher's folder with nothing of ours in the home directory. Without the launcher nothing changed. The profile
 passes the launcher's schema.
 
+The v0.6.5 packages carry the profile, but that build used the launcher's folder itself where the profile says
+its `benefactor` subfolder, so it ignored the launcher's settings: it was built with an older `lucent` than the one
+tested here. Fixed in v0.6.7, and `tools.release check` now tries it on every release.
+
 ## Left
 
-- Show it on the packages of the release that first carries it.
 - Not tried in RecompLauncher itself, nor on Windows or a Mac.
 - A tarball beside the AppImage, and a build for glibc 2.35 (now 2.38), would reach older systems.

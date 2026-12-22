@@ -1,11 +1,11 @@
 ---
 id: 33
 title: The Pages live-route check is re-derived by hand at every release
-status: open
+status: resolved
 symptom: Each release re-runs: fetch the CI artifact, import it, curl publication.json, hash every served file, and load the page with WebLua. The page opens a native picker with no <input type=file>, so the setup screen can be reached headlessly but not completed.
 tags: verification,release,pages
 created: 2026-09-14
-updated: 2026-09-14
+updated: 2026-12-22
 ---
 
 ## What is known
@@ -33,7 +33,6 @@ that passes without touching the route.
 
 ## Resolution
 
-Not started. A project tool should own it: compare the deployed files against a
-named CI artifact by hash, assert `publication.json` agrees, and drive the route
-with WebLua when a browser is available — reporting the setup-screen boundary
-explicitly instead of skipping it silently.
+2026-12-22: `python -m tools.release web VERSION` imports the artifact, runs the site's own checks, pushes, and
+waits until every live file matches the artifact by hash and `publication.json` names the tag's commit. It does not
+open the page in a browser; past the setup screen a person has to choose the disks.

@@ -1,0 +1,257 @@
+"""Make a release: hold it to the checks, tag it, check its packages, put it on the web.
+
+    python -m tools.release cut 0.6.7     # checks, version.txt, commit, push, tag
+    python -m tools.release check 0.6.7   # waits for the packages, then tries them
+    python -m tools.release web 0.6.7     # browser copy and links in the sibling pages repository
+
+`cut` is the only way a tag is made, so no release exists that skipped the checks.
+`check` plays the finished AppImage; nothing here runs the Windows, macOS or Android
+package on a device.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from tools.pinned_revisions import require_pinned_revisions
+from tools.product_version import VERSION_FILE, VERSION_PATTERN, read_version, version_code
+from tools.release_common import LAUNCHER_PROFILE, ROOT, refuse, replace_directory, run
+from tools.shared_checkouts import trees_off_their_pins
+
+PREFIX = "release"
+REPOSITORY = "SomeoneIsWorking/benefactor"
+WORKFLOW = "release.yml"
+PAGES = ROOT.parent / "pages"
+LIVE = "https://someoneisworking.github.io/benefactor/"
+APPIMAGE = "Benefactor-x86_64.AppImage"
+SOAK_RUNS = 12
+
+
+def output(*command: str, cwd: Path = ROOT) -> str:
+    return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+def digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def play(folder: Path, exe: Path | None = None) -> None:
+    command = [sys.executable, "-m", "tools.play_soak", "--runs", str(SOAK_RUNS), "--jobs", "3"]
+    if exe is not None:
+        command += ["--exe", str(exe)]
+    run(PREFIX, [*command, "--out", str(folder)])
+
+
+def cut(version: str, trailer: str) -> None:
+    if version_code(version) <= version_code(read_version()):
+        refuse(PREFIX, f"{version} is not newer than {read_version()}")
+    if output("git", "status", "--porcelain", "--untracked-files=no").strip():
+        refuse(PREFIX, "commit or put away the changes in the checkout first")
+    if output("git", "branch", "--show-current").strip() != "main":
+        refuse(PREFIX, "releases are cut from main")
+    run(PREFIX, ["git", "fetch", "--quiet", "origin", "main"])
+    if output("git", "rev-list", "HEAD..origin/main").strip():
+        refuse(PREFIX, "origin/main has commits this checkout lacks")
+    off = trees_off_their_pins()
+    if off:
+        refuse(
+            PREFIX,
+            "the checks here would run on other shared code than the release is built from: "
+            + ", ".join(off)
+            + "; move the pins in .github/workflows, or the checkouts",
+        )
+    require_pinned_revisions()
+    run(PREFIX, ["cmake", "--build", "build/run", "-j3"])
+    run(PREFIX, [sys.executable, "-m", "tools.verify"])
+    play(ROOT / "build/play-soak")
+
+    VERSION_FILE.write_text(version + "\n", encoding="utf-8")
+    message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
+    run(PREFIX, ["git", "commit", "--quiet", *message, "--", str(VERSION_FILE)])
+    run(PREFIX, ["git", "push", "--quiet", "origin", "main"])
+    run(PREFIX, ["git", "tag", f"v{version}"])
+    run(PREFIX, ["git", "push", "--quiet", "origin", f"v{version}"])
+
+
+def finished_run(version: str) -> int:
+    """The tag's workflow run, once it has ended well."""
+    while True:
+        listed = json.loads(
+            output(
+                *("gh", "run", "list", "--repo", REPOSITORY, "--workflow", WORKFLOW),
+                *("--branch", f"v{version}", "--limit", "1"),
+                *("--json", "databaseId,status,conclusion"),
+            )
+        )
+        if listed and listed[0]["status"] == "completed":
+            if listed[0]["conclusion"] != "success":
+                refuse(PREFIX, f"run {listed[0]['databaseId']} ended: {listed[0]['conclusion']}")
+            return listed[0]["databaseId"]
+        time.sleep(20)
+
+
+def check_sums(folder: Path) -> None:
+    listed = dict(
+        reversed(line.split(maxsplit=1))
+        for line in (folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    )
+    present = {path.name for path in folder.iterdir() if path.name != "SHA256SUMS"}
+    if {name.lstrip("*") for name in listed} != present:
+        refuse(PREFIX, f"SHA256SUMS lists {sorted(listed)}, the release has {sorted(present)}")
+    for name, expected in listed.items():
+        if digest((folder / name.lstrip("*")).read_bytes()) != expected:
+            refuse(PREFIX, f"{name} does not match SHA256SUMS")
+
+
+def check_launcher(program: Path, folder: Path) -> None:
+    """RecompLauncher writes the settings where the profile says; the game must read them there."""
+    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
+    data = folder / "launcher"
+    settings = Path(profile["config"][0]["file"][0]["path"].replace("{data}", str(data)))
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{\n  "skip_intro": true\n}\n', encoding="utf-8")
+    environment = {key: value for key, value in os.environ.items() if key != "BENEFACTOR_CONFIG"}
+    environment |= {"RECOMPLAUNCHER": "1", "RECOMPLAUNCHER_DATA": str(data)}
+    environment |= {"RECOMPLAUNCHER_MODE": "desktop", "SDL_AUDIO_DRIVER": "dummy"}
+    disks = [f"--disk{number}={ROOT / f'Disk.{number}'}" for number in (1, 2, 3)]
+    log = folder / "launcher.log"
+    with log.open("w") as handle:
+        game = subprocess.Popen(
+            [str(program), *disks, "--hidden"], env=environment, stdout=handle, stderr=handle
+        )
+        try:
+            for _ in range(100):
+                if f"loaded {settings}" in log.read_text(encoding="utf-8", errors="replace"):
+                    return
+                time.sleep(0.2)
+        finally:
+            game.terminate()
+            game.wait(timeout=10)
+    refuse(PREFIX, f"the game did not read {settings}; see {log}")
+
+
+def check(version: str) -> None:
+    finished_run(version)
+    folder = ROOT / "build/release-check" / version
+    replace_directory(folder)
+    packages = folder / "packages"
+    run(
+        PREFIX,
+        ["gh", "release", "download", f"v{version}", "--repo", REPOSITORY, "--dir", str(packages)],
+    )
+    check_sums(packages)
+    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
+    for package in sorted(packages.glob("*.zip")):
+        with zipfile.ZipFile(package) as archive:
+            if archive.testzip() or json.loads(archive.read(LAUNCHER_PROFILE.name)) != profile:
+                refuse(PREFIX, f"{package.name} is damaged or carries another launcher profile")
+    appimage = packages / APPIMAGE
+    appimage.chmod(0o755)
+    subprocess.run(
+        [str(appimage), "--appimage-extract"], cwd=folder, check=True, stdout=subprocess.DEVNULL
+    )
+    unpacked = folder / "squashfs-root"
+    if json.loads((unpacked / LAUNCHER_PROFILE.name).read_bytes()) != profile:
+        refuse(PREFIX, "the AppImage carries another launcher profile")
+    check_launcher(unpacked / "AppRun", folder)
+    play(folder / "play", unpacked / "AppRun")
+    print(f"release: v{version}: packages match their sums and the AppImage plays")
+
+
+def live_matches(folder: Path, commit: str) -> bool:
+    """Whether the public page serves exactly these files, said to come from this commit."""
+
+    def fetch(name: str) -> bytes:
+        address = f"{LIVE}{name}?{commit}{time.time_ns()}"
+        with urllib.request.urlopen(address, timeout=30) as response:  # noqa: S310
+            return response.read()
+
+    try:
+        if json.loads(fetch("publication.json"))["sourceCommit"] != commit:
+            return False
+        return all(
+            digest(fetch(path.name)) == digest(path.read_bytes()) for path in folder.iterdir()
+        )
+    except OSError:
+        return False
+
+
+def relink(text: str, version: str) -> tuple[str, int]:
+    """The site's project list with our release entry naming `version`, and how many there were."""
+    release = rf"https://github\.com/{re.escape(REPOSITORY)}/releases/tag/"
+    entry = re.compile(rf'(label: ")v[\d.]+("[^{{}}]*url: "{release})v[\d.]+(")')
+    return entry.subn(rf"\g<1>v{version}\g<2>v{version}\g<3>", text)
+
+
+def web(version: str, trailer: str) -> None:
+    run_id = finished_run(version)
+    commit = output("git", "rev-list", "-n1", f"v{version}").strip()
+    folder = ROOT / "build/release-check" / f"{version}-web"
+    replace_directory(folder)
+    run(
+        PREFIX,
+        ["gh", "run", "download", str(run_id), "--repo", REPOSITORY]
+        + ["--name", "Benefactor-wasm", "--dir", str(folder)],
+    )
+    if output("git", "status", "--porcelain", "--", "public/benefactor", "src/data", cwd=PAGES):
+        refuse(PREFIX, "the pages repository has unfinished changes to these files")
+    run(PREFIX, ["git", "pull", "--quiet", "--rebase", "--autostash"], cwd=PAGES)
+    run(
+        PREFIX,
+        ["python3", "tools/import_wasm_release.py", "--slug", "benefactor"]
+        + ["--artifact", str(folder), "--source-repo", REPOSITORY]
+        + ["--source-sha", commit, "--run-id", str(run_id)],
+        cwd=PAGES,
+    )
+    projects = PAGES / "src/data/projects.ts"
+    text = projects.read_text(encoding="utf-8")
+    text, changed = relink(text, version)
+    if changed != 1:
+        refuse(PREFIX, f"expected one release link in {projects}, found {changed}")
+    projects.write_text(text, encoding="utf-8")
+    for command in (["npm", "run", "-s", "lint"], ["npm", "run", "-s", "build"]):
+        run(PREFIX, command, cwd=PAGES)
+    run(PREFIX, ["python3", "-m", "unittest", "discover", "-s", "tests"], cwd=PAGES)
+    message = ["-m", f"Benefactor v{version} (browser build and links)"]
+    message += ["-m", trailer] if trailer else []
+    run(PREFIX, ["git", "add", "public/benefactor", "src/data"], cwd=PAGES)
+    run(PREFIX, ["git", "commit", "--quiet", *message], cwd=PAGES)
+    run(PREFIX, ["git", "push", "--quiet"], cwd=PAGES)
+    for _ in range(40):
+        if live_matches(folder, commit):
+            print(f"release: {LIVE} serves v{version}")
+            return
+        time.sleep(15)
+    refuse(PREFIX, f"{LIVE} still does not serve v{version}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("step", choices=("cut", "check", "web"))
+    parser.add_argument("version")
+    parser.add_argument("--trailer", default="", help="last paragraph of the commit messages")
+    options = parser.parse_args(argv)
+    if VERSION_PATTERN.fullmatch(options.version) is None:
+        parser.error("the version is MAJOR.MINOR.PATCH")
+    os.environ.setdefault("BENEFACTOR_UPDATE_CHECK", "false")
+    if options.step == "cut":
+        cut(options.version, options.trailer)
+    elif options.step == "check":
+        check(options.version)
+    else:
+        web(options.version, options.trailer)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

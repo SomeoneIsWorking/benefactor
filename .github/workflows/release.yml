@@ -57,7 +57,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: bfce152bb648ee6bc0fc189027ad38a343a772d8
+          ref: f6424e17190d7ae50591fc44fa9a77f7e6b51ffb
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -65,7 +65,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 70474ea3f4f2732f3f0bf6d951c2d88f681ebe94
+          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -148,7 +148,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: bfce152bb648ee6bc0fc189027ad38a343a772d8
+          ref: f6424e17190d7ae50591fc44fa9a77f7e6b51ffb
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -156,7 +156,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 70474ea3f4f2732f3f0bf6d951c2d88f681ebe94
+          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -226,7 +226,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: bfce152bb648ee6bc0fc189027ad38a343a772d8
+          ref: f6424e17190d7ae50591fc44fa9a77f7e6b51ffb
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -234,7 +234,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 70474ea3f4f2732f3f0bf6d951c2d88f681ebe94
+          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -331,7 +331,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: bfce152bb648ee6bc0fc189027ad38a343a772d8
+          ref: f6424e17190d7ae50591fc44fa9a77f7e6b51ffb
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared touch controls
@@ -355,7 +355,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 70474ea3f4f2732f3f0bf6d951c2d88f681ebe94
+          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -424,7 +424,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/lucent
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: bfce152bb648ee6bc0fc189027ad38a343a772d8
+          ref: f6424e17190d7ae50591fc44fa9a77f7e6b51ffb
           path: dependencies/lucent
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -432,7 +432,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 70474ea3f4f2732f3f0bf6d951c2d88f681ebe94
+          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -490,7 +490,7 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.12
         with:
           version: "0.10.12"
-      - name: Verify qualification, inspect assets, and publish release
+      - name: Check the packages and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-

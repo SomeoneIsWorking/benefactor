@@ -318,6 +318,18 @@ def vendored_subtrees() -> tuple[Path, ...]:
     return tuple(inside)
 
 
+def trees_off_their_pins() -> tuple[str, ...]:
+    """The shared trees this machine builds from that are not what a release builds from."""
+    off = []
+    for tree in TREES:
+        checkout = resolve_tree(tree, provision=False)
+        revision = pinned_revision(tree.repository)
+        head = _git("rev-parse", "HEAD", cwd=checkout).stdout.strip()
+        if head != revision or (_dirty(checkout) and not (checkout / STAMP).is_file()):
+            off.append(f"{tree.name} (here {head[:12]}, pinned {revision[:12]})")
+    return tuple(off)
+
+
 def ensure_shared_checkouts(cmake: str | None = None) -> dict[str, Path]:
     """Every shared tree the desktop build needs, as CMake cache entries."""
     resolved = {tree.variable: resolve_tree(tree) for tree in TREES}
