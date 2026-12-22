@@ -12,7 +12,7 @@ game as a program of its own for today's computers and phones. No emulator to se
 | --- | --- |
 | ![Egyptian ruins](screenshots/ruins.png) | ![Treetop huts](screenshots/treetops.png) |
 | ![A dungeon](screenshots/dungeon.png) | ![Ice caverns](screenshots/ice.png) |
-| ![A machine complex](screenshots/machines.png) | |
+| ![A machine complex](screenshots/machines.png) | ![The cheats page](screenshots/cheats.png) |
 
 ## How to start
 
@@ -29,17 +29,26 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 ### The disks
 
-No game files are included. You need `Disk.1`, `Disk.2` and `Disk.3` as the WHDLoad installer makes them from the
-original disks: 1,003,520 bytes each. Ordinary `.adf` files (901,120 bytes) and cracked versions are not accepted. The
-game checks each disk and says which one is wrong.
+No game files are included. You need one file for each of the game's three disks, 1,003,520 bytes each. The disks have
+their own format, so an ordinary disk copier cannot read them. The tool that can is the Amiga program WHDLoad, which
+runs disk games from a hard disk:
+
+1. On an Amiga with a hard disk and WHDLoad, start WHDLoad's installer for Benefactor.
+2. Insert the three original disks when it asks.
+3. Copy `Disk.1`, `Disk.2` and `Disk.3` from the folder it made to your computer or phone.
+
+Then start the game, press Choose files and pick all three, or one ZIP with all three. You can also drop them on the
+window. The names do not matter: the game knows the disks by their contents, and says what is wrong with any other file.
+
+These do not work: `.adf` files (901,120 bytes), `.ipf`, `.dms`, and cracked or altered versions.
+
+To check your files, these are their SHA-256 sums:
 
 ```text
 Disk.1  25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916
 Disk.2  f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73
 Disk.3  8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42
 ```
-
-(SHA-256.)
 
 ## What it adds
 
@@ -51,7 +60,7 @@ Disk.3  8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42
 - **Platformer jumps**, optional: steer in the air, hold the button to jump higher.
 - **Turbo and fast forward**; the music keeps its own speed.
 - **Free camera** to look over the level.
-- **Easier if you want it**: lighter falls or none, and all levels open.
+- **Cheats**: skip a level, invincible, lighter falls, all levels open.
 - **Keyboard, controllers and touch**, and a pause menu wherever you are.
 
 All of it can be switched off, and the game underneath is the original one.
@@ -76,7 +85,7 @@ All of it can be switched off, and the game underneath is the original one.
   [report](https://github.com/SomeoneIsWorking/benefactor/issues) what you meet.
 - The intro's story text scrolls in small steps, as it did on the Amiga, not at your screen's refresh rate. So does
   everything with the Original renderer.
-- Merry Men can die, and some levels cannot be won without them. Retry or rewind from there.
+- Merry Men can die, and some levels cannot be won without them. Retry, rewind or skip the level from there.
 
 ## For developers
 

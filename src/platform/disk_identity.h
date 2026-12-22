@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace benefactor::platform {
@@ -17,6 +18,11 @@ namespace benefactor::platform {
  * caller, so the names are a constant the compiler can see, not a symbol every
  * translation unit has to be told exists and a linker has to resolve. */
 inline constexpr const char *const kDiskNames[3] = {"Disk.1", "Disk.2", "Disk.3"};
+
+/* Which of the three disks a file is, by its contents: its name does not matter.
+ * Empty when it is none of them, with `reason` naming the file, what it is and
+ * what is needed instead, in words for the player. */
+std::optional<std::size_t> identify_disk(const std::filesystem::path &path, std::string &reason);
 
 /* Put three paths in disk order, whichever order they came in. False, with the
  * reason, unless they are the three shipped disks. */

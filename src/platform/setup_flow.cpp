@@ -19,19 +19,30 @@ namespace {
 constexpr std::size_t kDiskCount = 3;
 constexpr std::size_t kMaxDiskBytes = 64ULL * 1024ULL * 1024ULL;
 
+std::string disk_key(std::size_t disk) {
+    return "disk" + std::to_string(disk + 1);
+}
+
 setup_ui::Config setup_config() {
     setup_ui::Config config;
     config.title = "Benefactor setup";
-    config.message = "Benefactor needs your original Disk.1, Disk.2, and Disk.3 images.";
-    config.hint = "or one ZIP archive containing all three";
+    config.message = "Choose the files of the game's three disks, or one ZIP with all three.";
+    config.hint =
+        "These are the files WHDLoad's installer makes on an Amiga from the original disks: "
+        "Disk.1, Disk.2 and Disk.3, 1,003,520 bytes each. Their names do not matter.\n"
+        "ADF, IPF and DMS files and cracked versions do not work.";
     config.footer = "Your disks are copied into this device's private storage and never uploaded.";
     for (std::size_t index = 0; index < kDiskCount; ++index) {
-        config.files.push_back(
-            setup_ui::FileSpec{std::string{"disk"} + std::to_string(index + 1), kDiskNames[index],
-                               std::string{"Original disk "} + std::to_string(index + 1) + " (" +
-                                   kDiskNames[index] + ")"});
+        config.files.push_back(setup_ui::FileSpec{disk_key(index), kDiskNames[index],
+                                                  std::string{"Original disk "} +
+                                                      std::to_string(index + 1) + " (" +
+                                                      kDiskNames[index] + ")"});
     }
     config.accepts_archive = true;
+    config.identify = [](const std::filesystem::path &path, std::string &reason) {
+        const auto disk = identify_disk(path, reason);
+        return disk ? disk_key(*disk) : std::string{};
+    };
     config.accepted_message = "Disk set accepted.";
     return config;
 }

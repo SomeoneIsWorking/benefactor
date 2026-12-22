@@ -45,6 +45,8 @@ CXX_TIDY_PATHS = (
     "tests/test_state_patch.cpp",
     "src/port/save_import.cpp",
     "tests/test_save_import.cpp",
+    "src/platform/disk_identity.cpp",
+    "tests/test_disk_identity.cpp",
 )
 
 
@@ -415,7 +417,13 @@ def main() -> int:
         raise SystemExit(f"verify needs shared/amigaport headers at {shared_include}")
     _tidy(
         CXX_TIDY_PATHS,
-        ["-std=c++20", "-Isrc", f"-I{shared_include}", *sdl_include_args],
+        [
+            "-std=c++20",
+            "-Isrc",
+            f"-I{shared_include}",
+            f"-I{lucent_include_dir()}",
+            *sdl_include_args,
+        ],
     )
     compiler = shlex.split(os.environ.get("CC", "cc"))
     _compile_and_run_c_test(compiler, "test_log", ["src/common/log.c", "tests/test_log.c"])
@@ -447,6 +455,18 @@ def main() -> int:
     )
     _compile_and_run_cpp_test(
         cpp_compiler, "save-import", ["src/port/save_import.cpp", "tests/test_save_import.cpp"]
+    )
+    # A player with the wrong files must read what they are and what is needed.
+    _compile_and_run_cpp_test(
+        cpp_compiler,
+        "disk-identity",
+        [
+            "src/platform/disk_identity.cpp",
+            "tests/test_disk_identity.cpp",
+            str(_lucent_root() / "src" / "content.cpp"),
+            str(_lucent_root() / "src" / "text.cpp"),
+        ],
+        (str(lucent_include_dir()),),
     )
     # The frame deadline is arithmetic against an injected clock, so it needs no
     # SDL and no product objects — which is the point of keeping the rule out of

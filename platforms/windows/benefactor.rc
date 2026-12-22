@@ -2,3 +2,4 @@
 #include <windows.h>
 
 IDI_BENEFACTOR ICON "benefactor.ico"
+1 RT_MANIFEST "benefactor.manifest"

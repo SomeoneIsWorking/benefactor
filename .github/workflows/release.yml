@@ -65,7 +65,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
+          ref: f6d3e6da460951976657dd9a80ed61aa3deff82c
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -156,7 +156,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
+          ref: f6d3e6da460951976657dd9a80ed61aa3deff82c
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -234,7 +234,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
+          ref: f6d3e6da460951976657dd9a80ed61aa3deff82c
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -355,7 +355,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
+          ref: f6d3e6da460951976657dd9a80ed61aa3deff82c
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -432,7 +432,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/setup-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 068d38d7481fb7c92afc335bfd75f0a2bb9dd2e7
+          ref: f6d3e6da460951976657dd9a80ed61aa3deff82c
           path: shared/setup-ui
           persist-credentials: false
       - name: Check out pinned RmlUi

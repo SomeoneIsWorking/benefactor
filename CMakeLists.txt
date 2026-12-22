@@ -500,6 +500,13 @@ if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     target_link_libraries(benefactor_test_setup_flow PRIVATE setup_ui::setup_ui lucent::zip lucent::lucent ${BENEFACTOR_SDL_TARGET})
     add_test(NAME benefactor_setup_flow
         COMMAND benefactor_test_setup_flow "${CMAKE_CURRENT_BINARY_DIR}/verification/setup-flow")
+    add_executable(benefactor_test_disk_identity
+        tests/test_disk_identity.cpp
+        src/platform/disk_identity.cpp)
+    target_include_directories(benefactor_test_disk_identity PRIVATE src)
+    target_link_libraries(benefactor_test_disk_identity PRIVATE lucent::lucent)
+    add_test(NAME benefactor_disk_identity
+        COMMAND benefactor_test_disk_identity "${CMAKE_CURRENT_BINARY_DIR}/verification/disk-identity")
     # A regression deadlocks rather than failing.
     set_tests_properties(benefactor_setup_flow PROPERTIES TIMEOUT 30)
 endif()

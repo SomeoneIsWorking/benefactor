@@ -21,6 +21,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -52,7 +53,9 @@ void SDLCALL dialog_callback(void *userdata, const char *const *filelist, int) {
                              SDL_GetError());
     } else {
         for (const char *const *path = filelist; *path != nullptr; ++path) {
-            result.paths.emplace_back(*path);
+            // SDL names files in UTF-8 on every platform.
+            const std::string_view name = *path;
+            result.paths.emplace_back(std::u8string(name.begin(), name.end()));
         }
         benefactor_log_write(BENEFACTOR_LOG_INFO, "setup", "the file chooser returned %zu file(s)",
                              result.paths.size());

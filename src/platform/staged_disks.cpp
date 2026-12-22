@@ -19,85 +19,92 @@
 namespace benefactor::platform {
 namespace {
 
-constexpr auto kDiskCount = 3U;
+/* Names the disks not found yet; empty when all three are there. */
+std::string missing_disks(const DiskSelectionStore::Paths &found) {
+    std::string missing;
+    for (std::size_t disk = 0; disk < found.size(); ++disk) {
+        if (found[disk].empty()) {
+            missing += (missing.empty() ? "" : ", ") + std::string{kDiskNames[disk]};
+        }
+    }
+    return missing;
+}
+
+/* Unpack a ZIP into the store's import area and find the disks in it by their
+ * contents, whatever they are called and whatever else is packed with them.
+ * Returns why it cannot be used, or nothing. */
+std::string disks_in_archive(DiskSelectionStore *store, const std::filesystem::path &archive,
+                             DiskSelectionStore::Paths &found) {
+    std::string failure;
+    const auto pending = store->reserve_import(failure);
+    if (pending.empty()) {
+        return failure.empty() ? "The disk import area could not be prepared" : failure;
+    }
+    std::vector<std::filesystem::path> extracted;
+    const lucent::zip::ExtractionLimits limits{.max_archive_bytes = 32ULL * 1024U * 1024U,
+                                               .max_extracted_bytes = 64ULL * 1024U * 1024U,
+                                               .max_entry_bytes = 32ULL * 1024U * 1024U,
+                                               .max_entries = 1024U};
+    if (!lucent::zip::extract_archive(archive, pending, extracted, failure, limits)) {
+        return "The ZIP could not be read: " + failure;
+    }
+    std::string refusal;
+    std::uintmax_t refused_size = 0;
+    std::uintmax_t disk_size = 0;
+    for (const auto &path : extracted) {
+        std::error_code status;
+        const std::uintmax_t size = std::filesystem::file_size(path, status);
+        std::string reason;
+        if (const auto disk = identify_disk(path, reason)) {
+            found[*disk] = path;
+            disk_size = size;
+        } else if (refusal.empty() || (!status && size > refused_size)) {
+            // The largest refused file is the one the player took for a disk.
+            refusal = std::move(reason);
+            refused_size = status ? 0 : size;
+        }
+    }
+    const std::string missing = missing_disks(found);
+    if (missing.empty()) {
+        return {};
+    }
+    if (disk_size == 0 && !refusal.empty()) {
+        return "In the ZIP: " + refusal;
+    }
+    // Beside real disks only a spoiled disk explains a missing one; a readme does not.
+    const std::string lacks = "The ZIP does not hold " + missing + ".";
+    return !refusal.empty() && refused_size == disk_size ? lacks + "\n" + refusal : lacks;
+}
 
 } // namespace
 
 std::string validate_staged_disks(DiskSelectionStore *store,
                                   const std::vector<setup_ui::StagedFile> &files) {
     DiskSelectionStore::Paths found;
-    bool have_zip = false;
-    std::filesystem::path archive;
-    for (const setup_ui::StagedFile &file : files) {
-        const std::string name = file.spec.name;
-        bool matched = false;
-        for (std::size_t disk = 0; disk < kDiskCount; ++disk) {
-            if (name == kDiskNames[disk]) {
-                if (!found[disk].empty()) {
-                    return "Each disk image must be provided exactly once";
-                }
-                found[disk] = file.path;
-                matched = true;
-                break;
-            }
-        }
-        if (matched) {
-            continue;
-        }
-        if (file.is_archive) {
-            if (have_zip) {
-                return "Provide one archive, not two";
-            }
-            have_zip = true;
-            archive = file.path;
-            continue;
-        }
-        return "The chosen files include something that is not part of the disk set: " + name;
-    }
-
+    const bool have_zip = std::ranges::any_of(files, &setup_ui::StagedFile::is_archive);
     if (have_zip) {
         if (files.size() != 1) {
             return "Provide either one ZIP or the three disk images, not both";
         }
-        std::string prepare_error;
-        const auto pending = store->reserve_import(prepare_error);
-        if (pending.empty()) {
-            return prepare_error.empty() ? "The disk import area could not be prepared"
-                                         : prepare_error;
+        std::string refusal = disks_in_archive(store, files.front().path, found);
+        if (!refusal.empty()) {
+            std::string discard_error;
+            store->discard_import(discard_error);
+            return refusal;
         }
-        std::vector<std::filesystem::path> extracted;
-        std::string failure;
-        const lucent::zip::ExtractionLimits limits{.max_archive_bytes = 32ULL * 1024u * 1024u,
-                                                   .max_extracted_bytes = 16ULL * 1024u * 1024u,
-                                                   .max_entry_bytes = 4ULL * 1024u * 1024u,
-                                                   .max_entries = 128u};
-        if (!lucent::zip::extract_archive(archive, pending, extracted, failure, limits)) {
-            store->discard_import(failure);
-            return failure.empty() ? "The archive could not be read" : failure;
-        }
-        for (const auto &path : extracted) {
-            const std::string name = path.filename().string();
-            for (std::size_t disk = 0; disk < kDiskCount; ++disk) {
-                if (name != kDiskNames[disk]) {
-                    continue;
-                }
-                if (!found[disk].empty()) {
-                    store->discard_import(failure);
-                    return "The archive contains more than one " + name;
-                }
-                found[disk] = path;
+    } else {
+        for (const setup_ui::StagedFile &file : files) {
+            std::string refusal;
+            const auto disk = identify_disk(file.path, refusal);
+            if (!disk) {
+                return refusal;
             }
+            found[*disk] = file.path;
         }
-    }
-
-    if (std::any_of(found.begin(), found.end(), [](const std::filesystem::path &path) {
-            return path.empty();
-        })) {
-        std::string failure = "All three images are required: Disk.1, Disk.2, and Disk.3";
-        if (have_zip) {
-            store->discard_import(failure);
+        std::string missing = missing_disks(found);
+        if (!missing.empty()) {
+            return "Still needed: " + missing;
         }
-        return failure;
     }
     std::string failure;
     if (!validate_set(found, failure)) {

@@ -21,7 +21,7 @@ launcher's mask is meant to crop. It writes:
     platforms/android/.../mipmap-<density>/ic_launcher_background.png  adaptive layer
     platforms/android/.../drawable/ic_launcher_foreground.xml  empty adaptive layer
     platforms/android/.../mipmap-anydpi-v26/ic_launcher*.xml   adaptive icon
-    platforms/windows/benefactor.rc                           icon resource statement
+    platforms/windows/benefactor.rc                           icon and manifest resource statements
     platforms/windows/benefactor.ico                          multi-size Windows icon
     platforms/macos/Benefactor.icns                           macOS bundle icon
 
@@ -266,6 +266,7 @@ def windows_rc() -> str:
             "#include <windows.h>",
             "",
             'IDI_BENEFACTOR ICON "benefactor.ico"',
+            '1 RT_MANIFEST "benefactor.manifest"',
             "",
         ]
     )
