@@ -403,6 +403,14 @@ static void pc_credits_skip_tick(void) {
     confirm_frames = 160; /* match the toast lifetime */
 }
 
+static void coro_deliver_intro_music(void);
+
+/* Screens whose music is the overlay player, ticked by pc_music_tick. The rest
+ * (intro and title) are ticked through the level-6 chain once a frame. */
+static int pc_overlay_music_screen(void) {
+    return g_overlay_active || g_gameplay_active || g_credits_active;
+}
+
 /* One frame of music + audio, on REAL time (extracted from pc_step so the
  * freecam-paused freeze can keep the soundtrack running). At 1x
  * hw_audio_frame_due() is always true (one audio frame per game frame — the
@@ -410,13 +418,9 @@ static void pc_credits_skip_tick(void) {
  * it gates the block to the wall-clock 50Hz grid, so the music ISR keeps its
  * normal tempo and the SDL queue receives exactly what it drains — speeding
  * the game no longer speeds (or garbles) the soundtrack. */
-static void pc_audio_frame(void) {
-    if (!hw_audio_frame_due()) {
-        return;
-    }
-
+static void pc_audio_render_frame(void) {
     short ab[PC_AUD_SPF * 2];
-    if (g_overlay_active || g_gameplay_active || g_credits_active) {
+    if (pc_overlay_music_screen()) {
         /* The overlay music player (menu, level card, gameplay, credits — all the
          * same CIA-timer-driven $53A2 player) advances ~3x per displayed frame;
          * one tick/frame plays it too slow. The intro crawl uses a different
@@ -436,6 +440,26 @@ static void pc_audio_frame(void) {
         hw_audio_render(ab, PC_AUD_SPF);
     }
     hw_audio_queue(ab, PC_AUD_SPF);
+}
+
+static void pc_audio_frame(void) {
+    if (hw_audio_frame_due()) {
+        pc_audio_render_frame();
+    }
+}
+
+/* The same while the game is paused. The intro's player is ticked by the game's
+ * own frame (coro_deliver_timer_irq), which a pause withholds; without its tick
+ * Paula loops the last notes. $55A0/$58C2 touch only the player's own state, so
+ * the tune can run on under a frozen screen. See docs/issues/0045. */
+static void pc_paused_audio_frame(void) {
+    if (!hw_audio_frame_due()) {
+        return;
+    }
+    if (!pc_overlay_music_screen()) {
+        coro_deliver_intro_music();
+    }
+    pc_audio_render_frame();
 }
 
 int pc_step(void) {
@@ -478,7 +502,7 @@ int pc_step(void) {
         /* Both pause modes freeze the GAME but not the SOUNDTRACK — the
          * music ISR is vblank/CIA-driven, independent of the game loop (same
          * as the original's pause). */
-        pc_audio_frame();
+        pc_paused_audio_frame();
         if (g_harness_prerender_hook) {
             g_harness_prerender_hook();
         }
@@ -486,7 +510,7 @@ int pc_step(void) {
          * the beam barely moves, so the one-present-per-beam-frame rule would
          * decline nearly every call and skip the 50 Hz pacing inside it. This
          * loop would then run at host speed and take the music with it —
-         * pc_audio_frame above ticks the music player once per pass. */
+         * the audio frame above ticks the music player once per pass. */
         if (hw_present_paused_frame() != 0) {
             return 1;
         }
@@ -536,7 +560,7 @@ int pc_step(void) {
 
 /* Deliver the game's level-6 CIA-B timer interrupt service routines. On real
  * hardware the timer IRQ alternates two handlers on the $78 vector:
- *   $3160 → $0055A0  — music player + animation/auto-advance frame counters.
+ *   $3160 → $0055A0  — music player (tempo, pattern and song position).
  *   $0058C2          — copies the audio shadow ($69F6+) into the Paula regs.
  * The host runtime delivers these service routines once per frame, matching
  * the rate programmed by the game. $55A0 is the RTS-terminated leaf of the
@@ -569,7 +593,7 @@ void pc_music_tick(void) {
     if (g_mute_music) {
         return;
     }
-    if (!g_overlay_active && !g_gameplay_active && !g_credits_active) {
+    if (!pc_overlay_music_screen()) {
         return;
     }
     if (!irq_level_enabled(INTENA_LVL6)) {
@@ -622,38 +646,8 @@ static void coro_call_vector(PcOwner owner, uint32_t addr) {
  * handler that rewrites $78 unboundedly from spinning the frame loop. */
 #define PC_IRQ6_CHAIN_MAX 4
 
-static void coro_deliver_timer_irq(void) {
-    if (g_gameplay_active || g_overlay_active || g_credits_active) {
-        /* Gameplay / overlay / credits each install their own level-3 ($6c,
-         * vblank) and level-6 ($78, music/timer) handlers; deliver whatever is
-         * installed, but only while the game has that level enabled, so a stale
-         * vector from the previous screen doesn't run during a masked load.
-         * Level-3 fires once per displayed frame here; level-6 is delivered by
-         * pc_music_tick at the per-screen sub-frame rate, so firing it here too
-         * would over-count it. */
-        uint32_t v3 = guest_vector_handler(GUEST_VECTOR_LEVEL3_VBLANK);
-        if (v3 && irq_level_enabled(INTENA_LVL3)) {
-            coro_call_vector(PC_OWNER_LEVEL3_VBLANK, v3);
-        }
-        return;
-    }
-    /* Intro and title: deliver exactly what the game installed at the vectors.
-     *
-     * The level-6 handlers CHAIN BY REWRITING THEIR OWN VECTOR: $5892 ends with
-     * `addi.l #$30,$78(a0)` (a0=0), moving $78 on to $58C2, the routine that
-     * copies the audio shadow ($69F6+) into Paula. So the second handler is
-     * reached through $78 like the first, and nothing needs to name it here.
-     *
-     * Do NOT call $0055A0 / $0058C2 directly in place of the vectors. $55A0 is
-     * a tail-branch dispatcher whose chain reaches $5892's RTE, so entering it
-     * as a subroutine returns into the game flow's own stack and hangs the boot
-     * in the one-frame wait at $3732; and once a screen has been loaded over
-     * those bytes they are somebody else's data ($58C2 read as $FFFF at frame
-     * 900 and trapped). See docs/issues/0008. */
-    const uint32_t v3 = guest_vector_handler(GUEST_VECTOR_LEVEL3_VBLANK);
-    if (v3) {
-        coro_call_vector(PC_OWNER_LEVEL3_VBLANK, v3);
-    }
+/* One frame of the intro's and title's music. */
+static void coro_deliver_intro_music(void) {
     /* Deliver the WHOLE level-6 chain, not just its first link. Because the
      * handlers chain by rewriting $78, delivering one link per frame ran the
      * music driver on every OTHER frame, and the intro tune advanced at 56% of
@@ -686,6 +680,41 @@ static void coro_deliver_timer_irq(void) {
         delivered[links++] = v6;
         coro_call_vector(PC_OWNER_LEVEL6_TIMER, v6);
     }
+}
+
+static void coro_deliver_timer_irq(void) {
+    if (pc_overlay_music_screen()) {
+        /* Gameplay / overlay / credits each install their own level-3 ($6c,
+         * vblank) and level-6 ($78, music/timer) handlers; deliver whatever is
+         * installed, but only while the game has that level enabled, so a stale
+         * vector from the previous screen doesn't run during a masked load.
+         * Level-3 fires once per displayed frame here; level-6 is delivered by
+         * pc_music_tick at the per-screen sub-frame rate, so firing it here too
+         * would over-count it. */
+        uint32_t v3 = guest_vector_handler(GUEST_VECTOR_LEVEL3_VBLANK);
+        if (v3 && irq_level_enabled(INTENA_LVL3)) {
+            coro_call_vector(PC_OWNER_LEVEL3_VBLANK, v3);
+        }
+        return;
+    }
+    /* Intro and title: deliver exactly what the game installed at the vectors.
+     *
+     * The level-6 handlers CHAIN BY REWRITING THEIR OWN VECTOR: $5892 ends with
+     * `addi.l #$30,$78(a0)` (a0=0), moving $78 on to $58C2, the routine that
+     * copies the audio shadow ($69F6+) into Paula. So the second handler is
+     * reached through $78 like the first, and nothing needs to name it here.
+     *
+     * Do NOT call $0055A0 / $0058C2 directly in place of the vectors. $55A0 is
+     * a tail-branch dispatcher whose chain reaches $5892's RTE, so entering it
+     * as a subroutine returns into the game flow's own stack and hangs the boot
+     * in the one-frame wait at $3732; and once a screen has been loaded over
+     * those bytes they are somebody else's data ($58C2 read as $FFFF at frame
+     * 900 and trapped). See docs/issues/0008. */
+    const uint32_t v3 = guest_vector_handler(GUEST_VECTOR_LEVEL3_VBLANK);
+    if (v3) {
+        coro_call_vector(PC_OWNER_LEVEL3_VBLANK, v3);
+    }
+    coro_deliver_intro_music();
 }
 
 /* Common bring-up shared between the full-boot path and the direct-to-gameplay
