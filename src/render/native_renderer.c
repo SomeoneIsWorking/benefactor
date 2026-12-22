@@ -22,7 +22,7 @@
 #include "port/config.h"
 #include "port/overlay_ui.h"
 #include "port/port_internal.h"
-#include "render/effects_frame.h"  /* FxFrame publish — Vulkan-only post-process effects */
+#include "render/effects_frame.h"  /* FxFrame publish — HARDWARE-only effects */
 #include "render/engine_view.h"    /* the wide renderer's only engine-state input (the firewall) */
 #include "render/native_effects.h" /* native_fx_flags() */
 #include "render/scene.h"          /* the per-frame gameplay draw list (renderer/backend seam) */
@@ -367,11 +367,11 @@ static inline uint32_t decode_dpf(int x, const uint32_t bplpt[4], const uint32_t
     return pal[0]; /* COLOR00 */
 }
 
-/* ── Effects publish (Vulkan-only) ──────────────────────────────────────────
+/* ── Effects publish (HARDWARE only) ──────────────────────────────────────────
  * The native renderer is the only place that knows the camera projection, so it
  * projects the player light + playfield rows and publishes them here. hw.c hands
- * this (plus the live fx flags) to the Vulkan present's set_effects(); the SDL
- * backend ignores it (software shows no effects). Reset to invalid at the top of
+ * this (plus the live fx flags) to the presenter's set_effects(); the composed
+ * blit ignores it (software shows no effects). Reset to invalid at the top of
  * each native_render_frame so a frame that finds no gameplay playfield (menus,
  * transitions) presents a clean passthrough. */
 static FxFrame s_fx;
@@ -597,7 +597,7 @@ static int objlayer_ensure(int w) {
 /* The per-frame gameplay draw list (Phase 1 of the GPU-renderer plan): each
  * sprite pass emits index-bitmap quads here instead of resolving ARGB into
  * s_objlayer directly. The CPU rasterizer (scene_composite_argb) reproduces the
- * old pixels byte-for-byte; the Vulkan/SDL backends will draw the SAME list.
+ * old pixels byte-for-byte; the SDL backend draws the SAME list.
  * See instructions/gpu-renderer-plan.md. */
 static Scene s_scene;
 static int s_scene_ylo = 0, s_scene_yhi = 0; /* playfield row span the scene targets */
@@ -893,7 +893,7 @@ int ws_follow_clamp(int ow, int sx) {
 /* Tilemap BACKGROUND on the draw list: emit each visible level tile as an OPAQUE
  * 16x16 colour-index quad (world X = col*16, screen Y = pf_top + r*16), so the whole
  * gameplay frame — background + sprites — is one scene draw list (the precondition for
- * a per-sprite SDL/Vulkan present). Decoded exactly as the old per-pixel loop (tilemap
+ * a per-sprite SDL present). Decoded exactly as the old per-pixel loop (tilemap
  * word -> $5A539E gfx -> 5-plane decode), so output stays byte-identical; the consumer
  * resolves the per-row palette. Emitted FIRST (before the sprite passes) so sprites
  * composite over the terrain. Tiles outside [mincol,maxcol) or with no gfx emit no quad
@@ -1863,7 +1863,7 @@ void native_render_effects_43(uint32_t *out, int ow) {
                 ((plx + 8) - (ev.camera & ~15)) + DDF_TO_X(st->ddfstrt) + (st->bplcon1 & 0xF);
         }
     }
-    (void)out; /* effects are Vulkan-only now: publish the params, never mutate s_out */
+    (void)out; /* the presenter draws the effects: publish the params, never mutate s_out */
     native_fx_publish(ow, HW_DISPLAY_H, pf_top, pf_bot, light_sx, light_sy);
 }
 

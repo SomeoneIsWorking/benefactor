@@ -1,11 +1,10 @@
 /* scene.h — the per-frame gameplay DRAW LIST (the renderer/backend seam).
  *
  * Instead of compositing every sprite into one ARGB surface in software and
- * handing the backend a finished image (the old path — see present_vulkan.c's
- * blit), the gameplay renderer EMITS a list of quads here, and a backend
- * (CPU rasterizer, Vulkan, SDL) draws each quad itself. This is what makes
- * "render each sprite via SDL or Vulkan" possible and gives a per-character
- * lighting pass real per-sprite geometry to attach to.
+ * handing the backend a finished image (the old path), the gameplay renderer EMITS a list of quads
+ * here, and a backend (CPU rasterizer, SDL) draws each quad itself. This is what makes "render each
+ * sprite on the GPU" possible and gives a per-character lighting pass real per-sprite geometry to
+ * attach to.
  *
  * A quad's pixels are a colour-INDEX bitmap (`idx`, one byte per texel):
  *   0..31  = palette colour index for that texel

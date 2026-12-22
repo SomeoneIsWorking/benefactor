@@ -56,7 +56,7 @@ below describe ownership without asserting implementation state.
 | Guest beam waits | Charge recognized native and guest waits to the interpreter's cycle clock; yield at a completed game-flow wait | `src/engine/hw_beam.c`, `src/engine/hw_private.h` | `hw_vblank_wait`, `hw_beam_wait_below/_above/_scanline` | `docs/issues/0008` |
 | Guest busy-waits | Recognising a custom-register poll in the player's own image and giving it a native owner, so the frame ends where the guest asks to wait | `src/port/wait_idiom.h`, `src/port/overrides/wait_idioms.c` | `pc_wait_idiom_at`, `pc_register_wait_idioms` | `docs/issues/0008` |
 | Frame-by-frame lockstep | Drive both products a frame at a time, compare guest memory and the audio/video registers each frame, and stop on the FIRST disagreement with both parked | `tools/lockstep.py`, `src/port/lockstep.c`, `src/port/lockstep_digest.h` | `lockstep --play`, `pc_lockstep_frame` | `docs/oracle.md` |
-| Rendering | Faithful/native scene construction, Vulkan/SDL presentation, effects, engine-view boundary | `src/render/` | `native_renderer.h`, `present_backend.h` | `instructions/rendering-overhaul-plan.md` |
+| Rendering | Faithful/native scene construction, SDL presentation (Vulkan driver first), drop shadow and ambient darkness (`vignette.c`), effects, engine-view boundary | `src/render/` | `native_renderer.h`, `present_backend.h` | `instructions/rendering-overhaul-plan.md` |
 | Window probe | Read back what the window really holds, scaling included, and resize it, for the control channel | `src/render/window_probe.c`, `src/render/window_probe.h` | `window_probe_capture`, `window_probe_resize` | `docs/issues/0039-a-one-pixel-seam-line-crosses-the-screen.md` |
 | Input and actions | Keyboard/controller action mapping and device lifecycle | `src/port/input.c`, `src/port/input.h` | logical action API | `AGENTS.md` |
 | Host UI | Pause, options, level selector, HUD, and touch presentation; edits config but does not own it | `src/port/pause_menu.c` (+ `pause_menu_draw.c`), `src/port/level_select_ui.c`, `src/port/hud_icons.c`, `src/port/touch_controls.cpp` | port UI calls | `README.md` |
@@ -111,7 +111,7 @@ benefactor/
 │   ├── runtime/      image-qualified Benefactor/amigaport adapter contract
 │   ├── engine/       memory, disk/image, OCS/CIA, blitter, audio
 │   ├── port/         lifecycle, input, UI, configuration, native overrides
-│   ├── render/       scene construction and SDL/Vulkan presentation
+│   ├── render/       scene construction and SDL presentation
 │   ├── platform/     Android/platform bridge, first-run setup, update-check hosts
 │   ├── common/       shared public value contracts
 │   └── harness/      PUAE differential and interactive diagnostics

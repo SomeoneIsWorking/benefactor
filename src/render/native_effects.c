@@ -2,7 +2,7 @@
  *
  * Effects belong to the per-sprite (HARDWARE) present: the native renderer
  * projects the light + playfield rows and publishes a FxFrame, and the backend
- * applies them. SDL draws the shadow; only Vulkan draws the ambient darkness. This file is the
+ * applies them. This file is the
  * single place that turns the user-facing knobs into the FX_* bitmask both the menu and the
  * shader-param path read.
  *

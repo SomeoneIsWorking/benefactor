@@ -4,8 +4,7 @@
  * the playfield row span and publishes them here; hw.c forwards the published
  * FxFrame (plus the live effect flags) to the present backend's set_effects()
  * hook. Only the per-sprite present applies them, so the software renderer shows
- * none. SDL draws the shadow; Vulkan draws both, as shader push constants
- * (see shaders/fx.frag).
+ * none.
  *
  * Pure screen/content-space: light_sx/sy and pf_top/pf_bot are in CONTENT pixels
  * (the composed output surface, content_w x content_h). The renderer owns the

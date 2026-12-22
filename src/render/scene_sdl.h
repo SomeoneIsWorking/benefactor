@@ -2,9 +2,7 @@
  *
  * Instead of compositing every sprite into one surface and blitting that, this
  * draws EACH quad as its own SDL texture via SDL_RenderTexture — a real per-sprite
- * renderer, the way a native PC game draws. It's the SDL counterpart of the
- * Vulkan per-quad path, and the routine the windowed SDL present will call once
- * the whole frame is on the draw list.
+ * renderer, the way a native PC game draws.
  *
  * SDL3's 2D renderer has no fragment shader, so the engine's per-output-row
  * palette is resolved on the CPU when baking each quad's texture (transparent
@@ -16,6 +14,7 @@
 #define RENDER_SCENE_SDL_H
 
 #include "render/scene.h"
+#include "render/vignette.h"
 #include <SDL3/SDL.h>
 
 /* Draw every quad of `s` into the current render target of `r`, compositing over
@@ -47,7 +46,9 @@ typedef struct SceneSdlCache {
     SDL_Texture *atlas; /* SCENE_SDL_ATLAS_W x _H, BLEND, streaming */
     SDL_Texture *base;  /* composed-output copy for non-scene rows  */
     int base_w, base_h;
-    int shadows; /* draw the drop shadow under character quads */
+    int shadows;       /* draw the drop shadow under character quads */
+    int ambient;       /* darken the play area towards its edges */
+    Vignette vignette; /* the ambient darkness texture */
 } SceneSdlCache;
 void scene_sdl_cache_free(SceneSdlCache *c);
 

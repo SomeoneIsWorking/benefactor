@@ -89,6 +89,7 @@ void scene_sdl_cache_free(SceneSdlCache *c) {
     if (c->base) {
         SDL_DestroyTexture(c->base);
     }
+    vignette_free(&c->vignette);
     c->atlas = NULL;
     c->base = NULL;
     c->r = NULL;
@@ -101,6 +102,7 @@ static int cache_ensure(SceneSdlCache *c, SDL_Renderer *r, int ow, int oh) {
     if (c->r != r) {
         c->atlas = NULL;
         c->base = NULL;
+        c->vignette = (Vignette){0};
         c->r = r;
         c->base_w = c->base_h = 0;
     }
@@ -303,6 +305,11 @@ int scene_draw_sdl_window(SDL_Renderer *r, const Scene *s, int y_lo, int y_hi, c
             }
             SDL_SetRenderClipRect(r, NULL);
         }
+    }
+
+    /* Before the banner, so what is fixed to the screen stays bright. */
+    if (cache->ambient && vignette_draw(&cache->vignette, r, ow, y_lo, y_hi) != 0) {
+        rc = -1;
     }
 
     /* Screen quads (the banner): screen-fixed UI on top, no camera, full frame. */

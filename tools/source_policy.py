@@ -33,7 +33,6 @@ LEGACY_SOURCE_LINE_LIMITS = {
     "src/port/game_loop.c": 1058,
     "src/port/overrides/gameplay.c": 1410,
     "src/render/native_renderer.c": 1876,
-    "src/render/present_vulkan.c": 1892,
 }
 RETIRED_PATHS = (
     "tools/recomp",

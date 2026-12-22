@@ -179,8 +179,8 @@ static const struct {
     {"log_level", "minimum process log level: trace | debug | info | warning | error"},
     {"no_pace", "run frames at full host speed instead of pacing to 50Hz; the game's "
                 "frame sequence is unchanged (bool, for differential runs)"},
-    {"present", "present backend: sdl (software) | vulkan (BenRen VK "
-                "per-sprite GPU renderer; benren only)"},
+    {"present", "how the frame reaches the window: sdl (composed, SOFTWARE) | vulkan "
+                "(per sprite with effects, HARDWARE; benren only)"},
     {"fx_ambient", "GPU effect (Hardware): ambient darkness vignette (bool)"},
     {"fx_shadow", "GPU effect (Hardware): drop shadow behind characters (bool)"},
     {"update_check", "ask the release service for the latest version once a launch (bool)"},

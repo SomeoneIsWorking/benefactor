@@ -238,7 +238,7 @@ static void enter_page(int page) {
  * (vanilla|benren) + "present" (sdl|vulkan):
  *   VANILLA  — Amiga-blit-faithful copper render (vanilla + sdl)
  *   SOFTWARE — BenRen, the CPU per-sprite renderer (benren + sdl)
- *   HARDWARE — BenRen VK, the GPU per-sprite renderer (benren + vulkan)
+ *   HARDWARE — the GPU per-sprite renderer (benren + vulkan)
  * Aspect ratio is now a SEPARATE row (widescreen_mode), independent of renderer. */
 #define NUM_RENDERERS 3
 static const char *k_rend_labels[NUM_RENDERERS] = {"VANILLA", "SOFTWARE", "HARDWARE"};
@@ -260,7 +260,7 @@ static void renderer_set(int idx) {
     pc_cfg_persist("renderer", json);
     snprintf(json, sizeof json, "\"%s\"", idx == 2 ? "vulkan" : "sdl");
     pc_cfg_persist("present", json);
-    /* No backend/window swap: Vulkan owns the window for every renderer; the
+    /* No window swap: one window serves every renderer; the
      * Software<->Hardware switch is read live each frame (hw_scene_render_enabled). */
     hw_widescreen_refresh();
 }
@@ -296,8 +296,8 @@ static int hardware_active(void) {
     return renderer_index() == 2;
 }
 
-/* The flattened EFFECTS rows map to the fx_* bool knobs the Vulkan lighting
- * pass reads. They are inert (greyed out) unless the HARDWARE renderer is on. */
+/* The flattened EFFECTS rows map to the fx_* bool knobs the scene
+ * drawing reads. They are inert (greyed out) unless the HARDWARE renderer is on. */
 static const char *fx_knob(int row) {
     switch (row) {
     case RR_AMBIENT:

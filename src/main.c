@@ -23,38 +23,6 @@
 #include <SDL3/SDL_main.h>
 #endif
 
-/* Headless Vulkan self-test (no window/disks): render a gradient through the
- * offscreen Vulkan pipeline and compare the readback to the input. Proves the
- * GPU present path works with the display off. Returns process exit code. */
-static int run_vk_selftest(void) {
-#ifdef BENEFACTOR_HAVE_VULKAN
-    int w = 480, h = 282;
-    uint32_t *img = malloc((size_t)w * h * 4);
-    if (!img) {
-        return 1;
-    }
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            img[y * w + x] = 0xFF000000u | ((uint32_t)(x * 255 / w) << 16) |
-                             ((uint32_t)(y * 255 / h) << 8) | (uint32_t)((x ^ y) & 0xFF);
-        }
-    }
-    int d = present_vulkan_selftest(img, w, h);
-    free(img);
-    if (d < 0) {
-        benefactor_log_write(BENEFACTOR_LOG_ERROR, "vulkan-selftest", "Vulkan error");
-        return 1;
-    }
-    benefactor_log_write(BENEFACTOR_LOG_INFO, "vulkan-selftest", "max channel diff = %d -> %s", d,
-                         d <= 1 ? "PASS" : "FAIL");
-    return d <= 1 ? 0 : 1;
-#else
-    benefactor_log_write(BENEFACTOR_LOG_ERROR, "vulkan-selftest",
-                         "this build has no Vulkan (-DBENEFACTOR_HAVE_VULKAN off)");
-    return 1;
-#endif
-}
-
 static volatile int s_running = 1;
 /* SIGINT/SIGTERM: exit promptly. The old handler only set s_running, which
  * nothing checked, so the process ignored TERM (needed kill -9). _exit is
@@ -78,9 +46,6 @@ int main(int argc, char **argv) {
      * "--load <path>" loads a savestate immediately after init (replaces the
      * full intro/title boot; the game resumes at the saved coroutine yield). */
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--vk-selftest")) {
-            return run_vk_selftest();
-        }
         if (!strcmp(argv[i], "--disk")) {
             continue;
         }

@@ -1,8 +1,6 @@
-/* present_sdl.c — the default present backend: SDL_Renderer + streaming texture.
- *
- * This is the exact path that lived in engine/hw.c before the backend seam; it is
- * behavior-identical. Also hosts present_backend_select() (always built), which
- * routes to the Vulkan backend when this build has one. */
+/* present_sdl.c — the present backend: SDL_Renderer, on SDL's Vulkan driver where
+ * there is one. The software renderers' composed surface goes up as one texture;
+ * the HARDWARE renderer's sprites are drawn one by one with their effects. */
 #include "common/log.h"
 #include "render/present_backend.h"
 #include "render/scene_sdl.h"
@@ -37,8 +35,6 @@ static int sdl_ensure_content(int w, int h) {
     return 0;
 }
 
-/* Lives here because this file is always built, Vulkan or not, and both
- * backends have to read the same answer before they create their window. */
 static int s_hidden = 0;
 
 void present_backend_set_hidden(int hidden) {
@@ -49,6 +45,24 @@ SDL_WindowFlags present_window_flags(void) {
     return s_hidden ? SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE;
 }
 
+/* Vulkan first on a desktop; SDL's own choice where it cannot start. Phones and
+ * the browser keep SDL's choice, and SDL_RENDER_DRIVER still names one by hand. */
+static SDL_Renderer *sdl_create_renderer(SDL_Window *window) {
+    SDL_Renderer *renderer = NULL;
+#if !defined(BENEFACTOR_ANDROID) && !defined(__EMSCRIPTEN__)
+    if (SDL_GetHint(SDL_HINT_RENDER_DRIVER) == NULL) {
+        renderer = SDL_CreateRenderer(window, "vulkan");
+    }
+#endif
+    if (!renderer) {
+        renderer = SDL_CreateRenderer(window, NULL);
+    }
+    if (!renderer) {
+        renderer = SDL_CreateRenderer(window, "software");
+    }
+    return renderer;
+}
+
 static int sdl_init(const char *title, int content_w, int content_h) {
     s_window = SDL_CreateWindow(title, content_w * 2, content_h * 2, present_window_flags());
     if (!s_window) {
@@ -57,19 +71,18 @@ static int sdl_init(const char *title, int content_w, int content_h) {
 
     /* No PRESENTVSYNC: vsync would lock the game to the monitor's refresh
      * (e.g. 60 Hz -> 20% too fast). hw_present_frame paces to PAL 50 Hz. */
-    s_renderer = SDL_CreateRenderer(s_window, NULL);
-    if (!s_renderer) {
-        s_renderer = SDL_CreateRenderer(s_window, "software");
-    }
+    s_renderer = sdl_create_renderer(s_window);
     if (!s_renderer) {
         return -1;
     }
+    benefactor_log_write(BENEFACTOR_LOG_INFO, "render", "drawing with %s",
+                         SDL_GetRendererName(s_renderer));
     /* SDL3 defaults texture scaling to linear filtering. The Amiga output is
      * indexed/pixel-authored artwork, so linear sampling creates the blurry
      * HiDPI result reported by users and also softens BenRen's per-sprite path.
      * Set the renderer default once so every streaming texture created by this
      * backend, including scene_sdl's atlas and base textures, shares the same
-     * nearest-neighbour policy. Vulkan configures its sampler independently. */
+     * nearest-neighbour policy. */
     if (!SDL_SetDefaultTextureScaleMode(s_renderer, SDL_SCALEMODE_NEAREST)) {
         benefactor_log_write(BENEFACTOR_LOG_ERROR, "render",
                              "cannot configure SDL nearest texture scaling: %s", SDL_GetError());
@@ -203,6 +216,7 @@ static void sdl_present_scene(const Scene *s, int y_lo, int y_hi, const uint32_t
 
 static void sdl_set_effects(const FxFrame *fx) {
     s_scene_cache.shadows = fx->valid && (fx->flags & FX_SHADOW);
+    s_scene_cache.ambient = fx->valid && (fx->flags & FX_AMBIENT);
 }
 
 static SDL_Window *sdl_window(void) {
@@ -238,24 +252,4 @@ const PresentBackend *present_backend_sdl(void) {
 
 void present_backend_set_frame_overlay(void (*overlay)(SDL_Renderer *, SDL_Window *)) {
     s_frame_overlay = overlay;
-}
-
-const PresentBackend *present_backend_select(const char *name) {
-#ifdef BENEFACTOR_HAVE_VULKAN
-    if (name && !strcmp(name, "vulkan")) {
-        const PresentBackend *vk = present_backend_vulkan();
-        if (vk) {
-            return vk;
-        }
-        benefactor_log_write(BENEFACTOR_LOG_WARNING, "render",
-                             "Vulkan backend unavailable at runtime; using SDL");
-        return present_backend_sdl();
-    }
-#else
-    if (name && !strcmp(name, "vulkan")) {
-        benefactor_log_write(BENEFACTOR_LOG_INFO, "render",
-                             "built without Vulkan support; using SDL");
-    }
-#endif
-    return present_backend_sdl();
 }

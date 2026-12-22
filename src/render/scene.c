@@ -2,7 +2,7 @@
  *
  * The CPU rasterizer reproduces the old software compositing exactly, which is
  * how Phase 1 proves the draw list is lossless: same pixels as before, just
- * routed through the seam. The Vulkan/SDL consumers draw the SAME list.
+ * routed through the seam. The SDL consumer draws the SAME list.
  * See instructions/gpu-renderer-plan.md. */
 #include "render/scene.h"
 #include <stdlib.h>

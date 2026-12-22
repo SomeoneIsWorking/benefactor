@@ -114,7 +114,6 @@ def configure_native(ndk: Path, profile, lucent: Path) -> Path:
             # sysroot; the shared dependency prefix (SDL3, FreeType) is a
             # legitimate additional root for this product.
             f"-DCMAKE_FIND_ROOT_PATH={profile.prefix}",
-            "-DVulkan_FOUND=FALSE",
         ]
     )
     run(["cmake", "--build", str(native), "--target", "benefactor_product", "--parallel"])

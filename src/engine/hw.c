@@ -160,7 +160,7 @@
 /* Internal state                                                               */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
-/* Present is delegated to a render backend (SDL by default, Vulkan opt-in) —
+/* Present is delegated to a render backend —
  * see src/render/present_backend.h. hw.c still composes s_out, pumps events, and
  * paces frames; the backend owns the window + how s_out reaches the screen. */
 static const PresentBackend *s_backend = NULL;
@@ -1212,23 +1212,10 @@ void hw_fullscreen_refresh(void) {
     }
 }
 
-/* Resolve the present (window-owning) backend. The window is created ONCE at init
- * and is NOT recreated on a renderer change — Software vs Hardware only flips which
- * present call runs (composite blit vs GPU per-sprite), not the backend. So prefer
- * Vulkan whenever it's available: it owns the window for ALL renderers, and Vanilla/
- * Software simply present the CPU-composed surface through it. Falls back to SDL only
- * when Vulkan is unavailable. The present setting forces a backend. */
-static const PresentBackend *hw_resolve_backend(void) {
-    char backend[32];
-    if (pc_cfg_string("present", "", backend, sizeof backend) && backend[0]) {
-        return present_backend_select(backend);
-    }
-    return present_backend_select("vulkan"); /* falls back to sdl if unavailable */
-}
-
 /* The "Hardware" renderer = the GPU per-sprite scene path (renderer=benren +
- * present=vulkan). Read live each frame so the pause-menu RENDERER row switches
- * Software<->Hardware instantly, with NO window/backend teardown. */
+ * present=vulkan; the value is only a name, see present_sdl.c for the driver). Read live each frame
+ * so the pause-menu RENDERER row switches Software<->Hardware instantly, with NO window/backend
+ * teardown. */
 /* Is the BenRen renderer (Software OR Hardware) the effective renderer? It can build
  * the wide tilemap (re-deriving off-screen columns) — what free cam needs to pan. */
 int hw_benren_active(void) {
@@ -1377,28 +1364,18 @@ int hw_init(const char *title, const char **disk_paths, int n_disks) {
         }
         SDL_free(gamepads);
 
-        /* Pick the present (window-owning) backend — Vulkan when available, else SDL;
-         * the same window serves every renderer (see hw_resolve_backend). */
 #ifdef BENEFACTOR_ANDROID
         /* A touch is delivered as a finger event the controls can claim; the
          * synthetic mouse click SDL derives from it by default would fire the
          * player's weapon from the same tap. */
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 #endif
-        s_backend = hw_resolve_backend();
+        /* One window for every renderer: SOFTWARE and HARDWARE only differ in which
+         * present call runs. */
+        s_backend = present_backend_sdl();
         if (s_backend->init(title, s_hw_out_w, HW_DISPLAY_H) != 0) {
-            const PresentBackend *sdl = present_backend_sdl();
-            if (s_backend == sdl) {
-                return -1; /* sdl itself failed: nothing to fall back to */
-            }
-            HW_LOG("[render] backend '%s' init failed (%s); falling back to sdl\n", s_backend->name,
-                   SDL_GetError());
-            s_backend = sdl;
-            if (s_backend->init(title, s_hw_out_w, HW_DISPLAY_H) != 0) {
-                return -1;
-            }
+            return -1;
         }
-        HW_LOG("[render] present backend: %s\n", s_backend->name);
 #ifdef BENEFACTOR_ANDROID
         /* The on-screen controls are drawn over the presented frame, in output
          * pixels, by the backend that owns the renderer. */
@@ -1599,7 +1576,7 @@ static int hw_present_body(void) {
         int overlay = pc_pause_active() || pc_toast_visible() || g_level_select_visible ||
                       pc_freecam_fade_alpha() > 0;
         /* Feed the backend this frame's projected light + playfield + effect flags
-         * (Hardware applies them in its lighting pass; SDL has no set_effects). */
+         * (only the per-sprite present applies them). */
         if (s_backend->set_effects) {
             s_backend->set_effects(native_render_fx_frame());
         }

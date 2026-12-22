@@ -52,7 +52,7 @@ const char *pc_cfg_key(int i);
 const char *pc_cfg_desc(int i);
 
 /* Frame-renderer mode — WHAT composes the frame (distinct from the present
- * backend, BENEFACTOR_RENDER=sdl|vulkan, which is only HOW the finished surface
+ * knob, present=sdl|vulkan, which is only HOW the finished surface
  * reaches the screen). Resolved from the "renderer" cfg knob:
  *   "vanilla" — copper-walk bitplane render, Amiga-blit-faithful, 352px.
  *   "benren"  — the sprite-based draw-list renderer (no Amiga blit). Composes
