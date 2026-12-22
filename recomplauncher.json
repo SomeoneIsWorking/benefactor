@@ -30,7 +30,7 @@
     }
   ],
   "start": {
-    "program": ["benefactor-pc.exe", "Benefactor.app", "Benefactor-x86_64.AppImage"],
+    "program": ["benefactor-pc.exe", "Benefactor.app", "Benefactor-x86_64.AppImage", "AppRun"],
     "args": ["--disk1={input:disk1}", "--disk2={input:disk2}", "--disk3={input:disk3}"]
   },
   "config": [
@@ -171,6 +171,6 @@
     }
   ],
   "system": {
-    "linux": { "glibc": "2.38" }
+    "linux": { "glibc": "2.35" }
   }
 }

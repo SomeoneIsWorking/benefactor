@@ -177,8 +177,10 @@ def check_launcher(program: Path, profile: dict, folder: Path) -> None:
     settings = Path(profile["config"][0]["file"][0]["path"].replace("{data}", str(data)))
     settings.parent.mkdir(parents=True)
     settings.write_text('{\n  "skip_intro": true\n}\n', encoding="utf-8")
-    environment = {key: value for key, value in os.environ.items() if key != "BENEFACTOR_CONFIG"}
+    dropped = ("BENEFACTOR_CONFIG", "APPIMAGE")
+    environment = {key: value for key, value in os.environ.items() if key not in dropped}
     environment |= {"RECOMPLAUNCHER": "1", "RECOMPLAUNCHER_DATA": str(data)}
+    environment |= {"APPDIR": str(program.parent)}
     environment |= {"RECOMPLAUNCHER_MODE": "desktop", "SDL_AUDIO_DRIVER": "dummy"}
     disks = [f"--disk{number}={ROOT / f'Disk.{number}'}" for number in (1, 2, 3)]
     log = folder / "launcher.log"
