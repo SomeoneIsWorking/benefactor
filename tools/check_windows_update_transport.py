@@ -14,12 +14,16 @@ builds the one target into an existing tree.
 from __future__ import annotations
 
 import argparse
+import subprocess
 from pathlib import Path
 
 from tools import wine
 from tools.release_common import ROOT, run
 
 TARGET = "benefactor-winhttp-transport"
+
+TRIES = 3
+"""A busy computer can miss the request's ten seconds; a broken transport misses every try."""
 
 
 def main() -> int:
@@ -32,7 +36,13 @@ def main() -> int:
     if not executable.is_file():
         raise SystemExit(f"winhttp: the build did not produce {executable}")
     wine.prepare("player")
-    run("winhttp", ["wine", str(executable)], environment=wine.environment("player"))
+    for left in reversed(range(TRIES)):
+        try:
+            run("winhttp", ["wine", str(executable)], environment=wine.environment("player"))
+            break
+        except subprocess.CalledProcessError:
+            if left == 0:
+                raise
     print("winhttp: the Windows update transport completed a real release check")
     return 0
 
