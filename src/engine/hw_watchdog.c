@@ -31,7 +31,7 @@ static volatile sig_atomic_t s_wd_ticks = 0;
 static volatile uint64_t s_wd_start = 0; /* guest instructions when armed */
 
 /* The longest honest frame, a level's load, was measured at 3.4 million. */
-#define WD_INSTRUCTIONS_MAX 50000000u
+#define WD_INSTRUCTIONS_MAX 50000000
 #define WD_TICK_SECONDS 1
 
 #define WD_TRACE_DEPTH 64
@@ -85,8 +85,9 @@ static void hw_watchdog_handler(int sig) {
     }
     const int ticks = s_wd_ticks + 1;
     s_wd_ticks = ticks;
-    if (rt_get_executed_instructions() - s_wd_start < WD_INSTRUCTIONS_MAX &&
-        ticks * WD_TICK_SECONDS < s_wd_seconds) {
+    /* Signed: caught in the middle of a restart, the count can read as less than at the start. */
+    const int64_t ran = (int64_t)(rt_get_executed_instructions() - s_wd_start);
+    if (ran < WD_INSTRUCTIONS_MAX && ticks * WD_TICK_SECONDS < s_wd_seconds) {
 #ifndef _WIN32
         alarm(WD_TICK_SECONDS);
 #endif

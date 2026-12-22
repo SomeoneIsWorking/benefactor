@@ -277,9 +277,21 @@ class Runtime final {
         return executor.state().elapsed_cycles;
     }
 
+    /* The watchdog measures a frame by this count, so a restart or a loaded state
+     * must not turn it back. */
+    [[nodiscard]] std::uint64_t executed_instructions() const noexcept {
+        return instruction_base + executor.state().executed_instructions;
+    }
+
+    void replace_cpu(const amigaport::CpuState &cpu) {
+        const std::uint64_t executed = executed_instructions();
+        executor.state() = cpu;
+        instruction_base = executed - cpu.executed_instructions;
+    }
+
     void reset(M68KCtx *ctx, BenefactorImageKind kind) {
         cycle_base += executor.state().elapsed_cycles;
-        executor.state() = {};
+        replace_cpu({});
         activate(kind);
         bind(ctx);
     }
@@ -419,7 +431,7 @@ class Runtime final {
         if (kind != current_image().kind) {
             activate(kind);
         }
-        executor.state() = in.cpu;
+        replace_cpu(in.cpu);
         cycle_base = in.cycle_base;
         cycles_seen.store(in.cycles_seen, std::memory_order_relaxed);
     }
@@ -583,6 +595,7 @@ class Runtime final {
     std::atomic<std::uint32_t> last_call_address{};
     std::atomic<std::uint32_t> last_pc{};
     std::uint64_t cycle_base{};
+    std::uint64_t instruction_base{};
     std::atomic<std::uint64_t> cycles_seen{};
     static constexpr std::size_t kCallRingCapacity = 64U;
     std::array<std::atomic<std::uint32_t>, kCallRingCapacity> calls{};
@@ -1051,7 +1064,7 @@ uint64_t rt_get_cycles_elapsed(void) {
 }
 
 uint64_t rt_get_executed_instructions(void) {
-    return g_runtime ? g_runtime->executor.state().executed_instructions : 0u;
+    return g_runtime ? g_runtime->executed_instructions() : 0u;
 }
 
 int rt_insn_ring_snapshot(uint32_t *destination, int capacity) {
