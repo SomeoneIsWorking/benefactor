@@ -12,7 +12,7 @@ outside this repository; this plan is the game's part.
 
 ## Design
 
-- `packaging/recomplauncher.json` is the profile: the three disks as inputs, the game's options, where saves
+- `recomplauncher.json` is the profile: the three disks as inputs, the game's options, where saves
   are. The packagers put it at the top of the Windows and macOS zips and at the AppImage's root, and the
   publisher refuses a zip without it. Setting ids and the order of `saves` never change once released.
 - The CRC32 values of the disks were taken from files that match this project's SHA-256 identities

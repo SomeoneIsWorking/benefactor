@@ -114,9 +114,8 @@ def check_sums(folder: Path) -> None:
             refuse(PREFIX, f"{name} does not match SHA256SUMS")
 
 
-def check_launcher(program: Path, folder: Path) -> None:
+def check_launcher(program: Path, profile: dict, folder: Path) -> None:
     """RecompLauncher writes the settings where the profile says; the game must read them there."""
-    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
     data = folder / "launcher"
     settings = Path(profile["config"][0]["file"][0]["path"].replace("{data}", str(data)))
     settings.parent.mkdir(parents=True)
@@ -151,7 +150,8 @@ def check(version: str) -> None:
         ["gh", "release", "download", f"v{version}", "--repo", REPOSITORY, "--dir", str(packages)],
     )
     check_sums(packages)
-    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
+    tagged = f"v{version}:{LAUNCHER_PROFILE.relative_to(ROOT)}"
+    profile = json.loads(output("git", "show", tagged))
     for package in sorted(packages.glob("*.zip")):
         with zipfile.ZipFile(package) as archive:
             if archive.testzip() or json.loads(archive.read(LAUNCHER_PROFILE.name)) != profile:
@@ -164,7 +164,7 @@ def check(version: str) -> None:
     unpacked = folder / "squashfs-root"
     if json.loads((unpacked / LAUNCHER_PROFILE.name).read_bytes()) != profile:
         refuse(PREFIX, "the AppImage carries another launcher profile")
-    check_launcher(unpacked / "AppRun", folder)
+    check_launcher(unpacked / "AppRun", profile, folder)
     play(folder / "play", unpacked / "AppRun")
     print(f"release: v{version}: packages match their sums and the AppImage plays")
 

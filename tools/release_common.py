@@ -39,7 +39,7 @@ def replace_directory(path: Path) -> None:
     path.mkdir(parents=True)
 
 
-LAUNCHER_PROFILE = ROOT / "packaging/recomplauncher.json"
+LAUNCHER_PROFILE = ROOT / "recomplauncher.json"
 """Tells RecompLauncher how to set the game up; it is only read from a download."""
 
 INSTALL_COMPONENT = ("--component", "benefactor")
