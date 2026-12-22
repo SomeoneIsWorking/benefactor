@@ -30,15 +30,15 @@ setup_ui::Config setup_config() {
     config.message =
         "Choose the files of the game's three disks, or one ZIP or LHA with all three.";
     config.hint =
-        "Copies of the original disks as .ipf or extended .adf files, or the files Disk.1 to "
-        "Disk.3 that WHDLoad's installer makes from them. Their names do not matter.\n"
-        "Ordinary ADF and DMS files and cracked versions do not work.";
+        "They can be .adf or .ipf files, or the files Disk.1 to Disk.3 of a WHDLoad install, "
+        "also with each disk in a ZIP of its own. Their names do not matter.\n"
+        "Choose all three at once.";
     config.footer = "Your disks are copied into this device's private storage and never uploaded.";
     for (std::size_t index = 0; index < kDiskCount; ++index) {
-        config.files.push_back(
-            setup_ui::FileSpec{disk_key(index), kDiskNames[index],
-                               std::string{"Original disk "} + std::to_string(index + 1) + " (" +
-                                   kDiskNames[index] + ", CRC " + kDiskCrcs[index] + ")"});
+        config.files.push_back(setup_ui::FileSpec{disk_key(index), kDiskNames[index],
+                                                  std::string{"Disk "} + std::to_string(index + 1) +
+                                                      " (a WHDLoad " + kDiskNames[index] +
+                                                      " has CRC " + kDiskCrcs[index] + ")"});
     }
     config.accepts_archive = true;
     config.archive_extensions = {".zip", ".lha", ".lzh"};

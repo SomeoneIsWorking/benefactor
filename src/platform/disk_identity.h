@@ -13,6 +13,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace benefactor::platform {
 
@@ -34,6 +35,12 @@ std::optional<std::size_t> identify_disk(const std::filesystem::path &path, std:
 
 /* Which of the three disks these bytes are, if any. */
 std::optional<std::size_t> identify_image(std::span<const std::uint8_t> image);
+
+/* What a file that is none of the disks is and what is needed, for the player. */
+std::string describe_refusal(const std::string &name, std::span<const std::uint8_t> content);
+
+/* A file the player chose, up to a size no form of the disks exceeds. */
+std::vector<std::uint8_t> read_disk_file(const std::filesystem::path &path);
 
 /* Put three paths in disk order, whichever order they came in. False, with the
  * reason, unless they are the three shipped disks. */

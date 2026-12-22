@@ -10,45 +10,38 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace benefactor::platform {
 namespace {
 
-std::string prepare_archive(const DiskSelectionStore &store, const std::filesystem::path &archive,
-                            DiskSelectionStore::Paths &found) {
-    std::string failure;
-    const auto pending = store.reserve_import(failure);
-    if (pending.empty()) {
-        return failure.empty() ? "The disk import area could not be prepared" : failure;
-    }
-    return disks_in_archive(archive, pending, found);
-}
-
-/* Direct picks are staged outside the store's managed slot, so each is put into
- * the store's own import directory, as a disk image: the promotion accepts only
- * paths it owns. */
-std::string prepare_files(const DiskSelectionStore &store,
-                          const std::vector<setup_ui::StagedFile> &files,
-                          DiskSelectionStore::Paths &found) {
+/* The chosen files are staged outside the store's managed slot, so the disks are
+ * put into the store's own import directory: the promotion accepts only paths
+ * it owns. */
+std::string prepare(const DiskSelectionStore &store, const std::vector<setup_ui::StagedFile> &files,
+                    DiskSelectionStore::Paths &found) {
     std::string failure;
     const auto pending = store.create_import_directory(failure);
     if (pending.empty()) {
-        return failure;
+        return failure.empty() ? "The disk import area could not be prepared" : failure;
     }
+    DiskCollection disks;
     for (const setup_ui::StagedFile &file : files) {
-        const auto disk = read_disk(file.path, failure);
+        if (file.is_archive) {
+            failure = disks.add_archive(file.path, pending / "unpacked");
+            if (!failure.empty()) {
+                return failure;
+            }
+            continue;
+        }
+        auto disk = read_disk(file.path, failure);
         if (!disk) {
             return failure;
         }
-        const auto target = pending / kDiskNames[disk->index];
-        if (!store_disk(file.path, *disk, target, failure)) {
-            return failure;
-        }
-        found[disk->index] = target;
+        disks.add(std::move(*disk));
     }
-    const std::string missing = missing_disks(found);
-    return missing.empty() ? std::string{} : "Still needed: " + missing;
+    return disks.store(pending, found);
 }
 
 } // namespace
@@ -60,8 +53,7 @@ std::string validate_staged_disks(DiskSelectionStore *store,
     if (have_archive && files.size() != 1) {
         return "Provide either one archive or the three disk files, not both";
     }
-    std::string refusal = have_archive ? prepare_archive(*store, files.front().path, found)
-                                       : prepare_files(*store, files, found);
+    std::string refusal = prepare(*store, files, found);
     if (!refusal.empty() || !validate_set(found, refusal)) {
         std::string discard_error;
         store->discard_import(discard_error);

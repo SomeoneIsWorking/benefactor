@@ -88,7 +88,7 @@ below describe ownership without asserting implementation state.
 | Windows under Wine | Start the Windows build here as a named Windows user: the installation per user, the environment | `tools/wine.py` | `wine.environment`, `wine.prepare` | `docs/issues/0062` |
 | Pinned shared revisions | Every shared checkout the release workflow pins must name a pushed commit, because the local build resolves a sibling tree and CI authenticates the pin | `.github/workflows/release.yml` (single list of pins), `tools/pinned_revisions.py` | `require_pinned_revisions`, `python -m tools.pinned_revisions` | `AGENTS.md` |
 | Disk identity | Validate the exact three player-owned images without extracting content | `tools/disk_identity.py`, `tools/verify_disks.py` | `validate_disk_set` | `README.md` |
-| Disk forms | Turn whatever form the player's disks come in (IPF, extended ADF, ZIP, LHA) into the three known images | `src/platform/disk_forms.cpp`, `raw_disk.cpp` (raw tracks), `lha_archive.cpp` | `read_disk`, `disks_in_archive` | `docs/plans/0063` |
+| Disk forms | Turn whatever form the player's disks come in (ADF, IPF, extended ADF, ZIP, LHA) into the three known images | `src/platform/disk_forms.cpp`, `adf_disks.cpp` (the game's blocks in ordinary ADFs), `raw_disk.cpp` (raw tracks), `lha_archive.cpp` | `read_disk`, `DiskCollection` | `docs/plans/0063`, `docs/plans/0065` |
 | Reverse engineering | Binary facts, gameplay/audio maps, claims, issues, and frontier | `instructions/`, `docs/issues/`, `docs/re-frontier.md` | project information tools | `docs/re-frontier.md` |
 
 ## Where does new work go?

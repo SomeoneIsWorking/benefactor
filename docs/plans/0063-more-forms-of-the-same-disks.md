@@ -30,7 +30,7 @@ raw track.
 | `.scp` | Yes | Turning flux timings into bits, then the same decoder. The most work and the rarest | Format is published |
 | WHDLoad folder as `.zip` | Yes | Works since 0062: the disks are found among the other files | - |
 | WHDLoad folder as `.lha` | Yes | An LHA reader (`-lh0-`, `-lh5-`) | Ours, or a permissively licensed one after reading its terms |
-| Ordinary `.adf` | No: 901,120 bytes for 1,003,520 bytes of disk. Those in circulation are cracked versions, which are different programs (0035) | - | - |
+| Ordinary `.adf` | Its size cannot hold the disk, but the data the game reads can be there | See plan 0065 | - |
 | `.dms` | Not normally: it packs what an ordinary `.adf` holds | - | - |
 
 ## Order

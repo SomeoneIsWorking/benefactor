@@ -305,6 +305,7 @@ set(BENEFACTOR_SOURCES
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     list(APPEND BENEFACTOR_SOURCES
         src/platform/desktop_setup.cpp
+        src/platform/adf_disks.cpp
         src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
@@ -317,6 +318,7 @@ endif()
 if(BENEFACTOR_WEB)
     list(REMOVE_ITEM BENEFACTOR_SOURCES src/main.c)
     list(APPEND BENEFACTOR_SOURCES
+        src/platform/adf_disks.cpp
         src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
@@ -335,6 +337,7 @@ if(BENEFACTOR_WEB)
 elseif(ANDROID)
     list(APPEND BENEFACTOR_SOURCES
         src/platform/android_setup.cpp
+        src/platform/adf_disks.cpp
         src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
@@ -495,6 +498,7 @@ if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     add_executable(benefactor_test_setup_flow
         tests/test_setup_flow.cpp
         src/common/log.c
+        src/platform/adf_disks.cpp
         src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
@@ -508,11 +512,23 @@ if(NOT ANDROID AND NOT BENEFACTOR_WEB)
         COMMAND benefactor_test_setup_flow "${CMAKE_CURRENT_BINARY_DIR}/verification/setup-flow")
     add_executable(benefactor_test_disk_identity
         tests/test_disk_identity.cpp
+        src/platform/adf_disks.cpp
         src/platform/disk_identity.cpp)
     target_include_directories(benefactor_test_disk_identity PRIVATE src)
     target_link_libraries(benefactor_test_disk_identity PRIVATE lucent::lucent)
     add_test(NAME benefactor_disk_identity
         COMMAND benefactor_test_disk_identity "${CMAKE_CURRENT_BINARY_DIR}/verification/disk-identity")
+    add_executable(benefactor_test_disk_forms
+        tests/test_disk_forms.cpp
+        src/platform/adf_disks.cpp
+        src/platform/disk_forms.cpp
+        src/platform/disk_identity.cpp
+        src/platform/lha_archive.cpp
+        src/platform/raw_disk.cpp)
+    target_include_directories(benefactor_test_disk_forms PRIVATE src)
+    target_link_libraries(benefactor_test_disk_forms PRIVATE lucent::zip lucent::lucent)
+    add_test(NAME benefactor_disk_forms
+        COMMAND benefactor_test_disk_forms "${CMAKE_CURRENT_BINARY_DIR}/verification/disk-forms")
     # A regression deadlocks rather than failing.
     set_tests_properties(benefactor_setup_flow PROPERTIES TIMEOUT 30)
 endif()

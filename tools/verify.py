@@ -44,6 +44,7 @@ CXX_TIDY_PATHS = (
     "tests/test_state_patch.cpp",
     "src/port/save_import.cpp",
     "tests/test_save_import.cpp",
+    "src/platform/adf_disks.cpp",
     "src/platform/disk_identity.cpp",
     "tests/test_disk_identity.cpp",
     "src/platform/raw_disk.cpp",
@@ -401,6 +402,7 @@ def main() -> int:
         cpp_compiler,
         "disk-identity",
         [
+            "src/platform/adf_disks.cpp",
             "src/platform/disk_identity.cpp",
             "tests/test_disk_identity.cpp",
             str(_lucent_root() / "src" / "content.cpp"),

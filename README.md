@@ -29,31 +29,33 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 ### The disks
 
-No game files are included. You need copies of the game's three original disks. Any of these forms works:
+No game files are included. You need your own copies of the game's three disks. Any of these forms works:
 
-- `.ipf` files, or extended `.adf` files, which keep a disk exactly as it is.
-- The files `Disk.1`, `Disk.2` and `Disk.3` that WHDLoad's installer makes, 1,003,520 bytes each.
-- One `.zip` or `.lha` with all three.
+- Ordinary `.adf` files.
+- `.ipf` files, or extended `.adf` files.
+- The `Benefactor_v1.2_0636.lha` package for WHDLoad, or the files `Disk.1`, `Disk.2` and `Disk.3` from a WHDLoad
+  install.
 
-Start the game, press Choose files and pick all three, or the one archive. You can also drop them on the window. The
-names do not matter: the game knows the disks by their contents, and says what is wrong with any other file.
+They can be loose, in one `.zip`, or in a `.zip` each.
 
-These do not work: ordinary `.adf` files (901,120 bytes), `.dms`, and cracked or altered versions. The disks have their
-own format, which an ordinary disk copier cannot read.
+Start the game, press Choose files and pick all three at once, or the one archive. You can also drop them on the window.
+The names do not matter: the game knows the disks by their contents, and says what is wrong with any other file.
 
-To make the files from your own disks, use the Amiga program WHDLoad, which runs disk games from a hard disk:
+An ordinary `.adf` cannot hold the disks as they were made, so those files are versions somebody converted. The game
+looks for its own data in them, and takes them when all of it is there and unchanged. That holds for the version known
+as CLS, with or without a trainer; the trainer's cheats do not come along. If yours is refused, please open an issue
+with the name of the version. `.dms` files do not work.
 
-1. On an Amiga with a hard disk and WHDLoad, start WHDLoad's installer for Benefactor.
-2. Insert the three original disks when it asks.
-3. Copy `Disk.1`, `Disk.2` and `Disk.3` from the folder it made to your computer or phone.
+These are the sums of files that work. The first three are also on the setup screen:
 
-To check files of the second kind, compare these. The CRC is also shown on the setup screen:
-
-| Disk | CRC-32 | SHA-256 |
+| File | CRC-32 | SHA-256 |
 | --- | --- | --- |
-| `Disk.1` | `97DD4424` | `25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916` |
-| `Disk.2` | `B4351245` | `f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73` |
-| `Disk.3` | `F3C54B24` | `8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42` |
+| WHDLoad `Disk.1` | `97DD4424` | `25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916` |
+| WHDLoad `Disk.2` | `B4351245` | `f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73` |
+| WHDLoad `Disk.3` | `F3C54B24` | `8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42` |
+| CLS disk 1, `.adf` | `4CED7A74` | `0b7bc60dacc4ab66bb582c51d8fd12181693749f05ac49b7d7acbc31eeee9b71` |
+| CLS disk 2, `.adf` | `A94252A6` | `2acbe50c90ad2302d97eaa0d18fa9eb6f8c15548817142676eb3960cb4ecd2be` |
+| CLS disk 3, `.adf` | `03F20724` | `afa4b06727dbf7c0d75649d4737bc832dbbb4ff95cf8c0bdd20a37260cb25b2a` |
 
 ## What it adds
 
