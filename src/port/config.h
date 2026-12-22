@@ -23,6 +23,9 @@ extern "C" {
 #endif
 
 void pc_config_load(void); /* load benefactor.json / $BENEFACTOR_CONFIG */
+/* Put the windowed game's own defaults (Hardware renderer, widescreen that
+ * follows the window, drop shadows) under the config file. */
+void pc_cfg_use_player_defaults(void);
 
 /* Unified resolvers (ENV > REPL > JSON > def). Use these for all settings. */
 int pc_cfg_int(const char *key, int def);

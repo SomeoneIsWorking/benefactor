@@ -8,8 +8,8 @@
   "_comment1": "Extra HORIZONTAL reach (px) for pickup + interaction, on top of vanilla (vertical unchanged). Independent of modern controls — applies in BOTH schemes (vanilla extends Fire's reach; modern moves it to X). 0 = exact original reach. The OPTIONS menu toggle uses 5.",
   "interact_extend": 0,
 
-  "_comment2": "Widescreen preset: disabled | 16:9 | ultrawide (21:9) | auto (follows the window aspect). Overrides the legacy 'widescreen' pixel-width knob.",
-  "widescreen_mode": "disabled",
+  "_comment2": "Widescreen preset: disabled | 16:9 | ultrawide (21:9) | auto (follows the window aspect, the default). Overrides the legacy 'widescreen' pixel-width knob.",
+  "widescreen_mode": "auto",
 
   "_comment3": "Game speed: normal | turbo (= 1.2x) | hyper (= 1.5x; pause OPTIONS menu). The separate FAST FORWARD binding below runs 5x while HELD. Music + SFX always play at normal real-time speed regardless.",
   "game_speed": "normal",

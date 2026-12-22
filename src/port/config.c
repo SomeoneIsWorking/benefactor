@@ -263,6 +263,41 @@ static int cfg_parse_bool(const char *v, int def) {
     return (int)strtol(v, NULL, 0) != 0;
 }
 
+/* What the game looks like before the player has chosen anything: the built-in
+ * layer under the config file. Only the windowed game asks for it. A headless,
+ * harness or lockstep run is compared against the original picture and keeps the
+ * plain defaults its callers name. */
+static const struct {
+    const char *key, *val;
+} s_player_defaults[] = {
+    {"renderer", "benren"},
+    {"present", "vulkan"}, /* together: the HARDWARE renderer */
+    {"widescreen_mode", "auto"},
+    {"fx_shadow", "true"},
+};
+static int s_player_defaults_on = 0;
+
+void pc_cfg_use_player_defaults(void) {
+    s_player_defaults_on = 1;
+}
+
+static const char *cfg_player_default(const char *key) {
+    if (!s_player_defaults_on) {
+        return NULL;
+    }
+    /* A pixel width the player set by hand is an answer to the same question. */
+    if (!strcmp(key, "widescreen_mode") &&
+        (cfg_env("widescreen") || cfg_session("widescreen") || find_value("widescreen"))) {
+        return NULL;
+    }
+    for (size_t i = 0; i < sizeof s_player_defaults / sizeof s_player_defaults[0]; i++) {
+        if (!strcmp(s_player_defaults[i].key, key)) {
+            return s_player_defaults[i].val;
+        }
+    }
+    return NULL;
+}
+
 int pc_cfg_int(const char *key, int def) {
     const char *v;
     v = cfg_env(key);
@@ -274,6 +309,9 @@ int pc_cfg_int(const char *key, int def) {
         return (int)strtol(v, NULL, 0);
     }
     v = find_value(key);
+    if (!v) {
+        v = cfg_player_default(key);
+    }
     if (v) {
         return (int)strtol(v, NULL, 0);
     }
@@ -291,6 +329,9 @@ int pc_cfg_bool(const char *key, int def) {
         return cfg_parse_bool(v, def);
     }
     v = find_value(key);
+    if (!v) {
+        v = cfg_player_default(key);
+    }
     if (v) {
         return cfg_parse_bool(v, def);
     }
@@ -354,6 +395,14 @@ int pc_cfg_show(const char *key, char *out, int cap, const char **src) {
         cfg_copy_token(v, out, cap);
         if (src) {
             *src = "json";
+        }
+        return 1;
+    }
+    v = cfg_player_default(key);
+    if (v) {
+        snprintf(out, cap, "%s", v);
+        if (src) {
+            *src = "default";
         }
         return 1;
     }

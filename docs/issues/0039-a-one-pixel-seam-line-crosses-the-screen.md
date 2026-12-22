@@ -14,8 +14,10 @@ updated: 2026-12-22
 - Only the screenshot: the line is one or two pixels tall and spans the full width shown. In the
   wall at the left it reads as a darker row, and in the black area as a broken row of dim brown and
   grey dots.
-- Level, position, settings, device and build were never stated, so the cause below is matched to the
-  screenshot by appearance and mechanism, not on the reporting device.
+- 2026-12-22: a second screenshot, level 9 by the torch, with lines exactly 16 game rows apart at a
+  scale of 2.5. The build and device were not stated. That view at that scale (1250x705) on llvmpipe
+  has 14 lines before the fix and none after it. v0.5.3 and older, on every platform, still have the
+  seam.
 
 ## Cause
 

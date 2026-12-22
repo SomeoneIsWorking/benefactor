@@ -1316,6 +1316,9 @@ void hw_request_headless(void) {
 int hw_init(const char *title, const char **disk_paths, int n_disks) {
     pc_config_load();
     s_headless = s_force_headless || pc_cfg_bool("headless", 0);
+    if (!s_headless) {
+        pc_cfg_use_player_defaults();
+    }
     /* Run the game's own frames as fast as the host can, instead of pacing to
      * 50Hz. The game's frame SEQUENCE is unchanged — the beam is derived from
      * consumed guest cycles, not from wall-clock — so a differential run gets
