@@ -9,12 +9,33 @@ rather than a missing package.
 from __future__ import annotations
 
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from tools import verify
+
+
+class ChangedSourcesTest(unittest.TestCase):
+    def test_only_edited_and_new_sources_are_read(self) -> None:
+        def listing(arguments: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            names = "src/a.c\nREADME.md\n" if arguments[1] == "diff" else "src/new.c\n"
+            return subprocess.CompletedProcess(arguments, 0, names)
+
+        with patch.object(verify.subprocess, "run", side_effect=listing):
+            self.assertEqual(
+                ["src/a.c", "src/new.c"], verify._changed(("src/a.c", "src/b.c", "src/new.c"))
+            )
+
+    def test_nothing_changed_starts_no_tool(self) -> None:
+        with (
+            patch.object(verify, "_changed", return_value=[]),
+            patch.object(verify, "_run") as run,
+        ):
+            verify._tidy(("src/a.c",), [])
+        run.assert_not_called()
 
 
 class MissingToolTest(unittest.TestCase):

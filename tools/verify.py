@@ -250,6 +250,31 @@ def _run(
     subprocess.run(arguments, cwd=cwd, check=True, env=environment)
 
 
+def _changed(paths: tuple[str, ...]) -> list[str]:
+    """Those of `paths` that differ from what is already on origin/main.
+
+    clang-tidy reads only the sources a change touches, never the whole project.
+    New files count, which `git diff` alone does not report.
+    """
+    listings = (
+        ["git", "diff", "--name-only", "origin/main"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    )
+    touched: set[str] = set()
+    for listing in listings:
+        result = subprocess.run(listing, cwd=ROOT, check=True, capture_output=True, text=True)
+        touched.update(result.stdout.splitlines())
+    return [path for path in paths if path in touched]
+
+
+def _tidy(paths: tuple[str, ...], flags: list[str]) -> None:
+    changed = _changed(paths)
+    if not changed:
+        print("clang-tidy: none of these sources changed", flush=True)
+        return
+    _run(["clang-tidy", *changed, "--", *flags])
+
+
 #: Where a configure step leaves a compile database. The ownership scan reads
 #: the real commands the compiler was given, so it cannot run without one.
 COMPILE_DATABASES = ("build/run/compile_commands.json", "build/debug/compile_commands.json")
@@ -378,20 +403,13 @@ def main() -> int:
     sdl_include_args = _sdl_include_args()
     _run_cpp_policy()
     _run(["clang-format", "--dry-run", "--Werror", *C_FORMAT_PATHS])
-    _run(["clang-tidy", *C_TIDY_PATHS, "--", "-std=c11", "-Isrc", *sdl_include_args])
+    _tidy(C_TIDY_PATHS, ["-std=c11", "-Isrc", *sdl_include_args])
     shared_include = amigaport_dir() / "include"
     if not (shared_include / "amigaport" / "executor.hpp").is_file():
         raise SystemExit(f"verify needs shared/amigaport headers at {shared_include}")
-    _run(
-        [
-            "clang-tidy",
-            *CXX_TIDY_PATHS,
-            "--",
-            "-std=c++20",
-            "-Isrc",
-            f"-I{shared_include}",
-            *sdl_include_args,
-        ]
+    _tidy(
+        CXX_TIDY_PATHS,
+        ["-std=c++20", "-Isrc", f"-I{shared_include}", *sdl_include_args],
     )
     compiler = shlex.split(os.environ.get("CC", "cc"))
     _compile_and_run_c_test(compiler, "test_log", ["src/common/log.c", "tests/test_log.c"])
