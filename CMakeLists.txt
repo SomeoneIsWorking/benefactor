@@ -305,8 +305,11 @@ set(BENEFACTOR_SOURCES
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     list(APPEND BENEFACTOR_SOURCES
         src/platform/desktop_setup.cpp
+        src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
+        src/platform/lha_archive.cpp
+        src/platform/raw_disk.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp)
 endif()
@@ -314,8 +317,11 @@ endif()
 if(BENEFACTOR_WEB)
     list(REMOVE_ITEM BENEFACTOR_SOURCES src/main.c)
     list(APPEND BENEFACTOR_SOURCES
+        src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
+        src/platform/lha_archive.cpp
+        src/platform/raw_disk.cpp
         src/platform/selection_report.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
@@ -329,8 +335,11 @@ if(BENEFACTOR_WEB)
 elseif(ANDROID)
     list(APPEND BENEFACTOR_SOURCES
         src/platform/android_setup.cpp
+        src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
+        src/platform/lha_archive.cpp
+        src/platform/raw_disk.cpp
         src/platform/selection_report.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
@@ -492,8 +501,11 @@ if(NOT ANDROID AND NOT BENEFACTOR_WEB)
     add_executable(benefactor_test_setup_flow
         tests/test_setup_flow.cpp
         src/common/log.c
+        src/platform/disk_forms.cpp
         src/platform/disk_identity.cpp
         src/platform/disk_selection_store.cpp
+        src/platform/lha_archive.cpp
+        src/platform/raw_disk.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp)
     target_include_directories(benefactor_test_setup_flow PRIVATE src)

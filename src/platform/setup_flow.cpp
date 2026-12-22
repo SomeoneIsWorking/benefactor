@@ -1,6 +1,7 @@
 /* setup_flow.cpp — see setup_flow.h. */
 #include "platform/setup_flow.h"
 
+#include "platform/disk_forms.h"
 #include "platform/disk_identity.h"
 #include "platform/disk_selection_store.h"
 #include "platform/staged_disks.h"
@@ -26,11 +27,12 @@ std::string disk_key(std::size_t disk) {
 setup_ui::Config setup_config() {
     setup_ui::Config config;
     config.title = "Benefactor setup";
-    config.message = "Choose the files of the game's three disks, or one ZIP with all three.";
+    config.message =
+        "Choose the files of the game's three disks, or one ZIP or LHA with all three.";
     config.hint =
-        "These are the files WHDLoad's installer makes on an Amiga from the original disks: "
-        "Disk.1, Disk.2 and Disk.3, 1,003,520 bytes each. Their names do not matter.\n"
-        "ADF, IPF and DMS files and cracked versions do not work.";
+        "Copies of the original disks as .ipf or extended .adf files, or the files Disk.1 to "
+        "Disk.3 that WHDLoad's installer makes from them. Their names do not matter.\n"
+        "Ordinary ADF and DMS files and cracked versions do not work.";
     config.footer = "Your disks are copied into this device's private storage and never uploaded.";
     for (std::size_t index = 0; index < kDiskCount; ++index) {
         config.files.push_back(
@@ -39,9 +41,10 @@ setup_ui::Config setup_config() {
                                    kDiskNames[index] + ", CRC " + kDiskCrcs[index] + ")"});
     }
     config.accepts_archive = true;
+    config.archive_extensions = {".zip", ".lha", ".lzh"};
     config.identify = [](const std::filesystem::path &path, std::string &reason) {
-        const auto disk = identify_disk(path, reason);
-        return disk ? disk_key(*disk) : std::string{};
+        const auto disk = read_disk(path, reason);
+        return disk ? disk_key(disk->index) : std::string{};
     };
     config.accepted_message = "Disk set accepted.";
     return config;

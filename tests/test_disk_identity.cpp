@@ -27,7 +27,7 @@ constexpr auto kRefused = std::to_array<Refused>({
     {"one.scp", "SCP"sv, 2000, "flux"},
     {"one.dms", "DMS!"sv, 2000, "DMS"},
     {"game.lha", "\x20\x30-lh5-"sv, 2000, "LHA"},
-    {"disks.zip", "PK\x03\x04"sv, 2000, "ZIP on its own"},
+    {"disks.zip", "PK\x03\x04"sv, 2000, "archive on its own"},
     {"disks.7z", "7z\xBC\xAF\x27\x1C"sv, 2000, "7z"},
     {"disks.rar", "Rar!"sv, 2000, "RAR"},
     {"disk.adz", "\x1F\x8B"sv, 2000, "gzip"},

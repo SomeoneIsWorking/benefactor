@@ -14,14 +14,14 @@ namespace benefactor::platform {
 
 namespace {
 
-constexpr std::uintmax_t kDiskSize = 1003520;
 constexpr std::array<std::string_view, 3> kDiskHashes = {
     "25416a6e390cbe94e4b2375c9513a2adf3411072fc5b6069ea34a0f3ff697916",
     "f3649c8db4adfce3c7da5e21cb018be098404771eceeec44741c2528e9071b73",
     "8dd262d02174a6706d5214b25f7bd9fc4bffe94761e16c209b880bc1dd8e7a42"};
 
 constexpr const char *kNeeded =
-    "Needed: the files WHDLoad's installer makes from the original disks, 1,003,520 bytes each.";
+    "Needed: copies of the original disks as .ipf or extended .adf files, or the files WHDLoad's "
+    "installer makes from them (1,003,520 bytes each).";
 
 /* A kind of file players choose that is not one of the disks, told by its first
  * bytes, and what to say about it. */
@@ -32,15 +32,21 @@ struct KnownKind {
 };
 
 constexpr std::array<KnownKind, 12> kKnownKinds = {{
-    {0, "CAPS", "is an IPF image of an original disk. The game cannot read that kind."},
+    {0, "CAPS",
+     "is an IPF image. Choose it on the setup screen: start the game without naming disks."},
     {0, "SCP", "is a raw flux copy of a disk. The game cannot read that kind."},
-    {0, "UAE-1ADF", "is an extended ADF image. The game cannot read that kind."},
-    {0, "UAE--ADF", "is an extended ADF image. The game cannot read that kind."},
+    {0, "UAE-1ADF",
+     "is an extended ADF image. Choose it on the setup screen: start the game without naming "
+     "disks."},
+    {0, "UAE--ADF",
+     "is an extended ADF image. Choose it on the setup screen: start the game without naming "
+     "disks."},
     {0, "DMS!", "is a DMS disk archive. The game cannot read that kind."},
-    {2, "-lh", "is an LHA archive. If it holds the three disk files, unpack it and choose them."},
-    {0, "PK\x03\x04", "is a ZIP. Choose one ZIP on its own, with all three disk files in it."},
-    {0, "7z\xBC\xAF", "is a 7z archive. Unpack it and choose the three disk files, or a ZIP."},
-    {0, "Rar!", "is a RAR archive. Unpack it and choose the three disk files, or a ZIP."},
+    {2, "-lh",
+     "is an LHA archive. Choose one archive on its own, with all three disk files in it."},
+    {0, "PK\x03\x04", "is a ZIP. Choose one archive on its own, with all three disk files in it."},
+    {0, "7z\xBC\xAF", "is a 7z archive. Unpack it and choose the three disk files."},
+    {0, "Rar!", "is a RAR archive. Unpack it and choose the three disk files."},
     {0, "\x1F\x8B", "is a gzip-packed file. Unpack it first."},
     {0, "DOS",
      "is an ordinary Amiga disk copy. Such a copy cannot hold this game's original disks; "
@@ -83,7 +89,7 @@ std::string crc32_of_file(const std::filesystem::path &path) {
 /* What a file that is none of the disks is, for the player. */
 std::string describe_refusal(const std::filesystem::path &path, std::uintmax_t size) {
     const std::string name = path.filename().string();
-    if (size == kDiskSize) {
+    if (size == kDiskBytes) {
         return name + " has the right size but not the original contents (CRC " +
                crc32_of_file(path) + "): it is altered, damaged or from another edition. " +
                kNeeded;
@@ -112,7 +118,7 @@ bool validate_disk(const std::filesystem::path &path, std::size_t index, std::st
         error = std::string{kDiskNames[index]} + " is not a regular file";
         return false;
     }
-    if (std::filesystem::file_size(path, status) != kDiskSize || status) {
+    if (std::filesystem::file_size(path, status) != kDiskBytes || status) {
         error = std::string{kDiskNames[index]} + " has the wrong size";
         return false;
     }
@@ -127,7 +133,19 @@ bool validate_disk(const std::filesystem::path &path, std::size_t index, std::st
     return true;
 }
 
+std::optional<std::size_t> disk_with_digest(const lucent::content::Sha256 &digest) {
+    const auto found = std::ranges::find(kDiskHashes, lucent::content::sha256_hex(digest));
+    if (found == kDiskHashes.end()) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(found - kDiskHashes.begin());
+}
+
 } // namespace
+
+std::optional<std::size_t> identify_image(std::span<const std::uint8_t> image) {
+    return disk_with_digest(lucent::content::sha256(std::as_bytes(image)));
+}
 
 std::optional<std::size_t> identify_disk(const std::filesystem::path &path, std::string &reason) {
     std::error_code status;
@@ -140,16 +158,15 @@ std::optional<std::size_t> identify_disk(const std::filesystem::path &path, std:
         reason = path.filename().string() + " could not be read: " + status.message();
         return std::nullopt;
     }
-    if (size == kDiskSize) {
+    if (size == kDiskBytes) {
         std::string hash_error;
         const auto digest = lucent::content::sha256_file(path, hash_error);
         if (!digest) {
             reason = path.filename().string() + " could not be read: " + hash_error;
             return std::nullopt;
         }
-        const auto found = std::ranges::find(kDiskHashes, lucent::content::sha256_hex(*digest));
-        if (found != kDiskHashes.end()) {
-            return static_cast<std::size_t>(found - kDiskHashes.begin());
+        if (const auto disk = disk_with_digest(*digest)) {
+            return disk;
         }
     }
     reason = describe_refusal(path, size);

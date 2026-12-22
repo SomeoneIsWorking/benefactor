@@ -1,7 +1,7 @@
 ---
 id: 63
 title: Accept the other forms the same three disks come in
-status: planned
+status: done
 created: 2026-12-22
 ---
 
@@ -47,3 +47,11 @@ each form; the setup must give the known sums again. That shows our reading of t
 so the first release says it is new and the refusal names the track that could not be read.
 
 The setup screen and the README then list what works.
+
+## Done
+
+2026-12-22: `.ipf`, extended `.adf` and `.lha` are read (`src/platform/disk_forms.h`, `raw_disk.h`, `lha_archive.h`), on
+the setup screen, and the first two also inside a ZIP. An extended ADF or IPF inside an LHA is not looked for. The player's
+three disks written out as each form and chosen on the setup screen start the game; a damaged one is refused by track.
+Disks named on the command line, which RecompLauncher checks by sum, must still be the plain images. No real `.ipf`
+of the game has been tried. `.scp` is left until someone asks.

@@ -18,7 +18,7 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 1. Download the [latest release](https://github.com/SomeoneIsWorking/benefactor/releases/latest) for your system, or
    [play in the browser](https://someoneisworking.github.io/benefactor/).
-2. Start it and choose your own images of the game's three disks, or one ZIP with all three. It asks once.
+2. Start it and choose your own copies of the game's three disks, or one archive with all three. It asks once.
 
 | System | Download | Needs |
 | --- | --- | --- |
@@ -29,20 +29,25 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 ### The disks
 
-No game files are included. You need one file for each of the game's three disks, 1,003,520 bytes each. The disks have
-their own format, so an ordinary disk copier cannot read them. The tool that can is the Amiga program WHDLoad, which
-runs disk games from a hard disk:
+No game files are included. You need copies of the game's three original disks. Any of these forms works:
+
+- `.ipf` files, or extended `.adf` files, which keep a disk exactly as it is.
+- The files `Disk.1`, `Disk.2` and `Disk.3` that WHDLoad's installer makes, 1,003,520 bytes each.
+- One `.zip` or `.lha` with all three.
+
+Start the game, press Choose files and pick all three, or the one archive. You can also drop them on the window. The
+names do not matter: the game knows the disks by their contents, and says what is wrong with any other file.
+
+These do not work: ordinary `.adf` files (901,120 bytes), `.dms`, and cracked or altered versions. The disks have their
+own format, which an ordinary disk copier cannot read.
+
+To make the files from your own disks, use the Amiga program WHDLoad, which runs disk games from a hard disk:
 
 1. On an Amiga with a hard disk and WHDLoad, start WHDLoad's installer for Benefactor.
 2. Insert the three original disks when it asks.
 3. Copy `Disk.1`, `Disk.2` and `Disk.3` from the folder it made to your computer or phone.
 
-Then start the game, press Choose files and pick all three, or one ZIP with all three. You can also drop them on the
-window. The names do not matter: the game knows the disks by their contents, and says what is wrong with any other file.
-
-These do not work: `.adf` files (901,120 bytes), `.ipf`, `.dms`, and cracked or altered versions.
-
-To check your files, compare these. The CRC is also shown on the setup screen:
+To check files of the second kind, compare these. The CRC is also shown on the setup screen:
 
 | Disk | CRC-32 | SHA-256 |
 | --- | --- | --- |

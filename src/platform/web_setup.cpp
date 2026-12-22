@@ -151,7 +151,8 @@ int main() {
     }
     if (!g_reported_ready) {
         g_reported_ready = true;
-        report_status("Choose the files of the game's three disks, or one ZIP with all three.");
+        report_status(
+            "Choose the files of the game's three disks, or one ZIP or LHA with all three.");
     }
     emscripten_set_main_loop(web_frame, 0, 1);
     return 0;

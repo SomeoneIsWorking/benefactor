@@ -46,6 +46,9 @@ CXX_TIDY_PATHS = (
     "tests/test_save_import.cpp",
     "src/platform/disk_identity.cpp",
     "tests/test_disk_identity.cpp",
+    "src/platform/raw_disk.cpp",
+    "tests/test_raw_disk.cpp",
+    "src/platform/lha_archive.cpp",
 )
 
 
@@ -404,6 +407,10 @@ def main() -> int:
             str(_lucent_root() / "src" / "text.cpp"),
         ],
         (str(lucent_include_dir()),),
+    )
+    # Preserved disks come as raw tracks; a misread one must be refused, not played.
+    _compile_and_run_cpp_test(
+        cpp_compiler, "raw-disk", ["src/platform/raw_disk.cpp", "tests/test_raw_disk.cpp"]
     )
     # The frame deadline is arithmetic against an injected clock, so it needs no
     # SDL and no product objects — which is the point of keeping the rule out of

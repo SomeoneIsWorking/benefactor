@@ -8,8 +8,10 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace benefactor::platform {
@@ -19,6 +21,8 @@ namespace benefactor::platform {
  * translation unit has to be told exists and a linker has to resolve. */
 inline constexpr const char *const kDiskNames[3] = {"Disk.1", "Disk.2", "Disk.3"};
 
+inline constexpr std::size_t kDiskBytes = 1003520;
+
 /* The CRC-32 of each disk, for the player to compare: disk image lists name files
  * by it. Identity itself is by SHA-256. */
 inline constexpr const char *const kDiskCrcs[3] = {"97DD4424", "B4351245", "F3C54B24"};
@@ -27,6 +31,9 @@ inline constexpr const char *const kDiskCrcs[3] = {"97DD4424", "B4351245", "F3C5
  * Empty when it is none of them, with `reason` naming the file, what it is and
  * what is needed instead, in words for the player. */
 std::optional<std::size_t> identify_disk(const std::filesystem::path &path, std::string &reason);
+
+/* Which of the three disks these bytes are, if any. */
+std::optional<std::size_t> identify_image(std::span<const std::uint8_t> image);
 
 /* Put three paths in disk order, whichever order they came in. False, with the
  * reason, unless they are the three shipped disks. */
