@@ -259,6 +259,7 @@ set(BENEFACTOR_SOURCES
     src/port/overrides/boot.c
     src/port/overrides/copper.c
     src/port/overrides/gameplay.c
+    src/port/overrides/level_complete.c
     src/port/overrides/level_load.c
     src/port/overrides/hw.c
     src/port/overrides/pickup.c

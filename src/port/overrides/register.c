@@ -120,6 +120,7 @@ void pc_register_overrides(void) {
     /* Gameplay flow (overrides/gameplay.c) — native maps of game-flow
      * decisions. $578C3E is the end-of-level trigger (game-over vs next level). */
     rt_register_override_gp(0x00578C3Eu, native_end_of_level);
+    level_complete_register();
     /* $59C5B0 = the card/menu screen renderer, reached by branch (bra.w) inside
      * the music interrupt handler $59BA7A rather than by JSR. It bypasses the
      * CONTINUE/GAME OVER screen: once the menu phase begins (bit6+bit5 of

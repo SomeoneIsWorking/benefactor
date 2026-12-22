@@ -80,6 +80,13 @@ GAMEOVER_FLAGS = 0x57FEA5
 GUEST_LEVEL = 0x20
 """$20.w: the level the gameplay dispatcher at $5779AA reads."""
 
+SCORE = 0x57FEE6
+"""$10D4(a5): the running score. A won level saves it to CARRIED_SCORE."""
+
+CARRIED_SCORE = 0x28
+TIME_LEFT = 0x1C
+POINTS_PER_TIME = 0x46
+
 
 class GameDied(Exception):
     """The process exited while the soak was waiting for something."""
@@ -118,6 +125,9 @@ class Game:
 
     def word(self, address: int) -> int:
         return int(json.loads(self.get(f"/mem?addr={address:X}&len=2"))["hex"], 16)
+
+    def long(self, address: int) -> int:
+        return int(json.loads(self.get(f"/mem?addr={address:X}&len=4"))["hex"], 16)
 
     def menu(self, nav: str | None = None) -> dict:
         path = f"/menu?nav={nav}" if nav else "/menu?show=1"
@@ -168,6 +178,9 @@ def start(
         os.environ,
         BENEFACTOR_HTTP=str(port),
         BENEFACTOR_CRASH_LOG=str(log),
+        # The soak wins levels, and must not mark them cleared for the player.
+        BENEFACTOR_PROFILE=str(output.with_name("profile.json")),
+        BENEFACTOR_UNLOCK_ALL_LEVELS="1",
         SDL_AUDIO_DRIVER="dummy",
     )
     command = [str(executable)]
@@ -315,6 +328,40 @@ def die_and_expect_the_level_card(game: Game, report) -> None:
     report("died, back at the card")
 
 
+def win_and_skip_the_banner(game: Game, report) -> None:
+    """Win, and press Space in the first second of the LEVEL COMPLETE banner.
+
+    The retail banner reads fire only after its jingle and the time count, about
+    eight seconds in; `src/port/overrides/level_complete.c` makes an early press
+    end it (docs/issues/0040). The skipped count still has to reach the score.
+    """
+    keep_pressing(
+        game,
+        "the level card to be dismissed",
+        lambda s: s["cop1lc"] == CAVERN_SCREEN,
+        attempts=12,
+        fire=1,
+        frames=6,
+    )
+    game.until("GET READY to finish", lambda _: not game.byte(GAMEOVER_FLAGS) & 0x20)
+    won = game.state()["level"]
+    game.get("/complete")
+    game.until("the win to register", lambda s: s["level"] == won + 1)
+    game.settle(25)
+    game.get("/pause")
+    game.settle(3)
+    total = game.long(SCORE) + game.word(TIME_LEFT) * game.long(POINTS_PER_TIME)
+    game.get("/resume")
+    game.get("/key?name=space&down=1")
+    game.settle(5)
+    game.get("/key?name=space&down=0")
+    game.until("Space to skip the banner", lambda s: s["cop1lc"] == CARD_SCREEN, frames=150)
+    kept = game.long(CARRIED_SCORE)
+    if kept != total:
+        raise StepMissed(f"the skipped banner kept {kept} points, not {total}")
+    report("won, banner skipped")
+
+
 def round_trip(game: Game, number: int, choose: random.Random, report) -> None:
     reach_main_menu(game)
     game.settle(40)
@@ -347,6 +394,9 @@ def round_trip(game: Game, number: int, choose: random.Random, report) -> None:
 
     if number % 5 == 0:
         die_and_expect_the_level_card(game, report)
+
+    if number % 4 == 0:
+        win_and_skip_the_banner(game, report)
 
     # A RETRY every third round: it stops and respawns the game thread too,
     # from inside gameplay rather than from the title bank.

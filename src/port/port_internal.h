@@ -101,6 +101,8 @@ void native_menu_art_unpack(M68KCtx *ctx);
 void native_menu_pwfield_draw(M68KCtx *ctx);
 void native_password_build(M68KCtx *ctx);
 void native_gameover_menu(M68KCtx *ctx);
+/* overrides/level_complete.c — fire skips the LEVEL COMPLETE banner */
+void level_complete_register(void);
 /* overrides/level_load.c */
 void native_level_decrunch(M68KCtx *ctx);
 /* overrides/gameplay.c — capture + widescreen world state */
