@@ -65,9 +65,9 @@ touch_ui::Config controls_config() {
         {5, touch_ui::Placement::action_primary, "attack", true, kFire},
         {6, touch_ui::Placement::action_secondary, "use", true, kInteract},
         {7, touch_ui::Placement::top_right, "pause", true, kPause},
-        /* Turbo is held like a pedal, in the third action slot beside the thumb;
-         * the camera is a toggle, in the corner a thumb would cover. */
-        {8, touch_ui::Placement::action_tertiary, "turbo", true, kTurbo},
+        /* Turbo and the camera are not moves, so they stay away from the thumb's
+         * buttons: turbo right under pause, the camera in the other corner. */
+        {8, touch_ui::Placement::shoulder_right, "turbo", true, kTurbo},
         {9, touch_ui::Placement::top_left, "camera", true, kCamera},
         /* A thumb cannot find the stick's down diagonal in a hurry. */
         {10, touch_ui::Placement::action_quaternary, "roll", true, kRoll},
