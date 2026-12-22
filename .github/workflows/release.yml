@@ -339,7 +339,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/touch-ui
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: c02acec8824e36755cbe9bf8f08adbd8d11667f9
+          ref: 879ce8fa52d1fd065ab72c2829c91c546ce269dc
           path: shared/touch-ui
           persist-credentials: false
       - name: Check out pinned shared port art
@@ -347,7 +347,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/port-assets
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 02ff9ff5b7dd9ba753108c9d6ca6356169ff2895
+          ref: 245b5ee7a627425888e995e3b5a6370ec03b27b2
           path: shared/port-assets
           persist-credentials: false
       - name: Check out pinned shared setup screen

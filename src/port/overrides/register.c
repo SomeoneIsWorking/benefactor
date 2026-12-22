@@ -283,7 +283,7 @@ void pc_register_overrides(void) {
             /* Registered unconditionally: the per-device modern flags are resolved
              * LIVE inside the overrides (options-menu toggles need no restart) and
              * with both flags off every one of these is a verified passthrough. */
-            rt_register_override_gp(0x0057DEACu, native_gameplay_input);
+            rt_register_override_gp(0x0057DEACu, native_player_command);
             pickup_register();
             interact_register();
         }

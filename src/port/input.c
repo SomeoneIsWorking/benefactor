@@ -65,8 +65,8 @@ static int key_from_name(const char *buf) {
 
 static const char *key_name(int sym, char *buf, int cap) {
     for (int k = 0; k_names[k].name; k++) {
-        if (k_names[k].sym == sym && strcasecmp(k_names[k].name, "Enter") &&
-            strcasecmp(k_names[k].name, "Ctrl")) {
+        if (k_names[k].sym == sym && strcasecmp(k_names[k].name, "Enter") != 0 &&
+            strcasecmp(k_names[k].name, "Ctrl") != 0) {
             snprintf(buf, cap, "%s", k_names[k].name);
             return buf;
         }
@@ -198,6 +198,7 @@ static const struct {
     {PI_REWIND, {"bind_rewind", "pad_rewind"}, {"Backspace", "LeftTrigger"}},
     {PI_STATE_SAVE, {"bind_save_state", "pad_save_state"}, {"S", ""}},
     {PI_STATE_LOAD, {"bind_load_state", "pad_load_state"}, {"D", ""}},
+    {PI_ROLL, {"bind_roll", "pad_roll"}, {"", ""}}, /* a button on the touch screen */
 };
 
 static const char *binding_cfg_key(int dev, int action) {
@@ -345,8 +346,8 @@ int pc_input_active(int action) {
 
 const char *pc_input_action_name(int action) {
     static const char *names[PI_NUM] = {
-        "LEFT", "RIGHT",        "UP",       "DOWN",   "JUMP",       "FIRE",      "INTERACT",
-        "DROP", "FAST FORWARD", "FREE CAM", "REWIND", "SAVE STATE", "LOAD STATE"};
+        "LEFT", "RIGHT",        "UP",       "DOWN",   "JUMP",       "FIRE",       "INTERACT",
+        "DROP", "FAST FORWARD", "FREE CAM", "REWIND", "SAVE STATE", "LOAD STATE", "ROLL"};
     return (action >= 0 && action < PI_NUM) ? names[action] : "?";
 }
 

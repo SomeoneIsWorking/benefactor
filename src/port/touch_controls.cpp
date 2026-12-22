@@ -35,6 +35,7 @@ constexpr std::uint32_t kInteract = 1U << 5;
 constexpr std::uint32_t kPause = 1U << 6;
 constexpr std::uint32_t kTurbo = 1U << 7;
 constexpr std::uint32_t kCamera = 1U << 8;
+constexpr std::uint32_t kRoll = 1U << 9;
 
 std::unique_ptr<touch_ui::Controls> g_controls;
 /* The window's pixel size is not settled on the first frame — a rotating Android
@@ -68,6 +69,8 @@ touch_ui::Config controls_config() {
          * the camera is a toggle, in the corner a thumb would cover. */
         {8, touch_ui::Placement::action_tertiary, "turbo", true, kTurbo},
         {9, touch_ui::Placement::top_left, "camera", true, kCamera},
+        /* A thumb cannot find the stick's down diagonal in a hurry. */
+        {10, touch_ui::Placement::action_quaternary, "roll", true, kRoll},
     };
     return config;
 }
@@ -92,6 +95,8 @@ int action_for(std::uint32_t control) {
         return PI_FFWD; /* the same hold-to-fast-forward every other device uses */
     case kCamera:
         return PI_FREECAM; /* an edge on the binding: the toggle owns its state */
+    case kRoll:
+        return PI_ROLL;
     default:
         return -1;
     }
@@ -118,10 +123,10 @@ int navigation_for(std::uint32_t control) {
     }
 }
 
-void apply_action(std::uint32_t actions, bool down) {
-    benefactor_log_write(BENEFACTOR_LOG_INFO, "input", "touch actions 0x%X %s", actions,
+/* touch-ui delivers one action bit at a time. */
+void apply_action(std::uint32_t control, bool down) {
+    benefactor_log_write(BENEFACTOR_LOG_INFO, "input", "touch action 0x%X %s", control,
                          down ? "pressed" : "released");
-    const std::uint32_t control = actions;
     const int action = action_for(control);
     if (action < 0) {
         if (control == kPause && down) {
@@ -225,7 +230,7 @@ extern "C" void touch_controls_present(SDL_Renderer *renderer, SDL_Window *windo
      * values cannot be read is worse than a missing button. */
     std::uint32_t unavailable = pc_modern_touch() ? 0U : kInteract;
     if (pc_pause_active()) {
-        unavailable |= kTurbo | kCamera | kInteract;
+        unavailable |= kTurbo | kCamera | kInteract | kRoll;
     }
     controls.set_unavailable_actions(unavailable);
     const touch_ui::Geometry geometry = window_geometry(window);

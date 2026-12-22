@@ -198,8 +198,10 @@ add_subdirectory("${BENEFACTOR_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui")
 
 
 # touch-ui — the shared on-screen controls. The Android product is the only one
-# that ships them today, so nothing else carries the dependency.
-if(ANDROID)
+# that ships them today, so nothing else carries the dependency; a desktop build
+# can switch them on to try them (the control channel's /touch plays the finger).
+option(BENEFACTOR_TOUCH_CONTROLS "Build the on-screen touch controls" "${ANDROID}")
+if(BENEFACTOR_TOUCH_CONTROLS)
     set(BENEFACTOR_TOUCH_UI_CANDIDATES
         "$ENV{BENEFACTOR_TOUCH_UI_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/../shared/touch-ui"
@@ -213,7 +215,7 @@ if(ANDROID)
     endforeach()
     if(NOT IS_DIRECTORY "${BENEFACTOR_TOUCH_UI_DIR}")
         message(FATAL_ERROR
-            "Benefactor requires shared/touch-ui for the Android product; tried "
+            "Benefactor requires shared/touch-ui for its touch controls; tried "
             "${BENEFACTOR_TOUCH_UI_CANDIDATES}. Provide -DBENEFACTOR_TOUCH_UI_DIR=<checkout>.")
     endif()
     set(TOUCH_UI_LUCENT_DIR "${BENEFACTOR_LUCENT_DIR}" CACHE PATH "" FORCE)
@@ -278,6 +280,7 @@ set(BENEFACTOR_SOURCES
     src/port/overrides/register.c
     src/port/overrides/wait_idioms.c
     src/port/overrides/render.c
+    src/port/overrides/roll.c
     src/port/overrides/rope.c
     src/port/pause_menu.c
     src/port/pause_menu_draw.c
@@ -327,7 +330,6 @@ elseif(ANDROID)
         src/platform/selection_report.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
-        src/port/touch_controls.cpp
         src/platform/android_update.cpp)
     add_library(benefactor-pc SHARED ${BENEFACTOR_SOURCES})
     set_target_properties(benefactor-pc PROPERTIES OUTPUT_NAME main)
@@ -411,8 +413,13 @@ if(MINGW)
     target_link_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE -static)
 endif()
 if(ANDROID)
-    target_link_libraries(benefactor-pc PRIVATE touch_ui::touch_ui android log)
+    target_link_libraries(benefactor-pc PRIVATE android log)
     target_compile_definitions(benefactor-pc PRIVATE BENEFACTOR_ANDROID)
+endif()
+if(BENEFACTOR_TOUCH_CONTROLS)
+    target_sources(benefactor-pc PRIVATE src/port/touch_controls.cpp)
+    target_link_libraries(benefactor-pc PRIVATE touch_ui::touch_ui)
+    target_compile_definitions(benefactor-pc PRIVATE BENEFACTOR_TOUCH_CONTROLS)
 endif()
 if(BENEFACTOR_WEB)
     # The setup screen draws real text, and the browser has no system font: the

@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keycode.h>
 
 #include <lucent/http.h>
@@ -343,6 +345,24 @@ Response route_key(const Request &request) {
     return Response::text(404, "Not Found", "no key called " + name + "\n");
 }
 
+/* A finger, as a touch screen would have delivered it: x and y as fractions of
+ * the window, phase down|move|up, id for a second finger. It goes through SDL's
+ * queue, so it meets everything a real one meets. */
+Response route_touch(const Request &request) {
+    const std::string phase = parameter(request, "phase");
+    SDL_Event event{};
+    event.type = phase == "down"   ? SDL_EVENT_FINGER_DOWN
+                 : phase == "move" ? SDL_EVENT_FINGER_MOTION
+                                   : SDL_EVENT_FINGER_UP;
+    event.tfinger.fingerID = has(request, "id") ? (SDL_FingerID)number(request, "id") : 1;
+    event.tfinger.x = std::strtof(parameter(request, "x").c_str(), nullptr);
+    event.tfinger.y = std::strtof(parameter(request, "y").c_str(), nullptr);
+    if (!SDL_PushEvent(&event)) {
+        return Response::text(500, "Internal Server Error", std::string(SDL_GetError()) + "\n");
+    }
+    return Response::json(200, "OK", "{\"ok\":true}\n");
+}
+
 /* What the pause menu looks like right now. The nav routes used to answer with
  * nothing but `{"menu":1}`, so a script walking the menu had to count keypresses
  * against a layout it could not see, and a page whose rows differ by context
@@ -584,6 +604,9 @@ Response dispatch(const Request &request) {
     }
     if (path == "/key") {
         return route_key(request);
+    }
+    if (path == "/touch") {
+        return route_touch(request);
     }
     if (path == "/pacing") {
         return route_pacing(request);

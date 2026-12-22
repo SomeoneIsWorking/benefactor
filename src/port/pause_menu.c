@@ -157,6 +157,7 @@ static int bind_rows(int dev, int *actions /* >= 14 */) {
     if (modern) {
         actions[n++] = PI_INTERACT;
     }
+    actions[n++] = PI_ROLL;
     actions[n++] = PI_FFWD; /* hold-to-fast-forward, both schemes */
     actions[n++] = PI_REWIND;
     actions[n++] = PI_STATE_SAVE;

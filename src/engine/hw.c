@@ -39,7 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h> /* strcasecmp */
-#ifdef BENEFACTOR_ANDROID
+#ifdef BENEFACTOR_TOUCH_CONTROLS
 #include "port/touch_controls.h"
 #endif
 #include "port/config.h" /* pc_render_mode() — frame-renderer mode select */
@@ -1221,7 +1221,7 @@ int hw_handle_sdl_event(const SDL_Event *ev) {
         benefactor_log_write(BENEFACTOR_LOG_INFO, "input", "first SDL event type 0x%X",
                              (unsigned)ev->type);
     }
-#ifdef BENEFACTOR_ANDROID
+#ifdef BENEFACTOR_TOUCH_CONTROLS
     if (touch_controls_handle_sdl_event(ev)) {
         return 1;
     }
@@ -1343,7 +1343,7 @@ int hw_init(const char *title, const char **disk_paths, int n_disks) {
         }
         SDL_free(gamepads);
 
-#ifdef BENEFACTOR_ANDROID
+#ifdef BENEFACTOR_TOUCH_CONTROLS
         /* A touch is delivered as a finger event the controls can claim; the
          * synthetic mouse click SDL derives from it by default would fire the
          * player's weapon from the same tap. */
@@ -1355,7 +1355,7 @@ int hw_init(const char *title, const char **disk_paths, int n_disks) {
         if (s_backend->init(title, s_hw_out_w, HW_DISPLAY_H) != 0) {
             return -1;
         }
-#ifdef BENEFACTOR_ANDROID
+#ifdef BENEFACTOR_TOUCH_CONTROLS
         /* The on-screen controls are drawn over the presented frame, in output
          * pixels, by the backend that owns the renderer. */
         present_backend_set_frame_overlay(touch_controls_present);

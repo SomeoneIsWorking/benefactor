@@ -24,6 +24,8 @@
  *   /press?fire=1&frames=3    set for exactly N frames, released by the frame
  *                             loop — a press is not a race against two round
  *                             trips any more
+ *   /touch?phase=down&x=&y=   a finger on the screen, x and y from 0 to 1; then
+ *                             phase=move and phase=up
  *   /menu                     open or close the game's own pause menu
  *   /menu?nav=down|select|…   walk it: up, down, left, right, select, back
  *   /step?frames=N            run N frames, then hold still

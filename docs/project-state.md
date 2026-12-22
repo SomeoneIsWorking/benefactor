@@ -94,7 +94,8 @@ Gap: re-exercise and verify the retained owner through S005's interpreter produc
 
 Evidence: keyboard, SDL controller, and Android touch feed logical actions;
 controllers hot-plug, bindings are captured in game, and classic/alternate
-Interact and Drop policies are selectable per device.
+Interact and Drop policies are selectable per device. The touch screen has a Roll
+button, and a thumb slides between its arrows (issue 0050).
 
 Gap: re-exercise and verify the retained owner through S005's interpreter product.
 

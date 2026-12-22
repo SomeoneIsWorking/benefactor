@@ -110,6 +110,8 @@ void pickup_state_parts(void);
 void platformer_state_parts(void);
 /* overrides/level_load.c */
 void native_level_decrunch(M68KCtx *ctx);
+/* overrides/roll.c — the ROLL button, over native_gameplay_input */
+void native_player_command(M68KCtx *ctx);
 /* overrides/gameplay.c — capture + widescreen world state */
 void native_gameplay_input(M68KCtx *ctx);
 void native_anim_patch(M68KCtx *ctx);

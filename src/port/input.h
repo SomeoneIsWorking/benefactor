@@ -37,6 +37,7 @@ enum {
     PI_REWIND,  /* hold to run the last minutes backwards */
     PI_STATE_SAVE,
     PI_STATE_LOAD, /* the quick save slot */
+    PI_ROLL,       /* roll the way the player faces, without the stick diagonal */
     PI_NUM
 };
 
