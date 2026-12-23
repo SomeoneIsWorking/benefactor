@@ -117,10 +117,12 @@ class ReleaseBuilderTests(unittest.TestCase):
             mock.patch.object(build_desktop, "sign_macos_bundle") as sign,
             mock.patch.object(check_macos_app, "check", return_value="13.3"),
             mock.patch.object(check_macos_app, "check_start") as start,
+            mock.patch.object(build_desktop, "run") as run,
         ):
             build_desktop.package_macos(build, archive_path)
         sign.assert_called_once()
         start.assert_called_once()
+        self.assertEqual(run.call_args.args[1][-1], str(archive_path))
         with zipfile.ZipFile(archive_path) as archive:
             member = archive.getinfo("Benefactor.app/Contents/MacOS/Benefactor")
             self.assertEqual(archive.read(member), b"synthetic executable")

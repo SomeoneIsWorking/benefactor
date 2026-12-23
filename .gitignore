@@ -44,5 +44,5 @@ profile.json
 *.measuring
 
 # Shared trees run.sh checks out at their pinned revisions
-/shared/
-/dependencies/
+/shared/*
+/dependencies/*

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -77,6 +78,10 @@ def is_draft_release(tag: str) -> bool | None:
     if "release not found" in answer.stderr:
         return None
     raise SystemExit(f"release: could not look up {tag}: {answer.stderr.strip()}")
+
+
+def digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
 
 
 def replace_directory(path: Path) -> None:

@@ -1,3 +1,5 @@
+# Linux, Windows and the browser copy are built by tools.release on the maintainer's computer.
+# The revisions of the shared code named here are the ones that every build uses.
 name: Release artifacts
 
 on:
@@ -20,85 +22,6 @@ env:
   SETUP_UI_RMLUI_DIR: ${{ github.workspace }}/dependencies/RmlUi
 
 jobs:
-  windows:
-    name: Windows package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-    steps:
-      - name: Check out full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Fetch the game's symbol map and the tool that reads it
-        run: git submodule update --init vendor/benefactor-decomp vendor/symbol-constants
-      - name: Check out pinned shared runtime
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/amigaport
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
-          path: shared/amigaport
-          submodules: recursive
-          persist-credentials: false
-      - name: Check out the pinned Windows compiler and libraries
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/target-platform
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 1d77f23c11866e5f50351be7603f64577687a118
-          path: shared/target-platform
-          persist-credentials: false
-      - name: Check out pinned Lucent
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/lucent
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: fb9066ce3d151653c7a25379f2f4ae5ba1eff403
-          path: dependencies/lucent
-          persist-credentials: false
-      - name: Check out pinned shared setup screen
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/setup-ui
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ec189df25a079e5887d2da45d7d7edf4889d8252
-          path: shared/setup-ui
-          persist-credentials: false
-      - name: Check out the pinned updater
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/self-update
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
-          path: shared/self-update
-          persist-credentials: false
-      - name: Check out pinned RmlUi
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: mikke89/RmlUi
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
-          path: dependencies/RmlUi
-          persist-credentials: false
-      - name: Set up Python and uv
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version: "0.10.12"
-      - name: Build Windows package
-        run: uv run --frozen python -m tools.build_desktop --platform windows --release --output build/release/Benefactor-windows-x86_64.zip
-      - name: Upload Windows package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Benefactor-windows-x86_64
-          path: build/release/Benefactor-windows-x86_64.zip
-          if-no-files-found: error
-
   macos:
     name: macOS app
     runs-on: macos-15
@@ -151,7 +74,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
+          ref: 237c8439b756d664dcd2e587ea4ea8247aad352d
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -176,95 +99,6 @@ jobs:
         with:
           name: Benefactor-macos-arm64
           path: build/release/Benefactor-macos-arm64.zip
-          if-no-files-found: error
-
-  linux:
-    name: Linux AppImage
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-    steps:
-      - name: Check out full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Fetch the game's symbol map and the tool that reads it
-        run: git submodule update --init vendor/benefactor-decomp vendor/symbol-constants
-      - name: Check out pinned shared runtime
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/amigaport
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
-          path: shared/amigaport
-          submodules: recursive
-          persist-credentials: false
-      - name: Check out the pinned compiler and libraries
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/target-platform
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 1d77f23c11866e5f50351be7603f64577687a118
-          path: shared/target-platform
-          persist-credentials: false
-      - name: Check out pinned Lucent
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/lucent
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: fb9066ce3d151653c7a25379f2f4ae5ba1eff403
-          path: dependencies/lucent
-          persist-credentials: false
-      - name: Check out pinned shared setup screen
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/setup-ui
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ec189df25a079e5887d2da45d7d7edf4889d8252
-          path: shared/setup-ui
-          persist-credentials: false
-      - name: Check out the pinned updater
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/self-update
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
-          path: shared/self-update
-          persist-credentials: false
-      - name: Check out pinned RmlUi
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: mikke89/RmlUi
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
-          path: dependencies/RmlUi
-          persist-credentials: false
-      - name: Set up Python and uv
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version: "0.10.12"
-      - name: Download pinned appimagetool
-        shell: bash
-        run: |
-          curl --fail --location --output "$RUNNER_TEMP/appimagetool" \
-            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum --check
-          chmod +x "$RUNNER_TEMP/appimagetool"
-      - name: Build Linux AppImage
-        run: >-
-          uv run --frozen python -m tools.build_appimage --release
-          --appimagetool "${{ runner.temp }}/appimagetool"
-          --output build/release/Benefactor-x86_64.AppImage
-      - name: Upload Linux AppImage
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Benefactor-linux-x86_64
-          path: build/release/Benefactor-x86_64.AppImage
           if-no-files-found: error
 
   android:
@@ -333,7 +167,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
+          ref: 237c8439b756d664dcd2e587ea4ea8247aad352d
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -375,86 +209,10 @@ jobs:
           path: build/android/Benefactor-arm64-v8a-release.apk
           if-no-files-found: error
 
-  wasm:
-    name: WASM browser package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-      BENEFACTOR_SDL3_DIR: ${{ github.workspace }}/dependencies/SDL3
-    steps:
-      - name: Check out full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Fetch the game's symbol map and the tool that reads it
-        run: git submodule update --init vendor/benefactor-decomp vendor/symbol-constants
-      - name: Check out pinned shared runtime
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/amigaport
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
-          path: shared/amigaport
-          submodules: recursive
-          persist-credentials: false
-      - name: Check out pinned SDL3
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: libsdl-org/SDL
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 147a8ee32dbf9ac02f3794964490687b6bbda1bc
-          path: dependencies/SDL3
-          persist-credentials: false
-      - name: Check out pinned Lucent
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/lucent
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: fb9066ce3d151653c7a25379f2f4ae5ba1eff403
-          path: dependencies/lucent
-          persist-credentials: false
-      - name: Check out pinned shared setup screen
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/setup-ui
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ec189df25a079e5887d2da45d7d7edf4889d8252
-          path: shared/setup-ui
-          persist-credentials: false
-      - name: Check out pinned RmlUi
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: mikke89/RmlUi
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
-          path: dependencies/RmlUi
-          persist-credentials: false
-      - name: Set up Python and uv
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version: "0.10.12"
-      - name: Set up Emscripten
-        uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
-        with:
-          version: 4.0.9
-      - name: Build WASM package
-        run: uv run --frozen python -m tools.build_wasm --output build/release/web
-      - name: Upload WASM package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Benefactor-wasm
-          path: build/release/web
-          if-no-files-found: error
-
   publish:
     name: Add the packages to the draft release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, linux, android, wasm]
+    needs: [macos, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -473,14 +231,12 @@ jobs:
           pattern: Benefactor-*
           merge-multiple: true
           path: build/release/downloaded
-      # tools.release check signs only what GitHub says was built here, from the tag.
+      # tools.release check signs these two only when GitHub says they were built here, from the tag.
       - name: Attest that this run built the packages
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            build/release/downloaded/Benefactor-windows-x86_64.zip
             build/release/downloaded/Benefactor-macos-arm64.zip
-            build/release/downloaded/Benefactor-x86_64.AppImage
             build/release/downloaded/Benefactor-arm64-v8a-release.apk
       - name: Set up locked Python tooling
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0

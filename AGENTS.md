@@ -122,8 +122,14 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   pass, run `tools.release cut`, then `check`, then `web` with the new version
   (`uv run --frozen python -m tools.release ...`), and report. Never tag by hand.
   `cut` takes the player's notes with `--notes-file` and makes the release as a
-  draft; the workflow only adds the packages to it; `check` publishes it. A
-  release the workflow's account makes or publishes mails every watcher.
+  draft; `check` publishes it. A release the workflow's account makes or
+  publishes mails every watcher.
+- `tools/release_build.py` builds the AppImage, the Windows package and the
+  browser copy in a clone of the release's commit with the pinned shared code:
+  here, or on another of the maintainer's Linux computers with `cut --builder
+  HOST --through COMMAND`. Leave `build/release-packages` alone between `cut`
+  and `web`. GitHub builds only the
+  macOS and Android packages (plan 0075).
 - Updates: `src/port/update.h` is what the menus see. The shared self-update module
   does the work (`src/platform/game_update.cpp`), on Android through the system's
   installer; a build for a store must leave the module out. Nothing else performs
@@ -139,8 +145,8 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
 - `tools/build_wasm.py` copies the static page files (`index.html`,
   `disk_setup.js`, `isolation.mjs`, `service-worker.js`) with their source
   mtimes while `benefactor.js` and `benefactor.wasm` get fresh ones; differing
-  timestamps in `build/release/web` are expected. Compare hashes against the CI
-  artifact.
+  timestamps in its output are expected. It takes only the Emscripten version it
+  names, from PATH or `../emsdk`.
 - A `std::filesystem::path` never converts to `std::string` on Windows, where its
   `value_type` is `wchar_t`; the Linux build cannot see the difference. Call
   `.string()`, and syntax-check Windows-relevant sources with a Windows
@@ -167,7 +173,8 @@ that stops occurring fails too. The scan skips every path where
 
 Shared trees: `tools/shared_checkouts.py` reads the revisions
 `.github/workflows/release.yml` pins and gives CMake paths for amigaport,
-lucent, setup-ui, self-update and RmlUi (and Freetype when the host has no font engine). An
+lucent, setup-ui, self-update and RmlUi (and Freetype when the host has no font engine);
+`--packages` adds target-platform and SDL3, whose revision it names itself. An
 existing checkout is used; a clean one behind the pin is fast-forwarded; one
 carrying its own work is used untouched and reported; a missing one is checked
 out at the pin under `shared/` or `dependencies/`. `BENEFACTOR_*_DIR` and

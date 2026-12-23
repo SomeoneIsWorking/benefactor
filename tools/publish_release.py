@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check this workflow's packages and add them to the draft release waiting for them.
+"""Check packages, and add the ones this workflow built to the draft release waiting for them.
 
 `tools.release cut` makes the draft and `tools.release check` publishes it, both as the
 maintainer. This never makes or publishes a release.
@@ -8,7 +8,6 @@ maintainer. This never makes or publishes a release.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import re
 import subprocess
@@ -25,20 +24,7 @@ from tools.release_common import (
     is_draft_release,
 )
 
-PACKAGE_NAMES = (
-    "Benefactor-windows-x86_64.zip",
-    "Benefactor-macos-arm64.zip",
-    "Benefactor-x86_64.AppImage",
-    "Benefactor-arm64-v8a-release.apk",
-)
-WEB_NAMES = (
-    "index.html",
-    "disk_setup.js",
-    "isolation.mjs",
-    "service-worker.js",
-    "benefactor.js",
-    "benefactor.wasm",
-)
+PACKAGE_NAMES = ("Benefactor-macos-arm64.zip", "Benefactor-arm64-v8a-release.apk")
 FORBIDDEN_FILENAMES = {
     "disk.1",
     "disk.2",
@@ -82,30 +68,27 @@ def inspect_archive(path: Path) -> None:
             raise SystemExit(f"release: {path.name} lacks its expected product entry")
 
 
+def inspect_package(path: Path) -> None:
+    """Refuse a package that is damaged, or that holds what it must not."""
+    if path.suffix in (".zip", ".apk"):
+        inspect_archive(path)
+        return
+    with path.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            raise SystemExit("release: Linux package is not an ELF AppImage")
+
+
 def stage_assets(root: Path) -> tuple[Path, ...]:
     if not root.is_dir():
         raise SystemExit(f"release: downloaded artifacts are missing: {root}")
     ensure_disk_free(root, "release")
     packages = tuple(root / name for name in PACKAGE_NAMES)
     missing = [path.name for path in packages if not path.is_file() or path.stat().st_size == 0]
-    missing += [name for name in WEB_NAMES if not (root / name).is_file()]
     if missing:
         raise SystemExit("release: required package output is missing: " + ", ".join(missing))
     for path in packages:
-        if path.suffix in (".zip", ".apk"):
-            inspect_archive(path)
-        else:
-            with path.open("rb") as stream:
-                if stream.read(4) != b"\x7fELF":
-                    raise SystemExit("release: Linux package is not an ELF AppImage")
-    checksums = root / "SHA256SUMS"
-    lines = []
-    for path in packages:
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        lines.append(f"{digest}  {path.name}\n")
-    checksums.write_text("".join(lines), encoding="utf-8")
-    return (*packages, checksums)
+        inspect_package(path)
+    return packages
 
 
 def upload_command(tag: str, assets: tuple[Path, ...]) -> list[str]:

@@ -12,6 +12,7 @@ import argparse
 import json
 import plistlib
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from tools.release_common import (
     require_runtime,
     run,
 )
+from tools.shared_checkouts import shared_tool
 
 WINDOWS_ICON = ROOT / "platforms/windows/benefactor.ico"
 WINDOWS_ICON_FRAME = 256
@@ -111,6 +113,8 @@ def package_macos(build: Path, output: Path) -> None:
             # The folders get entries of their own: RecompLauncher looks for "Benefactor.app/".
             for path in [app, *sorted(app.rglob("*"))]:
                 archive.write(path, path.relative_to(app.parent).as_posix())
+        checker = str(shared_tool("self-update", "mac_package.py"))
+        run("desktop", [sys.executable, checker, str(output)])
     elif output.name == "Benefactor.app":
         if output.exists():
             shutil.rmtree(output)

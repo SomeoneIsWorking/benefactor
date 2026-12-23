@@ -1,0 +1,169 @@
+"""The packages made on the maintainer's own Linux computers: Linux, Windows and the browser copy.
+
+They are built in a clone of the release's own commit, with the shared code at its pins, so
+nothing that only lies in a working checkout gets into them. self-update's signing tool runs the
+builders of the packages it signs and records what they made.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+from tools.build_wasm import EMSCRIPTEN_PATH
+from tools.publish_release import inspect_package
+from tools.release_common import ROOT, digest, ensure_disk_free, refuse, replace_directory, run
+from tools.shared_checkouts import (
+    SDL3,
+    TARGET_PLATFORM,
+    ensure_shared_checkouts,
+    resolve_tree,
+    shared_tool,
+)
+
+PREFIX = "release"
+JOBS = 6
+THERE = "agents/benefactor"
+"""The build's folder in the home folder of another computer."""
+SOURCE = ROOT / "build/release-source/benefactor"
+"""Two folders down, so that no shared checkout lies beside it: it fetches the pinned ones."""
+APPIMAGE = "Benefactor-x86_64.AppImage"
+WINDOWS_PACKAGE = "Benefactor-windows-x86_64.zip"
+PACKAGES = {
+    APPIMAGE: ["tools.build_appimage"],
+    WINDOWS_PACKAGE: ["tools.build_desktop", "--platform", "windows"],
+}
+WEB = "web"
+WEB_NAMES = (
+    "index.html",
+    "disk_setup.js",
+    "isolation.mjs",
+    "service-worker.js",
+    "benefactor.js",
+    "benefactor.wasm",
+)
+
+APPIMAGETOOL = (
+    "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+)
+APPIMAGETOOL_SHA256 = "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+
+
+def appimagetool() -> Path:
+    """The pinned tool, downloaded once."""
+    kept = ROOT / "build/tools" / f"appimagetool-{APPIMAGETOOL_SHA256[:12]}"
+    if not kept.is_file():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part = kept.with_suffix(".part")
+        run(PREFIX, ["curl", "-fsSL", "--retry", "3", "--output", str(part), APPIMAGETOOL])
+        part.rename(kept)
+    if digest(kept.read_bytes()) != APPIMAGETOOL_SHA256:
+        raise SystemExit(f"release: {kept} is not the pinned appimagetool")
+    kept.chmod(0o755)
+    return kept
+
+
+def output(command: list[str]) -> str:
+    return subprocess.run(
+        command, cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def signing(*words: str) -> None:
+    run(PREFIX, [sys.executable, str(shared_tool("self-update", "release_signing.py")), *words])
+
+
+def clone_script(commit: str, origin: str, received: str, source: str) -> str:
+    """Shell lines that leave a checkout of this commit alone in `source`.
+
+    Its origin is the project's own, though the commit is not there until its packages play."""
+    quoted = shlex.quote(source)
+    return " && ".join(
+        [
+            f"rm -rf {quoted}",
+            f"git clone --quiet --no-checkout {shlex.quote(received)} {quoted}",
+            f"git -C {quoted} remote set-url origin {shlex.quote(origin)}",
+            f"git -C {quoted} checkout --quiet --detach {commit}",
+            f"git -C {quoted} submodule --quiet update --init --recursive",
+        ]
+    )
+
+
+def make_command(folder: str) -> str:
+    made = shlex.quote(folder)
+    return f"env PYTHONUNBUFFERED=1 uv run --frozen python -m tools.release_build {made}"
+
+
+def build(commit: str, folder: Path, builder: str = "", through: str = "") -> None:
+    """The packages of this commit in `folder`, and the browser copy in its `web`.
+
+    `builder` is another of the maintainer's computers, as ssh knows it; `through` is what starts a
+    heavy command there."""
+    replace_directory(folder)
+    origin = output(["git", "remote", "get-url", "origin"])
+    if not builder:
+        SOURCE.parent.mkdir(parents=True, exist_ok=True)
+        run(PREFIX, ["sh", "-c", clone_script(commit, origin, str(ROOT), str(SOURCE))])
+        path = {"PATH": f"{EMSCRIPTEN_PATH}:{os.environ['PATH']}"}
+        run(
+            PREFIX,
+            ["sh", "-c", make_command(str(folder))],
+            cwd=SOURCE,
+            environment=os.environ | path,
+        )
+        return
+    there = ["ssh", "-o", "BatchMode=yes", "--", builder]
+    received, source, made = f"{THERE}/received.git", f"{THERE}/source/benefactor", f"{THERE}/made"
+    run(PREFIX, [*there, f"git init --quiet --bare {received}"])
+    pushed = f"{commit}:refs/heads/release"
+    run(PREFIX, ["git", "push", "--quiet", "--force", f"{builder}:{received}", pushed])
+    run(PREFIX, [*there, clone_script(commit, origin, received, source)])
+    run(PREFIX, [*there, f"cd {source} && {through} {make_command('../../made')}"])
+    for name in PACKAGES:
+        signing("fetch", builder, f"{made}/{name}", str(folder))
+        inspect_package(folder / name)
+    run(PREFIX, ["rsync", "--archive", f"{builder}:{made}/{WEB}", f"{folder}/"])
+    check_web(folder / WEB)
+
+
+def make(folder: Path) -> None:
+    """Build this very checkout, a clone of the release's commit, into `folder`."""
+    replace_directory(folder)
+    # Before the build is watched: what it fetches itself would look like a change to its sources.
+    ensure_shared_checkouts()
+    for tree in (TARGET_PLATFORM, SDL3):
+        resolve_tree(tree)
+    jobs = ["--jobs", str(JOBS)]
+    module = [sys.executable, "-m"]
+    for name, builder in PACKAGES.items():
+        made = str(folder / name)
+        tool = ["--appimagetool", str(appimagetool())] if name == APPIMAGE else []
+        command = [*module, *builder, *tool, "--release", *jobs, "--output", made]
+        signing("build", "--tree", str(ROOT), "--output", made, "--", *command)
+        inspect_package(folder / name)
+    run(PREFIX, [*module, "tools.build_wasm", *jobs, "--output", str(folder / WEB)])
+    check_web(folder / WEB)
+    if str(ROOT).encode() in (folder / WEB / "benefactor.wasm").read_bytes():
+        refuse(PREFIX, f"the browser copy names the folder it was built in, {ROOT}")
+
+
+def check_web(web: Path) -> None:
+    missing = [name for name in WEB_NAMES if not (web / name).is_file()]
+    if missing:
+        refuse(PREFIX, "the browser copy lacks " + ", ".join(missing))
+    ensure_disk_free(web, PREFIX)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=make.__doc__)
+    parser.add_argument("folder", type=Path)
+    make(parser.parse_args().folder.resolve())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

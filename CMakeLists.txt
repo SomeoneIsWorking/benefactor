@@ -38,6 +38,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# A released program does not say in which folder, of which user, it was built.
+add_compile_options("-fmacro-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=")
 
 if(BENEFACTOR_WEB)
     # The shared runtime and the SDL/Lucent subprojects are compiled before

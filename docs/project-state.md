@@ -55,9 +55,9 @@ the reporter's entry route, but the general sweep does not need it.
 | S023 | Representative interactive gameplay conforms and meets performance gates through native/interpreter execution on x86-64, Apple Silicon macOS, and Android arm64-v8a | missing | S005, S021, S022 | G001, G002, G003 |
 | S024 | Offline translator, generated corpus/dispatcher, generation-only seeds, and static-only tests are absent | verified | — | G001, G003 |
 | S025 | Asset-free source-policy CI runs from a full-history checkout | verified | Hosted run `34704766301` passed the locked source-policy verifier from a full-history checkout with the current pinned shared runtime and SDL3 headers, without game inputs. | G003 |
-| S026 | Windows CI produces an asset-free package from the native/interpreter product | verified | The package is cross-built with llvm-mingw and plays under Wine before a release is tagged (issue 0062; the releases from v0.5.1 to v0.7.1 closed at start). Not run on Windows itself | G004 |
+| S026 | The release tool builds an asset-free Windows package from the native/interpreter product | verified | The package is cross-built with llvm-mingw and plays under Wine before a release is tagged (issue 0062; the releases from v0.5.1 to v0.7.1 closed at start). Not run on Windows itself | G004 |
 | S027 | macOS CI produces an Apple Silicon `.app` from the native/interpreter product | verified | Hosted release run `34704766306`, macOS job `103582713792`, built and uploaded the CMake bundle with current pinned shared runtime, SDL3, and Lucent inputs. | G004 |
-| S028 | Linux CI produces an asset-free x86-64 AppImage | verified | Hosted release run `34704766306`, Linux job `103582713702`, built and uploaded the disk-free AppImage after verifying the pinned appimagetool. | G003, G004 |
+| S028 | The release tool builds an asset-free x86-64 AppImage | verified | Plan 0075: built from a clean clone on one of the maintainer's computers; that file played 12 levels and the ending (2026-12-24) | G003, G004 |
 | S029 | Android CI produces a signed arm64-v8a release APK | partial | Hosted release run `34704766306`, Android job `103582713838`, assembled an arm64-v8a APK with a CI-only ephemeral key. Manual signing-verification run `34694150527` passed Android job `103554610317` using the existing persistent release secrets and checking against the v0.1.0 public signer fingerprint; a hosted tagged build, device performance, and gameplay evidence remain open. | G003, G004 |
 | S030 | WASM builds and deploys the same product boundary to GitHub Pages | verified | Release `v0.5.5` (run `51060477282`): the live route serves that package byte for byte; imported the disk ZIP and played into the title crawl in Chrome. Later play in the browser is not qualified | G004 |
 | S031 | Desktop and browser first-run setup browse for and validate the three player disks | partial | S004, S026-S030; ordinary ADFs of the CLS version, `.ipf`, extended `.adf` and `.lha` are taken too (plans 0063, 0065; the published v0.8.0 AppImage started from a ZIP of ADFs); desktop and browser now render the same in-app setup screen over the same staged-set resolver, and a headless-Chrome run imported a `benefactor-disks.zip` through the screen, published an identity-checked set, and booted the game. On macOS the chooser froze the screen until the bundle got an identifier and the picker was called outside the flow's lock; the user chose a set through it and the game booted (issue 0034, 2026-12-15). No desktop run has exercised the ZIP path end to end, and no browser run has exercised a multi-file selection (the browser chooser is one document picker whose multi-file result the bridge already covers by test) | G004 |
@@ -296,8 +296,8 @@ locked retained-source verifier.
 
 Evidence: `tools.build_desktop` builds the package on Linux with the compiler and
 libraries of the pinned target-platform checkout, and refuses one that needs a DLL
-Windows does not ship. `tools.release` plays it under Wine before tagging and again
-as published.
+Windows does not ship. `tools.release cut` has it built on one of the maintainer's own
+computers and plays that very file under Wine before tagging (plan 0075).
 
 Gap: no run on Windows itself.
 
@@ -311,12 +311,9 @@ Gap: disk boot and real-title bundle inspection remain open.
 
 ### S028 — Linux AppImage
 
-Evidence: the Clang product build and `tools.build_appimage --stage-only` produce a real
-disk-free AppDir locally. The hosted workflow downloads and verifies the pinned
-appimagetool before requiring an AppImage output; hosted run `34691039895`
-passed job `103546198266`.
-
-Gap: disk boot and real-title package inspection remain open.
+Evidence: `tools.release cut` has it built from a clone of the release's commit on one of the
+maintainer's own computers (plan 0075), and plays 12 levels and the ending with that very file
+before tagging.
 
 ### S029 — Android release APK
 
@@ -338,8 +335,8 @@ Evidence: `CMakeLists.txt` owns a real `benefactor_web` Emscripten target.
 `src/platform/web_setup.cpp` steps the shared setup flow on the browser's
 animation frame, takes the page's picker result, and only after the set is
 published calls `pc_init_from_disk`; `tools/build_wasm.py` requires real
-JS/WASM outputs. The source workflow uploads the package as a normal CI
-artifact and the sibling `pages` repository owns publication. Source run
+JS/WASM outputs. `tools.release cut` builds the package with the others and
+the sibling `pages` repository owns publication. Source run
 `34708373281` built the pthread-capable package from `4f41501`; Pages run
 `34708732681` deployed it from Pages commit `3d415f4`.
 

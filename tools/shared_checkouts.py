@@ -18,6 +18,7 @@ this fails — a `lucent` 24 commits behind the pin surfaced as a missing
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
 import shutil
@@ -51,6 +52,8 @@ class SharedTree:
     #: Where a pinned copy is checked out when no candidate exists.
     provision: Path
     submodules: bool = False
+    #: The revision of a tree no GitHub job checks out; the workflow pins the others.
+    revision: str = ""
 
 
 TREES = (
@@ -95,6 +98,17 @@ TREES = (
         provision=ROOT / "dependencies/RmlUi",
     ),
 )
+
+
+SDL3 = SharedTree(
+    name="SDL3",
+    repository="libsdl-org/SDL",
+    variable="BENEFACTOR_SDL3_DIR",
+    candidates=(ROOT / "dependencies/SDL3",),
+    provision=ROOT / "dependencies/SDL3",
+    revision="147a8ee32dbf9ac02f3794964490687b6bbda1bc",
+)
+"""Compiled into the browser copy alone; target-platform brings it to the others."""
 
 
 def shared_tree(name: str) -> Path:
@@ -239,6 +253,9 @@ def _clone(tree: SharedTree, revision: str) -> Path:
                 f"{(result.stderr or result.stdout).strip()}"
             )
     (destination / STAMP).write_text(f"{tree.repository} {revision}\n", encoding="utf-8")
+    # Not a change to that tree: a release is built from checkouts git calls clean.
+    with (destination / ".git/info/exclude").open("a", encoding="utf-8") as excluded:
+        excluded.write(f"/{STAMP}\n")
     return destination
 
 
@@ -262,7 +279,7 @@ def _resolve_tree(tree: SharedTree, *, provision: bool) -> Path:
         if not checkout.is_dir():
             raise RuntimeError(f"{tree.variable} is not a directory: {checkout}")
         return checkout
-    revision = pinned_revision(tree.repository)
+    revision = tree.revision or pinned_revision(tree.repository)
     for candidate in tree.candidates:
         if not candidate.is_dir():
             continue
@@ -338,7 +355,7 @@ def vendored_subtrees() -> tuple[Path, ...]:
     paths the resolver may fill and nothing else.
     """
     inside = []
-    for tree in (*TREES, FREETYPE, TARGET_PLATFORM):
+    for tree in (*TREES, FREETYPE, TARGET_PLATFORM, SDL3):
         for path in (*tree.candidates, tree.provision):
             if path.is_relative_to(ROOT) and path != ROOT and path not in inside:
                 inside.append(path)
@@ -389,7 +406,13 @@ def cmake_arguments(resolved: dict[str, Path]) -> list[str]:
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    for variable, path in sorted(ensure_shared_checkouts(shutil.which("cmake")).items()):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--packages", action="store_true", help="and what the packages need")
+    options = parser.parse_args()
+    resolved = ensure_shared_checkouts(shutil.which("cmake"))
+    if options.packages:
+        resolved |= {tree.variable: resolve_tree(tree) for tree in (TARGET_PLATFORM, SDL3)}
+    for variable, path in sorted(resolved.items()):
         print(f"{variable}={path}")
     return 0
 

@@ -5,19 +5,21 @@
     python -m tools.release web 0.6.7     # browser copy and links in the sibling pages repository
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
+It builds the AppImage, the Windows package and the browser copy, here or on the computer
+--builder names, and plays the two packages here before anything is tagged; those same files
+are the ones released.
 The release is a draft, made here with its notes before the tag is pushed. The workflow
-adds the packages, and `check` signs them for the updater and publishes it once they work.
-It is made and published from here because GitHub mails every watcher about a release its
-workflow account makes, and because the signing key is on no other computer.
-`cut` plays a Linux and a Windows build made here, `check` the finished AppImage and the
-finished Windows package. The Windows ones run under Wine; nothing here runs on Windows
-itself, and nothing runs the macOS or Android package.
+adds the macOS and Android packages; `check` adds the others, signs all four for the updater
+and publishes the release. It is made and published from here because GitHub mails every
+watcher about a release its workflow account makes, and because the signing key is on no
+other computer.
+The Windows package runs under Wine; nothing here runs on Windows itself, and nothing runs
+the macOS or Android package.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -29,17 +31,19 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from tools import wine
+from tools import publish_release, release_build, wine
 from tools.control_port import unshared_port
 from tools.ending_check import enter
 from tools.menu_soak import GameDied, StepMissed, start
 from tools.paths import DISK_NAMES
 from tools.pinned_revisions import require_pinned_revisions
 from tools.product_version import VERSION_FILE, VERSION_PATTERN, read_version, version_code
+from tools.release_build import APPIMAGE, WEB, WINDOWS_PACKAGE
 from tools.release_common import (
     LAUNCHER_PROFILE,
     REPOSITORY,
     ROOT,
+    digest,
     is_draft_release,
     refuse,
     replace_directory,
@@ -51,11 +55,8 @@ PREFIX = "release"
 WORKFLOW = "release.yml"
 PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
-APPIMAGE = "Benefactor-x86_64.AppImage"
-WINDOWS_PACKAGE = "Benefactor-windows-x86_64.zip"
-UPDATED_BY_THE_GAME = {
-    "linux-x86_64": APPIMAGE,
-    "windows-x86_64": WINDOWS_PACKAGE,
+BUILT_HERE = {"linux-x86_64": APPIMAGE, "windows-x86_64": WINDOWS_PACKAGE}
+BUILT_BY_GITHUB = {
     "macos-arm64": "Benefactor-macos-arm64.zip",
     "android-arm64": "Benefactor-arm64-v8a-release.apk",
 }
@@ -69,10 +70,6 @@ WINDOWS_NAMES = ("René", "Łukasz")
 
 def output(*command: str, cwd: Path = ROOT) -> str:
     return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True).stdout
-
-
-def digest(content: bytes) -> str:
-    return hashlib.sha256(content).hexdigest()
 
 
 def play(folder: Path, exe: Path | None = None) -> None:
@@ -121,6 +118,35 @@ def play_windows(package: Path, folder: Path) -> None:
         play_under_name(name, folder, exe)
 
 
+def built_packages(version: str) -> Path:
+    """Where `cut` leaves what it built; `check` and `web` release these files."""
+    return ROOT / "build/release-packages" / version
+
+
+def try_packages(packages: Path, folder: Path) -> None:
+    """The finished files, unpacked and played as a player would."""
+    replace_directory(folder)
+    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
+    same_profile(packages / WINDOWS_PACKAGE, profile)
+    appimage = packages / APPIMAGE
+    appimage.chmod(0o755)
+    subprocess.run(
+        [str(appimage), "--appimage-extract"], cwd=folder, check=True, stdout=subprocess.DEVNULL
+    )
+    unpacked = folder / "squashfs-root"
+    if json.loads((unpacked / LAUNCHER_PROFILE.name).read_bytes()) != profile:
+        refuse(PREFIX, "the AppImage carries another launcher profile")
+    check_launcher(unpacked / "AppRun", profile, folder)
+    play(folder / "play", unpacked / "AppRun")
+    play_windows(packages / WINDOWS_PACKAGE, folder / "windows")
+
+
+def same_profile(package: Path, profile: dict) -> None:
+    with zipfile.ZipFile(package) as archive:
+        if archive.testzip() or json.loads(archive.read(LAUNCHER_PROFILE.name)) != profile:
+            refuse(PREFIX, f"{package.name} is damaged or carries another launcher profile")
+
+
 def draft_command(version: str, notes: Path) -> list[str]:
     command = ["gh", "release", "create", f"v{version}", "--repo", REPOSITORY, "--draft"]
     return [*command, "--title", f"Benefactor v{version}", "--notes-file", str(notes)]
@@ -135,7 +161,7 @@ def build_android() -> None:
         refuse(PREFIX, "the Android package does not build")
 
 
-def cut(version: str, notes: Path, trailer: str) -> None:
+def cut(version: str, notes: Path, trailer: str, builder: str, through: str) -> None:
     if not notes.is_file() or not notes.read_text(encoding="utf-8").strip():
         refuse(PREFIX, f"{notes} holds no release notes")
     if is_draft_release(f"v{version}") is not None:
@@ -160,22 +186,34 @@ def cut(version: str, notes: Path, trailer: str) -> None:
     require_pinned_revisions()
     run(PREFIX, ["cmake", "--build", "build/run", "-j3"])
     run(PREFIX, [sys.executable, "-m", "tools.verify"])
-    play(ROOT / "build/play-soak")
-    package = ROOT / "build/release" / WINDOWS_PACKAGE
-    windows = ["tools.build_desktop", "--platform", "windows", "--jobs", "3"]
-    run(PREFIX, [sys.executable, "-m", *windows, "--output", str(package)])
-    play_windows(package, ROOT / "build/play-windows")
-
     build_android()
 
     VERSION_FILE.write_text(version + "\n", encoding="utf-8")
     message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
     run(PREFIX, ["git", "commit", "--quiet", *message, "--", str(VERSION_FILE)])
-    run(PREFIX, ["git", "push", "--quiet", "origin", "main"])
+    commit = output("git", "rev-parse", "HEAD").strip()
+    try:
+        # Only the newest release's packages are kept here; GitHub has the others.
+        packages = built_packages(version)
+        replace_directory(packages.parent)
+        release_build.build(commit, packages, builder, through)
+        try_packages(packages, ROOT / "build/release-try")
+        run(PREFIX, ["git", "push", "--quiet", "origin", f"{commit}:main"])
+    except BaseException:
+        take_back(commit)
+        raise
     # The workflow the tag starts fails without the draft.
     run(PREFIX, draft_command(version, notes.resolve()))
-    run(PREFIX, ["git", "tag", f"v{version}"])
+    run(PREFIX, ["git", "tag", f"v{version}", commit])
     run(PREFIX, ["git", "push", "--quiet", "origin", f"v{version}"])
+
+
+def take_back(commit: str) -> None:
+    """Undo the version's commit, which nobody else has seen, unless something follows it."""
+    if output("git", "rev-parse", "HEAD").strip() != commit:
+        print(f"release: {commit[:12]} is not the newest commit any more, so it stays")
+        return
+    run(PREFIX, ["git", "reset", "--quiet", "--keep", f"{commit}~1"])
 
 
 def finished_run(version: str) -> int:
@@ -195,18 +233,10 @@ def finished_run(version: str) -> int:
         time.sleep(20)
 
 
-def check_sums(folder: Path) -> None:
-    listed = dict(
-        reversed(line.split(maxsplit=1))
-        for line in (folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-    )
-    apart = {"SHA256SUMS", *SIGNED_LIST}
-    present = {path.name for path in folder.iterdir() if path.name not in apart}
-    if {name.lstrip("*") for name in listed} != present:
-        refuse(PREFIX, f"SHA256SUMS lists {sorted(listed)}, the release has {sorted(present)}")
-    for name, expected in listed.items():
-        if digest((folder / name.lstrip("*")).read_bytes()) != expected:
-            refuse(PREFIX, f"{name} does not match SHA256SUMS")
+def write_sums(folder: Path) -> None:
+    names = sorted((*BUILT_HERE.values(), *BUILT_BY_GITHUB.values()))
+    lines = [f"{digest((folder / name).read_bytes())}  {name}\n" for name in names]
+    (folder / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
 
 
 def check_launcher(program: Path, profile: dict, folder: Path) -> None:
@@ -238,59 +268,53 @@ def check_launcher(program: Path, profile: dict, folder: Path) -> None:
 
 
 def check(version: str) -> None:
+    if is_draft_release(f"v{version}") is not True:
+        refuse(PREFIX, f"GitHub has no draft of v{version} to finish")
     finished_run(version)
     # Only the newest release's packages are kept here; GitHub has the others.
     replace_directory(ROOT / "build/release-check")
     folder = ROOT / "build/release-check" / version
-    folder.mkdir()
     packages = folder / "packages"
-    run(
-        PREFIX,
-        ["gh", "release", "download", f"v{version}", "--repo", REPOSITORY, "--dir", str(packages)],
-    )
-    check_sums(packages)
-    tagged = f"v{version}:{LAUNCHER_PROFILE.relative_to(ROOT)}"
-    profile = json.loads(output("git", "show", tagged))
-    for package in sorted(packages.glob("*.zip")):
-        with zipfile.ZipFile(package) as archive:
-            if archive.testzip() or json.loads(archive.read(LAUNCHER_PROFILE.name)) != profile:
-                refuse(PREFIX, f"{package.name} is damaged or carries another launcher profile")
-    appimage = packages / APPIMAGE
-    appimage.chmod(0o755)
-    subprocess.run(
-        [str(appimage), "--appimage-extract"], cwd=folder, check=True, stdout=subprocess.DEVNULL
-    )
-    unpacked = folder / "squashfs-root"
-    if json.loads((unpacked / LAUNCHER_PROFILE.name).read_bytes()) != profile:
-        refuse(PREFIX, "the AppImage carries another launcher profile")
-    check_launcher(unpacked / "AppRun", profile, folder)
-    play(folder / "play", unpacked / "AppRun")
-    play_windows(packages / WINDOWS_PACKAGE, folder / "windows")
-    sign(version, packages)
+    packages.mkdir(parents=True)
+    download = ["gh", "release", "download", f"v{version}", "--repo", REPOSITORY]
+    for name in BUILT_BY_GITHUB.values():
+        run(PREFIX, [*download, "--pattern", name, "--dir", str(packages)])
+        publish_release.inspect_package(packages / name)
+    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
+    same_profile(packages / BUILT_BY_GITHUB["macos-arm64"], profile)
+    for name in BUILT_HERE.values():
+        shutil.copy2(built_packages(version) / name, packages / name)
+    write_sums(packages)
+    commit = output("git", "rev-list", "-n1", f"v{version}").strip()
+    run(PREFIX, sign_command(version, commit, packages))
+    added = (*BUILT_HERE.values(), "SHA256SUMS", *SIGNED_LIST)
+    files = tuple(packages / name for name in added)
+    run(PREFIX, publish_release.upload_command(f"v{version}", files))
+    # What GitHub now holds is what was signed.
+    run(PREFIX, [*signing("compare", packages), "--version", version])
     publish = ["gh", "release", "edit", f"v{version}", "--repo", REPOSITORY, "--draft=false"]
     run(PREFIX, publish)
     print(
-        f"release: v{version} is public: packages match their sums; "
-        "the AppImage plays, and the Windows package plays under Wine"
+        f"release: v{version} is public with the Linux and Windows packages that `cut` played "
+        "and the macOS and Android packages that GitHub built"
     )
     update_the_previous(version, folder)
 
 
+def signing(step: str, packages: Path) -> list[str]:
+    tool = str(shared_tool("self-update", "release_signing.py"))
+    return [sys.executable, tool, step, str(packages), "--repository", REPOSITORY]
+
+
 def sign_command(version: str, commit: str, packages: Path) -> list[str]:
-    command = [sys.executable, str(shared_tool("self-update", "release_signing.py")), "sign"]
-    command += [str(packages), "--repository", REPOSITORY, "--product", "Benefactor"]
-    command += ["--version", version, "--commit", commit]
+    """Each package is vouched for in the one way named here; the tool never tries the other."""
+    command = [*signing("sign", packages), "--product", "Benefactor"]
+    command += ["--version", version, "--commit", commit, "--checkout", str(ROOT)]
     command += ["--workflow", f".github/workflows/{WORKFLOW}"]
-    return [*command, *(f"{system}={name}" for system, name in UPDATED_BY_THE_GAME.items())]
-
-
-def sign(version: str, packages: Path) -> None:
-    """Only packages this tag's run built, says GitHub's attestation, get the signature."""
-    commit = output("git", "rev-list", "-n1", f"v{version}").strip()
-    run(PREFIX, sign_command(version, commit, packages))
-    files = [str(packages / name) for name in SIGNED_LIST]
-    upload = ["gh", "release", "upload", f"v{version}", *files, "--repo", REPOSITORY]
-    run(PREFIX, [*upload, "--clobber"])
+    command += [f"{system}={name}" for system, name in BUILT_BY_GITHUB.items()]
+    for system, name in BUILT_HERE.items():
+        command += ["--built-here", f"{system}={name}"]
+    return command
 
 
 def update_the_previous(version: str, folder: Path) -> None:
@@ -339,15 +363,10 @@ def relink(text: str, version: str) -> tuple[str, int]:
 def web(version: str, trailer: str) -> None:
     if is_draft_release(f"v{version}") is not False:
         refuse(PREFIX, f"v{version} is not public yet; run check first")
-    run_id = finished_run(version)
     commit = output("git", "rev-list", "-n1", f"v{version}").strip()
-    folder = ROOT / "build/release-check" / f"{version}-web"
-    replace_directory(folder)
-    run(
-        PREFIX,
-        ["gh", "run", "download", str(run_id), "--repo", REPOSITORY]
-        + ["--name", "Benefactor-wasm", "--dir", str(folder)],
-    )
+    folder = built_packages(version) / WEB
+    if not folder.is_dir():
+        refuse(PREFIX, f"{folder} is missing: `cut` builds it")
     if output("git", "status", "--porcelain", "--", "public/benefactor", "src/data", cwd=PAGES):
         refuse(PREFIX, "the pages repository has unfinished changes to these files")
     run(PREFIX, ["git", "pull", "--quiet", "--rebase", "--autostash"], cwd=PAGES)
@@ -355,7 +374,7 @@ def web(version: str, trailer: str) -> None:
         PREFIX,
         ["python3", "tools/import_wasm_release.py", "--slug", "benefactor"]
         + ["--artifact", str(folder), "--source-repo", REPOSITORY]
-        + ["--source-sha", commit, "--run-id", str(run_id)],
+        + ["--source-sha", commit],
         cwd=PAGES,
     )
     projects = PAGES / "src/data/projects.ts"
@@ -386,6 +405,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("version")
     parser.add_argument("--notes-file", type=Path, help="what players read; cut needs it")
     parser.add_argument("--trailer", default="", help="last paragraph of the commit messages")
+    parser.add_argument(
+        "--builder", default="", help="cut: a computer of yours, for ssh, to build on"
+    )
+    parser.add_argument("--through", default="", help="cut: what starts a heavy command there")
     options = parser.parse_args(argv)
     if VERSION_PATTERN.fullmatch(options.version) is None:
         parser.error("the version is MAJOR.MINOR.PATCH")
@@ -393,7 +416,13 @@ def main(argv: list[str] | None = None) -> int:
     if options.step == "cut":
         if options.notes_file is None:
             parser.error("cut needs --notes-file")
-        cut(options.version, options.notes_file, options.trailer)
+        cut(
+            options.version,
+            options.notes_file,
+            options.trailer,
+            options.builder,
+            options.through,
+        )
     elif options.step == "check":
         check(options.version)
     else:
