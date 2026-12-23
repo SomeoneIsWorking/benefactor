@@ -22,8 +22,13 @@ from pathlib import Path
 from tools.paths import DISK_NAMES, ROOT
 from tools.product_version import read_version
 
-RECORDER = ROOT.parent / "shared/re-harness/tools/film_sdl3.py"
-CUTTER = RECORDER.with_name("trailer_cut.py")
+SHARED = ROOT.parent / "shared/re-harness/tools"
+sys.path.insert(0, str(SHARED))
+import build_turn  # noqa: E402
+import trailer_cut  # noqa: E402
+
+RECORDER = SHARED / "film_sdl3.py"
+CUTTER = SHARED / "trailer_cut.py"
 SHOTS = Path(__file__).with_name("trailer_shots.json")
 RELEASED = ROOT / "build/release-check" / read_version() / "squashfs-root/AppRun"
 """The published program, as `tools.release check` unpacked it."""
@@ -224,7 +229,8 @@ TAKES: dict[str, Take] = {
         400,
         800,
     ),
-    "poster": Take("", 0, 300),
+    # At this size one of the game's pixels is exactly 4 by 4 of the film's.
+    "poster": Take("", 0, 300, size=(2008, 1128)),
     "music": Take(
         "", 0, 7200, size=(320, 180), config={"skip_intro": False, "audio_sfx_only": False}
     ),
@@ -272,11 +278,11 @@ def film(name: str, take: Take, out: Path, draft: bool) -> None:
 
 FONT = "Adwaita-Sans-Black"
 GOLD = "#ffd34a"
-ENCODE = ["-c:v", "libx264", "-crf", "10", "-pix_fmt", "yuv444p", "-r", "60", "-c:a", "pcm_s16le"]
+ENCODE = [*trailer_cut.X264, "-crf", "10", "-pix_fmt", "yuv444p", "-r", "60", "-c:a", "pcm_s16le"]
 
 
 def ffmpeg(*args: str | Path) -> None:
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *map(str, args)], check=True)
+    trailer_cut.ffmpeg(*map(str, args))
 
 
 def side_by_side(out: Path) -> None:
@@ -285,7 +291,7 @@ def side_by_side(out: Path) -> None:
     names: list[str] = []
     for x, name in ((480, "ORIGINAL"), (1440, "THIS PORT")):
         names += ["-fill", "#10142c", "-draw", f"rectangle {x - 210},24 {x + 210},104"]
-        names += ["-fill", "white", "-annotate", f"{x - 960:+d}+34", name]
+        names += ["-fill", "white", "-annotate", f"{x - 960:+d}+42", name]
     names += ["-fill", "#f0c23c", "-draw", "rectangle 957,0 962,1080"]
     blank = ["magick", "-size", "1920x1080", "xc:none", "-font", FONT, "-pointsize", "52"]
     subprocess.run([*blank, "-gravity", "north", *names, str(label)], check=True)
@@ -313,26 +319,46 @@ def wiped(out: Path, first: int, last: int) -> None:
     )
 
 
+def title_art(out: Path) -> tuple[Path, Path]:
+    """The title's picture and name in stone, four times the game's own pixels, clear around them.
+
+    The stone runs off the top of the game's screen and has no end there, so it has to run off the
+    card as well. Its shaded side fades to black: the outline is that of the lit side, mirrored."""
+    title, art, stone = (out / f"{name}.png" for name in ("title", "art", "stone"))
+    ffmpeg("-i", out / "poster.mov", "-vf", "select=eq(n\\,290)", "-frames:v", "1", title)
+    pixels = ["magick", str(title), "-scale", "25%", "-posterize", "16"]
+    corners = [f"color {x},{y} floodfill" for x in (0, 200) for y in (0, 255)]
+    cleared = [word for corner in corners for word in ("-draw", corner)]
+    grown = ["-scale", "400%"]
+    picture = ["-crop", "201x256+81+17", "+repage", "-alpha", "set", "-fill", "none", *cleared]
+    subprocess.run([*pixels, *picture, *grown, str(art)], check=True)
+    outside = ["-fill", "red", "-draw", "color 0,253 floodfill"]
+    half = ["-fill", "white", "+opaque", "red", "-fill", "black", "-opaque", "red"]
+    half += ["-crop", "24x254+0+0", "+repage"]
+    outline = ["(", "+clone", *outside, *half, "(", "+clone", "-flop", ")", "+append", ")"]
+    name = ["-crop", "48x254+337+17", "+repage", *outline, "-alpha", "off"]
+    name += ["-compose", "copy-opacity", "-composite", "-rotate", "90"]
+    subprocess.run([*pixels, *name, *grown, str(stone)], check=True)
+    return art, stone
+
+
 def cards(out: Path) -> None:
     """The end card in both shapes, its picture and name from the game's own title."""
-    title = out / "title.png"
-    ffmpeg("-i", out / "poster.mov", "-vf", "select=eq(n\\,290)", "-frames:v", "1", title)
-    art = ["(", str(title), "-crop", "768x980+310+66", "+repage"]
-    name = ["(", str(title), "-crop", "172x980+1289+66", "+repage", "-rotate", "90"]
+    art, stone = title_art(out)
     lines = (
         (GOLD, 46, "Windows, Linux, macOS, Android"),
         (GOLD, 46, "and in the browser"),
         ("white", 40, "github.com/SomeoneIsWorking/benefactor"),
         ("#b9c0dc", 34, "Bring your own copy of the original game"),
     )
-    for shape, size, art_at, name_at, wide, middle, top, steps in (
-        ("landscape", (1920, 1080), "+70+50", "+908+170", 940, 1378, 470, (0, 62, 160, 270)),
-        ("portrait", (1080, 1920), "+156+130", "+70+1170", 940, 540, 1420, (0, 62, 160, 250)),
+    for shape, size, art_at, name_at, middle, top, steps in (
+        ("landscape", (1920, 1080), "+50+28", "+904+215", 1400, 535, (0, 62, 160, 270)),
+        ("portrait", (1080, 1920), "+138+110", "+64+1190", 540, 1450, (0, 62, 160, 250)),
     ):
         picture = out / f"card-{shape}.png"
         command = ["magick", "-size", "{}x{}".format(*size), "xc:#10142c"]
-        command += [*art, ")", "-geometry", art_at, "-composite"]
-        command += [*name, "-resize", f"{wide}x", ")", "-geometry", name_at, "-composite"]
+        command += [str(art), "-geometry", art_at, "-composite"]
+        command += [str(stone), "-geometry", name_at, "-composite"]
         command += ["-font", FONT, "-gravity", "north"]
         for (colour, points, text), down in zip(lines, steps, strict=True):
             place = f"{middle - size[0] // 2:+d}+{top + down}"
@@ -367,6 +393,10 @@ def main() -> int:
     parser.add_argument("--cut", action="store_true", help="make the trailers from the takes")
     options = parser.parse_args()
     if options.cut:
+        again = [sys.executable, "-m", "tools.trailer", *sys.argv[1:]]
+        status = build_turn.own_turn(trailer_cut.JOBS, trailer_cut.MEMORY_MB, again)
+        if status is not None:
+            return status
         cut(options.out.resolve())
         return 0
     unknown = set(options.takes) - set(TAKES)

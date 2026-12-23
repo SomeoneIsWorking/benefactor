@@ -8,9 +8,9 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 ## Showcase
 
-[![Watch the trailer](docs/screenshots/trailer.webp)](https://youtu.be/wvU3-Ujpj6c)
+[![Watch the trailer](docs/screenshots/trailer.webp)](https://youtu.be/pGFvYS_ue38)
 
-*[Watch the trailer](https://youtu.be/wvU3-Ujpj6c) (41 seconds), or its [upright version](https://youtube.com/shorts/hEMuV12XWoU) for phones.*
+*[Watch the trailer](https://youtu.be/pGFvYS_ue38) (41 seconds), or its [upright version](https://youtube.com/shorts/OQQmdjXJkto) for phones.*
 
 ![The original motion beside the port's](docs/screenshots/smooth-motion.webp)
 

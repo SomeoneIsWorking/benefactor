@@ -46,12 +46,15 @@ Left out: moving the touch buttons, which the game cannot do, and ambient darkne
 
 ## Published (2026-12-23)
 
-- Landscape, public: https://youtu.be/wvU3-Ujpj6c ("Benefactor - Trailer (Amiga classic on PC, Mac and Android)").
-- Portrait Short, public: https://youtu.be/hEMuV12XWoU.
+- Landscape, public: https://youtu.be/pGFvYS_ue38 ("Benefactor - Trailer (Amiga classic on PC, Mac and Android)").
+- Portrait Short, public: https://youtu.be/OQQmdjXJkto.
 - Both were unlisted until YouTube's check reported no copyrighted content. The recordings are not kept:
   `python -m tools.trailer OUT` and `OUT --cut` make them again.
-- Two earlier uploads were replaced and deleted. The first had the game's own music under the trailer's. The second had
+- Three earlier uploads were replaced and deleted. The first had the game's own music under the trailer's. The second had
   sound effects that did not belong to its pictures: its takes were filmed with `mute_music`, which also stops the level
-  at GET READY. Takes are filmed with `audio_sfx_only` now, which leaves out the music alone.
+  at GET READY. Takes are filmed with `audio_sfx_only` now, which leaves out the music alone. The third had the name on
+  its end card cut out as a rectangle.
+- The name in stone has no right end anywhere in the game: it runs off the title screen. On the card it runs off the
+  edge in the same way.
 - The README's Showcase links the trailer through its own picture, `docs/screenshots/trailer.webp`. The
   video's thumbnail on YouTube is the same end card without the play button.
