@@ -72,7 +72,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 41c152989c35805e7df85592e5829192d154aa43
+          ref: f099054bafdbf6d4ec5cbbcff8c7184a31736bbc
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -151,7 +151,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 41c152989c35805e7df85592e5829192d154aa43
+          ref: f099054bafdbf6d4ec5cbbcff8c7184a31736bbc
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -230,7 +230,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 41c152989c35805e7df85592e5829192d154aa43
+          ref: f099054bafdbf6d4ec5cbbcff8c7184a31736bbc
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -327,6 +327,14 @@ jobs:
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
           ref: 140c856630c4717b0f668717128526d9c7e6c426
           path: shared/port-assets
+          persist-credentials: false
+      - name: Check out the pinned updater
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SomeoneIsWorking/self-update
+          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
+          ref: f099054bafdbf6d4ec5cbbcff8c7184a31736bbc
+          path: shared/self-update
           persist-credentials: false
       - name: Check out pinned shared setup screen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

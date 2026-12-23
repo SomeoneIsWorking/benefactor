@@ -15,7 +15,13 @@ from pathlib import Path
 
 from tools.paths import BESIDE
 from tools.product_version import read_version, version_code
-from tools.release_common import refuse, require_runtime
+from tools.release_common import (
+    add_package_options,
+    package_definitions,
+    refuse,
+    require_runtime,
+)
+from tools.shared_checkouts import shared_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -76,7 +82,7 @@ def required_jdk() -> Path:
     return shared_android_port_tool().select_java_home(minimum=17, maximum=26)
 
 
-def configure_native(ndk: Path, profile, shared: list[str]) -> Path:
+def configure_native(ndk: Path, profile, definitions: list[str], jobs: int) -> Path:
     native = BUILD / "native"
     toolchain = ndk / "build/cmake/android.toolchain.cmake"
     run(
@@ -94,14 +100,16 @@ def configure_native(ndk: Path, profile, shared: list[str]) -> Path:
             "-DANDROID_STL=c++_shared",
             "-DCMAKE_BUILD_TYPE=Release",
             f"-DBENEFACTOR_SDL3_PREFIX={profile.prefix}",
-            *shared,
+            *definitions,
             # The Android toolchain confines package discovery to the
             # sysroot; the shared dependency prefix (SDL3, FreeType) is a
             # legitimate additional root for this product.
             f"-DCMAKE_FIND_ROOT_PATH={profile.prefix}",
         ]
     )
-    run(["cmake", "--build", str(native), "--target", "benefactor_product", "--parallel"])
+    run(
+        ["cmake", "--build", str(native), "--target", "benefactor_product", "--parallel", str(jobs)]
+    )
     library = native / "libmain.so"
     if not library.is_file():
         refuse("android", f"native build did not produce {library}")
@@ -249,9 +257,8 @@ def inspect_apk(apk: Path, sdk: Path, *, release: bool, ephemeral_signing: bool)
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--release", action="store_true", help="assemble a signing-required release APK"
-    )
+    add_package_options(parser)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     shared = require_runtime("android")
     sdk = android_sdk()
@@ -271,7 +278,7 @@ def main() -> int:
         android_port.native_dependency_request_for_profile(profile, ndk),
         max(1, min(os.cpu_count() or 1, 4)),
     )
-    native = configure_native(ndk, profile, shared)
+    native = configure_native(ndk, profile, [*shared, *package_definitions(args)], args.jobs)
     if native != profile.native_library:
         refuse(
             "android",
@@ -285,22 +292,28 @@ def main() -> int:
     environment["JAVA_HOME"] = str(jdk)
     # The packager derives both from version.txt itself; passing them here keeps
     # a caller's explicit override authoritative and the two in step.
-    version = read_version()
+    version = args.test_version or read_version()
     environment.setdefault("BENEFACTOR_ANDROID_VERSION_NAME", version)
     environment.setdefault("BENEFACTOR_ANDROID_VERSION_CODE", str(version_code(version)))
+    # Gradle takes the updater's Java side from the same checkout as its native one.
+    environment["BENEFACTOR_SELF_UPDATE_DIR"] = str(shared_tree("self-update"))
     temporary_keystore = prepare_signing_environment(environment, jdk)
+    # A test copy can be looked into, and lies beside the player's game.
+    published = args.release and not args.test_version
+    if args.test_version:
+        environment["BENEFACTOR_ANDROID_ID_SUFFIX"] = ".updatetest"
     try:
-        task = ":app:assembleRelease" if args.release else ":app:assembleDebug"
+        task = ":app:assembleRelease" if published else ":app:assembleDebug"
         run(["./gradlew", "--no-daemon", task], cwd=project, environment=environment)
-        variant = "release" if args.release else "debug"
+        variant = "release" if published else "debug"
         apk = project / f"app/build/outputs/apk/{variant}/app-{variant}.apk"
         inspect_apk(
             apk,
             sdk,
-            release=args.release,
+            release=published,
             ephemeral_signing=environment.get("BENEFACTOR_ANDROID_EPHEMERAL_SIGNING") == "1",
         )
-        output = BUILD / f"Benefactor-{ABI}-{variant}.apk"
+        output = args.output or BUILD / f"Benefactor-{ABI}-{variant}.apk"
         copy_required(apk, output)
     finally:
         if temporary_keystore is not None:

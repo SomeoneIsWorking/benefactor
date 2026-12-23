@@ -215,8 +215,8 @@ set(SETUP_UI_LUCENT_DIR "${BENEFACTOR_LUCENT_DIR}" CACHE PATH "" FORCE)
 add_subdirectory("${BENEFACTOR_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui")
 
 
-# self-update — the shared updater, for the systems whose installer it has.
-if(NOT ANDROID AND NOT BENEFACTOR_WEB)
+# self-update — the shared updater, everywhere but in the browser.
+if(NOT BENEFACTOR_WEB)
     set(BENEFACTOR_SELF_UPDATE_CANDIDATES
         "$ENV{BENEFACTOR_SELF_UPDATE_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/../shared/self-update"
@@ -376,8 +376,7 @@ if(BENEFACTOR_WEB)
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
         src/platform/web_setup.cpp
-        src/platform/web_update.cpp
-        src/port/update_check.cpp)
+        src/platform/web_update.cpp)
 endif()
 
 if(BENEFACTOR_WEB)
@@ -394,9 +393,7 @@ elseif(ANDROID)
         src/platform/raw_disk.cpp
         src/platform/selection_report.cpp
         src/platform/setup_flow.cpp
-        src/platform/staged_disks.cpp
-        src/platform/android_update.cpp
-        src/port/update_check.cpp)
+        src/platform/staged_disks.cpp)
     add_library(benefactor-pc SHARED ${BENEFACTOR_SOURCES})
     set_target_properties(benefactor-pc PROPERTIES OUTPUT_NAME main)
 else()
@@ -499,14 +496,14 @@ elseif(NOT MSVC)
     target_compile_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE -Wall -Wextra)
 endif()
 
-if(NOT ANDROID AND NOT BENEFACTOR_WEB)
+if(NOT BENEFACTOR_WEB)
     list(JOIN BENEFACTOR_UPDATE_KEYS "\", \"" BENEFACTOR_UPDATE_KEY_LIST)
-    target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/desktop_update.cpp)
+    target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/game_update.cpp)
     set(BENEFACTOR_UPDATE_DEFINITIONS "BENEFACTOR_UPDATE_KEYS=\"${BENEFACTOR_UPDATE_KEY_LIST}\"")
     if(BENEFACTOR_RELEASE_BUILD)
         list(APPEND BENEFACTOR_UPDATE_DEFINITIONS BENEFACTOR_RELEASE_BUILD)
     endif()
-    set_source_files_properties(src/platform/desktop_update.cpp PROPERTIES
+    set_source_files_properties(src/platform/game_update.cpp PROPERTIES
         COMPILE_DEFINITIONS "${BENEFACTOR_UPDATE_DEFINITIONS}")
     target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE self_update::self_update)
 endif()

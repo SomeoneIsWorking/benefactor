@@ -97,9 +97,14 @@ TREES = (
 )
 
 
+def shared_tree(name: str) -> Path:
+    """The checkout of this shared tree, fetched when missing."""
+    return resolve_tree(next(tree for tree in TREES if tree.name == name))
+
+
 def shared_tool(tree_name: str, tool: str) -> Path:
     """A tool that a shared tree brings along."""
-    return resolve_tree(next(tree for tree in TREES if tree.name == tree_name)) / "tools" / tool
+    return shared_tree(tree_name) / "tools" / tool
 
 
 def pinned_revision(repository: str) -> str:

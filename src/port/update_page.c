@@ -109,8 +109,9 @@ int pc_update_page_restarts(void) {
     if (!(s_awaited || s_restart) || pc_update_state() != PC_UPDATE_READY) {
         return 0;
     }
-    pc_update_restart();
-    return 1;
+    s_awaited = 0;
+    s_restart = 0;
+    return pc_update_restart();
 }
 
 void pc_update_page_left(void) {

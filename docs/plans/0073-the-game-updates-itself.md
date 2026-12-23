@@ -16,7 +16,7 @@ never without that press, and saves, settings and the game's disks stay as they 
 The work is done by the shared [self-update](https://github.com/SomeoneIsWorking/self-update) module; its plan 0001 says
 how a copy is replaced, what is signed, and what that does not protect against. Here:
 
-- `src/platform/desktop_update.cpp` gives it Benefactor's names and keys; `port/update.h` is what the menus see.
+- `src/platform/game_update.cpp` gives it Benefactor's names and keys; `port/update.h` is what the menus see.
 - OPTIONS has an UPDATES page: the notes in short, one row that acts (check, update, restart), and whether to look once
   a day. The row waits while a level is running. The main menu says in one line that a version is out.
 - When the player stays on the page, the game restarts by itself once the new version is ready. Whoever leaves the page
@@ -31,7 +31,7 @@ how a copy is replaced, what is signed, and what that does not protect against. 
 ## Progress
 
 - [x] Linux and Windows, updated by `tools/update_check.py` with real packages (Windows under Wine).
-- [ ] The first release with it (0.9.0, signed after the attestation check), and an update to it from the release
-  page: a Linux package marked 0.8.9 with the real keys did it on 2026-12-23; the Windows one follows.
-- [ ] macOS: until then it says that a version is out and that it is downloaded by hand.
-- [ ] Android, through the system's installer: the same until then.
+- [x] The first release with it: 0.9.0, signed after the attestation check. A Linux and a Windows package marked 0.8.9
+  with the real keys updated themselves to it from the release page (2026-12-23, Windows under Wine).
+- [ ] macOS: the shared module replaces an app and passes its checks on a Mac; the game's own app has not done it yet.
+- [ ] Android, through the system's installer: written, never run. It needs a try on a real phone.

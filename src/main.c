@@ -11,8 +11,8 @@
 #include "port/user_files.h"
 #ifndef BENEFACTOR_ANDROID
 #include "platform/desktop_setup.h"
-#include "platform/desktop_update.h"
 #endif
+#include "platform/game_update.h"
 #include "render/present_backend.h"
 #include <signal.h>
 #include <stdint.h>
@@ -98,6 +98,10 @@ static int play(int argc, char **argv) {
         }
         if (!strcmp(argv[i], "--http") && i + 1 < argc) {
             http_port = atoi(argv[++i]);
+            continue;
+        }
+        if (!strcmp(argv[i], "--update-api") && i + 1 < argc) {
+            pc_cfg_set("update_api", argv[++i]);
             continue;
         }
         if (nd < 4) {
@@ -197,15 +201,11 @@ static int play(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
-#ifdef BENEFACTOR_ANDROID
-    return play(argc, argv);
-#else
     int code = 0;
-    if (desktop_update_startup(argc, argv, &code)) {
+    if (game_update_startup(argc, argv, &code)) {
         return code;
     }
     code = play(argc, argv);
     pc_user_files_flush(); /* the new version may take this process over */
-    return desktop_update_finish(code);
-#endif
+    return game_update_finish(code);
 }

@@ -9,7 +9,7 @@
          from API 26 an adaptive icon that puts the same picture on the background
          layer for the launcher to mask. Nothing may sit in mipmap-anydpi, which
          would outrank every density folder and hide them on the older releases. -->
-    <application android:allowBackup="false" android:appCategory="game" android:hardwareAccelerated="true"
+    <application android:allowBackup="false" android:appCategory="game" android:networkSecurityConfig="@xml/network" android:hardwareAccelerated="true"
                  android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
                  android:label="Benefactor" android:theme="@style/BenefactorTheme">
         <activity android:name="io.github.someoneisworking.benefactor.BenefactorActivity"

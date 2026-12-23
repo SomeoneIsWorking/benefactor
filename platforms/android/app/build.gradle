@@ -36,6 +36,8 @@ android {
         targetSdk = 35
         versionCode = (System.getenv('BENEFACTOR_ANDROID_VERSION_CODE') ?: benefactorVersionCode).toInteger()
         versionName = benefactorVersion
+        // A test copy lies beside the player's game and never replaces it.
+        applicationIdSuffix = System.getenv('BENEFACTOR_ANDROID_ID_SUFFIX') ?: ''
     }
     signingConfigs {
         release {
@@ -53,6 +55,17 @@ android {
     buildTypes {
         debug { debuggable = true }
         release { minifyEnabled = false; signingConfig = signingConfigs.release }
+    }
+    // The game's own updater: its Java side, and the manifest that lets it hand a new
+    // version to the system. A build for a store leaves both out.
+    def selfUpdate = System.getenv('BENEFACTOR_SELF_UPDATE_DIR')
+    if (!selfUpdate) {
+        throw new GradleException('BENEFACTOR_SELF_UPDATE_DIR must name the self-update checkout.')
+    }
+    sourceSets {
+        main.java.srcDir "${selfUpdate}/android/java"
+        debug.manifest.srcFile "${selfUpdate}/android/AndroidManifest.xml"
+        release.manifest.srcFile "${selfUpdate}/android/AndroidManifest.xml"
     }
     packaging { jniLibs { useLegacyPackaging = true } }
 }

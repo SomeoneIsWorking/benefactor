@@ -125,9 +125,9 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   draft; the workflow only adds the packages to it; `check` publishes it. A
   release the workflow's account makes or publishes mails every watcher.
 - Updates: `src/port/update.h` is what the menus see. The shared self-update module
-  does the work on Windows and Linux (`src/platform/desktop_update.cpp`); Android
-  only asks (`src/port/update_check.*`, where a check that could not run is never
-  "up to date"). Nothing else performs network I/O.
+  does the work (`src/platform/game_update.cpp`), on Android through the system's
+  installer; a build for a store must leave the module out. Nothing else performs
+  network I/O.
 - `tools/source_policy.py` scans every retained first-party product and test
   source, not only CMake-selected files. It rejects retired static paths,
   interfaces, and vocabulary; direct product coupling to the diagnostic PUAE

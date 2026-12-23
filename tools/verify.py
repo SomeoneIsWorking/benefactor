@@ -446,15 +446,6 @@ def main() -> int:
         "selection-report",
         ["src/platform/selection_report.cpp", "tests/test_selection_report.cpp"],
     )
-    # The update check's rule is that a check which could not run never looks
-    # like "up to date". It reads a version (lucent) and keeps state, so it needs
-    # no product objects beyond its own translation unit.
-    _compile_and_run_cpp_test(
-        cpp_compiler,
-        "update-policy",
-        ["src/port/update_check.cpp", "tests/test_update_policy.cpp", lucent_version_source()],
-        includes=(str(lucent_include_dir()),),
-    )
     return 0
 
 
