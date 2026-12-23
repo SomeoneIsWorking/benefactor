@@ -6,8 +6,9 @@
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
 The release is a draft, made here with its notes before the tag is pushed. The workflow
-adds the packages, and `check` publishes it once they work. It is made and published
-from here because GitHub mails every watcher about a release its workflow account makes.
+adds the packages, and `check` signs them for the updater and publishes it once they work.
+It is made and published from here because GitHub mails every watcher about a release its
+workflow account makes, and because the signing key is on no other computer.
 `cut` plays a Linux and a Windows build made here, `check` the finished AppImage and the
 finished Windows package. The Windows ones run under Wine; nothing here runs on Windows
 itself, and nothing runs the macOS or Android package.
@@ -44,7 +45,7 @@ from tools.release_common import (
     replace_directory,
     run,
 )
-from tools.shared_checkouts import trees_off_their_pins
+from tools.shared_checkouts import shared_tool, trees_off_their_pins
 
 PREFIX = "release"
 WORKFLOW = "release.yml"
@@ -52,6 +53,15 @@ PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
 APPIMAGE = "Benefactor-x86_64.AppImage"
 WINDOWS_PACKAGE = "Benefactor-windows-x86_64.zip"
+UPDATED_BY_THE_GAME = {
+    "linux-x86_64": APPIMAGE,
+    "windows-x86_64": WINDOWS_PACKAGE,
+    "macos-arm64": "Benefactor-macos-arm64.zip",
+    "android-arm64": "Benefactor-arm64-v8a-release.apk",
+}
+SIGNED_LIST = ("self-update.json", "self-update.json.minisig")
+"""What the updater trusts: the packages' sums, signed with a key that is only on this computer."""
+
 SOAK_RUNS = 12
 WINDOWS_NAMES = ("René", "Łukasz")
 """User and folder names inside and outside the Western code page. The first closed v0.7.1."""
@@ -145,7 +155,6 @@ def cut(version: str, notes: Path, trailer: str) -> None:
     package = ROOT / "build/release" / WINDOWS_PACKAGE
     windows = ["tools.build_desktop", "--platform", "windows", "--jobs", "3"]
     run(PREFIX, [sys.executable, "-m", *windows, "--output", str(package)])
-    run(PREFIX, [sys.executable, "-m", "tools.check_windows_update_transport"])
     play_windows(package, ROOT / "build/play-windows")
 
     VERSION_FILE.write_text(version + "\n", encoding="utf-8")
@@ -180,7 +189,8 @@ def check_sums(folder: Path) -> None:
         reversed(line.split(maxsplit=1))
         for line in (folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
     )
-    present = {path.name for path in folder.iterdir() if path.name != "SHA256SUMS"}
+    apart = {"SHA256SUMS", *SIGNED_LIST}
+    present = {path.name for path in folder.iterdir() if path.name not in apart}
     if {name.lstrip("*") for name in listed} != present:
         refuse(PREFIX, f"SHA256SUMS lists {sorted(listed)}, the release has {sorted(present)}")
     for name, expected in listed.items():
@@ -245,12 +255,49 @@ def check(version: str) -> None:
     check_launcher(unpacked / "AppRun", profile, folder)
     play(folder / "play", unpacked / "AppRun")
     play_windows(packages / WINDOWS_PACKAGE, folder / "windows")
+    sign(version, packages)
     publish = ["gh", "release", "edit", f"v{version}", "--repo", REPOSITORY, "--draft=false"]
     run(PREFIX, publish)
     print(
         f"release: v{version} is public: packages match their sums; "
         "the AppImage plays, and the Windows package plays under Wine"
     )
+    update_the_previous(version, folder)
+
+
+def sign_command(version: str, commit: str, packages: Path) -> list[str]:
+    command = [sys.executable, str(shared_tool("self-update", "release_signing.py")), "sign"]
+    command += [str(packages), "--repository", REPOSITORY, "--product", "Benefactor"]
+    command += ["--version", version, "--commit", commit]
+    command += ["--workflow", f".github/workflows/{WORKFLOW}"]
+    return [*command, *(f"{system}={name}" for system, name in UPDATED_BY_THE_GAME.items())]
+
+
+def sign(version: str, packages: Path) -> None:
+    """Only packages this tag's run built, says GitHub's attestation, get the signature."""
+    commit = output("git", "rev-list", "-n1", f"v{version}").strip()
+    run(PREFIX, sign_command(version, commit, packages))
+    files = [str(packages / name) for name in SIGNED_LIST]
+    upload = ["gh", "release", "upload", f"v{version}", *files, "--repo", REPOSITORY]
+    run(PREFIX, [*upload, "--clobber"])
+
+
+def update_the_previous(version: str, folder: Path) -> None:
+    """Players' copies of the last release update themselves to this one."""
+    listed = json.loads(
+        output("gh", "release", "list", "--repo", REPOSITORY, "--json", "tagName,isDraft")
+    )
+    public = [release["tagName"] for release in listed if not release["isDraft"]]
+    previous = next(tag for tag in public if tag != f"v{version}").removeprefix("v")
+    old = folder / "previous"
+    download = ["gh", "release", "download", f"v{previous}", "--repo", REPOSITORY]
+    run(PREFIX, [*download, "--dir", str(old)])
+    if not (old / SIGNED_LIST[0]).is_file():
+        print(f"release: v{previous} has no updater, so none is tried")
+        return
+    for system, name in (("linux", APPIMAGE), ("windows", WINDOWS_PACKAGE)):
+        command = [sys.executable, "-m", "tools.update_check", system, "--live", version]
+        run(PREFIX, [*command, "--old", str(old / name), "--old-version", previous])
 
 
 def live_matches(folder: Path, commit: str) -> bool:

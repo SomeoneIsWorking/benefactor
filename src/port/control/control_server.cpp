@@ -35,7 +35,6 @@ extern "C" {
 #include "port/pause_menu_view.h"
 #include "port/port.h"
 #include "port/save_states.h"
-#include "port/update_check.h"
 #include "render/window_probe.h"
 #include "runtime/guest_runtime.h"
 }
@@ -720,22 +719,6 @@ Response dispatch(const Request &request) {
          * presses alone. */
         pc_complete_level();
         return Response::text(200, "OK", "level complete triggered\n");
-    }
-    if (path == "/update") {
-        /* Report an update-check result by hand, so the states a release has not
-         * produced yet can still be seen and driven: an available release, a
-         * failure with a reason, and what the pause menu draws for each. The
-         * result goes through the same report the hosts use, so what this shows
-         * is what a real check produces. */
-        const std::string tag = parameter(request, "tag");
-        const std::string error = parameter(request, "error");
-        if (tag.empty() && error.empty()) {
-            return Response::text(400, "Bad Request",
-                                  "usage: /update?tag=v1.2.3 or /update?error=reason\n");
-        }
-        pc_update_report(tag.empty() ? nullptr : tag.c_str(),
-                         error.empty() ? nullptr : error.c_str());
-        return Response::text(200, "OK", "update result reported\n");
     }
     if (path == "/trace") {
         /* While the game is held at a breakpoint, serve the trace FROZEN at

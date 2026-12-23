@@ -9,6 +9,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" BENEFACTOR_VERSION_RAW)
 string(STRIP "${BENEFACTOR_VERSION_RAW}" BENEFACTOR_VERSION)
+set(BENEFACTOR_TEST_VERSION "" CACHE STRING
+    "A version to claim instead, for trying an update (tools/update_check.py)")
+if(BENEFACTOR_TEST_VERSION)
+    set(BENEFACTOR_VERSION "${BENEFACTOR_TEST_VERSION}")
+endif()
 if(NOT BENEFACTOR_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "version.txt must hold a MAJOR.MINOR.PATCH version, got '${BENEFACTOR_VERSION}'")
 endif()
@@ -210,6 +215,36 @@ set(SETUP_UI_LUCENT_DIR "${BENEFACTOR_LUCENT_DIR}" CACHE PATH "" FORCE)
 add_subdirectory("${BENEFACTOR_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui")
 
 
+# self-update — the shared updater, for the systems whose installer it has.
+if(NOT ANDROID AND NOT BENEFACTOR_WEB)
+    set(BENEFACTOR_SELF_UPDATE_CANDIDATES
+        "$ENV{BENEFACTOR_SELF_UPDATE_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../shared/self-update"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shared/self-update")
+    if(NOT IS_DIRECTORY "${BENEFACTOR_SELF_UPDATE_DIR}")
+        foreach(candidate IN LISTS BENEFACTOR_SELF_UPDATE_CANDIDATES)
+            if(NOT "${candidate}" STREQUAL "" AND IS_DIRECTORY "${candidate}")
+                set(BENEFACTOR_SELF_UPDATE_DIR "${candidate}")
+                break()
+            endif()
+        endforeach()
+    endif()
+    if(NOT IS_DIRECTORY "${BENEFACTOR_SELF_UPDATE_DIR}")
+        message(FATAL_ERROR
+            "Benefactor requires shared/self-update; tried "
+            "${BENEFACTOR_SELF_UPDATE_CANDIDATES}. Run ./run.sh, which checks the pinned "
+            "shared trees out, or provide -DBENEFACTOR_SELF_UPDATE_DIR=<checkout>.")
+    endif()
+    add_subdirectory("${BENEFACTOR_SELF_UPDATE_DIR}" "${CMAKE_BINARY_DIR}/self-update")
+endif()
+# The working key and the spare one. A test signs with a key of its own.
+set(BENEFACTOR_UPDATE_KEYS
+    "RWS9IahuJdQqEJiAVfZfeBJ288p/2Kl+WLvYAkmyciH7UmO0+1jgGh+k"
+    "RWRUMmTkVqeU/RO1kexGEzp9Y6kOMaMnF3NPM4CuSrw4d+wXVCQYAXEk"
+    CACHE STRING "Public minisign keys whose signature a new version may carry")
+option(BENEFACTOR_RELEASE_BUILD
+    "This is a package of the project's releases, which may replace itself" OFF)
+
 # touch-ui — the shared on-screen controls. The Android product is the only one
 # that ships them today, so nothing else carries the dependency; a desktop build
 # can switch them on to try them (the control channel's /touch plays the finger).
@@ -266,6 +301,7 @@ set(BENEFACTOR_SOURCES
     src/port/save_states.cpp
     src/port/cheats.c
     src/port/slot_page.c
+    src/port/update_page.c
     src/port/file_writer.cpp
     src/port/user_files.cpp
     src/port/launcher_host.cpp
@@ -274,8 +310,6 @@ set(BENEFACTOR_SOURCES
     src/port/state_history.cpp
     src/port/state_image.cpp
     src/port/state_patch.cpp
-    src/port/update_check.cpp
-    src/platform/update_transport.cpp
     src/port/guest_vectors.c
     src/port/level_layout.c
     src/port/guest_trace.c
@@ -342,7 +376,8 @@ if(BENEFACTOR_WEB)
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
         src/platform/web_setup.cpp
-        src/platform/web_update.cpp)
+        src/platform/web_update.cpp
+        src/port/update_check.cpp)
 endif()
 
 if(BENEFACTOR_WEB)
@@ -360,7 +395,8 @@ elseif(ANDROID)
         src/platform/selection_report.cpp
         src/platform/setup_flow.cpp
         src/platform/staged_disks.cpp
-        src/platform/android_update.cpp)
+        src/platform/android_update.cpp
+        src/port/update_check.cpp)
     add_library(benefactor-pc SHARED ${BENEFACTOR_SOURCES})
     set_target_properties(benefactor-pc PROPERTIES OUTPUT_NAME main)
 else()
@@ -406,8 +442,9 @@ if(NOT MSVC)
     target_compile_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
         $<$<COMPILE_LANGUAGE:C>:-fexceptions>)
 endif()
-target_compile_definitions(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
-    BENEFACTOR_VERSION="${BENEFACTOR_VERSION}")
+# On the files that read them alone, so another version compiles nothing else again.
+set_source_files_properties(src/common/version.c PROPERTIES
+    COMPILE_DEFINITIONS "BENEFACTOR_VERSION=\"${BENEFACTOR_VERSION}\"")
 target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
     amigaport::amigaport
     benefactor_symbols
@@ -421,23 +458,7 @@ if(NOT WIN32 AND NOT BENEFACTOR_WEB)
     target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE m)
 endif()
 if(WIN32)
-    # ws2_32 for the socket helpers, winhttp for the platform's own HTTP client.
-    target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE ws2_32 winhttp)
-    # The Windows HTTP transport is the one owner no other host's build can
-    # exercise, so it ships with a runnable check for this platform's CI to run
-    # natively. It is not part of the package.
-    add_executable(benefactor-winhttp-transport
-        tests/winhttp_transport.cpp
-        src/common/log.c
-        src/platform/winhttp_update.cpp
-        src/port/update_check.cpp)
-    target_include_directories(benefactor-winhttp-transport PRIVATE src)
-    target_compile_definitions(benefactor-winhttp-transport PRIVATE
-        BENEFACTOR_VERSION="${BENEFACTOR_VERSION}")
-    target_link_libraries(benefactor-winhttp-transport PRIVATE lucent::lucent winhttp)
-    if(MINGW)
-        target_link_options(benefactor-winhttp-transport PRIVATE -static)
-    endif()
+    target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE ws2_32)
 endif()
 if(MINGW)
     # The Windows ZIP ships one executable, without a MinGW runtime prefix.
@@ -472,22 +493,22 @@ if(BENEFACTOR_WEB)
         "-sNO_EXIT_RUNTIME=1"
         "-lidbfs.js"
         "-sENVIRONMENT=web,worker"
-        "-sEXPORTED_FUNCTIONS=['_main','_benefactor_web_pick_begin','_benefactor_web_pick_add','_benefactor_web_pick_end','_benefactor_web_update_result','_benefactor_web_update_refused']"
+        "-sEXPORTED_FUNCTIONS=['_main','_benefactor_web_pick_begin','_benefactor_web_pick_add','_benefactor_web_pick_end'']"
         "-sEXPORTED_RUNTIME_METHODS=['ccall','FS']")
 elseif(NOT MSVC)
     target_compile_options(${BENEFACTOR_PRODUCT_TARGET} PRIVATE -Wall -Wextra)
 endif()
 
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)
-    # The desktop update check uses the host's own HTTP client. Windows uses
-    # WinHTTP, so its package stays one executable with nothing to bundle;
-    # elsewhere it is the system's libcurl, loaded when the check runs, so the
-    # build needs nothing of it.
-    if(WIN32)
-        target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/winhttp_update.cpp)
-    else()
-        target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/curl_update.cpp)
+    list(JOIN BENEFACTOR_UPDATE_KEYS "\", \"" BENEFACTOR_UPDATE_KEY_LIST)
+    target_sources(${BENEFACTOR_PRODUCT_TARGET} PRIVATE src/platform/desktop_update.cpp)
+    set(BENEFACTOR_UPDATE_DEFINITIONS "BENEFACTOR_UPDATE_KEYS=\"${BENEFACTOR_UPDATE_KEY_LIST}\"")
+    if(BENEFACTOR_RELEASE_BUILD)
+        list(APPEND BENEFACTOR_UPDATE_DEFINITIONS BENEFACTOR_RELEASE_BUILD)
     endif()
+    set_source_files_properties(src/platform/desktop_update.cpp PROPERTIES
+        COMPILE_DEFINITIONS "${BENEFACTOR_UPDATE_DEFINITIONS}")
+    target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE self_update::self_update)
 endif()
 
 if(NOT ANDROID AND NOT BENEFACTOR_WEB)

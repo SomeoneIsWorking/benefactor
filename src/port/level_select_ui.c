@@ -20,6 +20,7 @@
 #include "engine/hw.h"
 #include "port/overlay_ui.h"
 #include "port/port.h" /* level/world layout + name accessors (single source of truth) */
+#include "port/update.h"
 #include "render/native_renderer.h"
 
 int g_level_select_visible = 0;
@@ -74,6 +75,8 @@ static const uint8_t s_font[][7] = {
     /* X */ {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11},
     /* Y */ {0x11, 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04},
     /* Z */ {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F},
+    /* % (idx 47) */ {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03},
+    /* / */ {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10},
 };
 
 /* Map char to glyph index, -1 = unknown (drawn as space). */
@@ -113,6 +116,12 @@ static int glyph_idx(char c) {
     }
     if (c == ')') {
         return 20;
+    }
+    if (c == '%') {
+        return 47;
+    }
+    if (c == '/') {
+        return 48;
     }
     if (c >= 'A' && c <= 'Z') {
         return 21 + (c - 'A');
@@ -269,6 +278,11 @@ void pc_menu_subtext_overlay(uint32_t *fb) {
     /* DISK.4 indicator — same subsystem, bottom-right just above the beach window. */
     if (pc_extra_worlds_available() > 0) {
         menu_small_text(fb, 238, 168, "DISK.4 LOADED");
+    }
+
+    /* Under OPTIONS, two items below CONTINUE. */
+    if (g_menu_continue_x >= 0 && pc_update_state() == PC_UPDATE_AVAILABLE) {
+        menu_small_text(fb, g_menu_continue_x + 6, g_menu_continue_y + 120, pc_update_line());
     }
 }
 

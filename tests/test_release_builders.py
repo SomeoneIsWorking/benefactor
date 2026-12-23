@@ -74,10 +74,8 @@ class ReleaseBuilderTests(unittest.TestCase):
         worker = (root / "service-worker.js").read_text()
         self.assertIn('import { prepareApplication } from "./isolation.mjs"', page)
         # The page loads the two bridges to what only a browser can do — the file
-        # chooser and the update check's request — before the product module.
-        self.assertIn(
-            'for (const bridge of ["disk_setup.js", "release_check.js", "saved_files.js"])', page
-        )
+        # chooser and lasting storage — before the product module.
+        self.assertIn('for (const bridge of ["disk_setup.js", "saved_files.js"])', page)
         self.assertIn('await load("benefactor.js")', page)
         self.assertIn("Cross-Origin-Opener-Policy", worker)
         self.assertIn("Cross-Origin-Embedder-Policy", worker)

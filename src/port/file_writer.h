@@ -29,6 +29,9 @@ class FileWriter final {
 
     void write(const std::filesystem::path &path, std::string content);
 
+    /* Returns once everything given so far is written. */
+    void flush();
+
     /* The same write, here and now. */
     [[nodiscard]] static bool replace(const std::filesystem::path &path,
                                       const std::string &content);
@@ -40,6 +43,7 @@ class FileWriter final {
     std::mutex mutex_;
     std::condition_variable changed_;
     std::map<std::filesystem::path, std::string> waiting_;
+    bool writing_{};
     bool closing_{};
     std::thread thread_;
 };

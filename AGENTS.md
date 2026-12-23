@@ -124,11 +124,10 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   `cut` takes the player's notes with `--notes-file` and makes the release as a
   draft; the workflow only adds the packages to it; `check` publishes it. A
   release the workflow's account makes or publishes mails every watcher.
-- Release check: `src/port/update_check.*` owns what an answer means (a check
-  that could not run is never "up to date"); each host fetches through
-  `platform_update_check_begin` with its own client: libcurl, WinHTTP, the
-  Android activity, or the page's `fetch`. Windows uses WinHTTP so its package
-  stays one executable. Nothing else performs network I/O.
+- Updates: `src/port/update.h` is what the menus see. The shared self-update module
+  does the work on Windows and Linux (`src/platform/desktop_update.cpp`); Android
+  only asks (`src/port/update_check.*`, where a check that could not run is never
+  "up to date"). Nothing else performs network I/O.
 - `tools/source_policy.py` scans every retained first-party product and test
   source, not only CMake-selected files. It rejects retired static paths,
   interfaces, and vocabulary; direct product coupling to the diagnostic PUAE
@@ -168,7 +167,7 @@ that stops occurring fails too. The scan skips every path where
 
 Shared trees: `tools/shared_checkouts.py` reads the revisions
 `.github/workflows/release.yml` pins and gives CMake paths for amigaport,
-lucent, setup-ui and RmlUi (and Freetype when the host has no font engine). An
+lucent, setup-ui, self-update and RmlUi (and Freetype when the host has no font engine). An
 existing checkout is used; a clean one behind the pin is fast-forwarded; one
 carrying its own work is used untouched and reported; a missing one is checked
 out at the pin under `shared/` or `dependencies/`. `BENEFACTOR_*_DIR` and
@@ -212,6 +211,8 @@ written in the code. The launcher fetches both submodules when they are missing.
   `--scheme` and `--seed` repeat one run.
 - `uv run --frozen python -m tools.ending_check` skips level 60 and sees the ending
   through to the title, and checks what the INVINCIBLE cheat covers.
+- `uv run --frozen python -m tools.update_check linux|windows` builds two packages with a
+  test key and has the older one replace itself with the newer, from the menu.
 - The watchdog reports guest PC, active call, last hardware-register read,
   `cop1lc`, and retired tail. `src/port/guest_profile.h` samples hot PCs by
   owner at every custom-chip access and reports them at screen end.
@@ -234,7 +235,7 @@ written in the code. The launcher fetches both submodules when they are missing.
 - Endpoints: `/` (interactive page), `/state`, `/cpu`, `/mem`, `/poke`, `/hold`,
   `/press?fire=1&frames=4`, `/key?name=escape`, `/pause`, `/resume`,
   `/step?frames=N`, `/fb.ppm`, `/trace`, `/recent`, `/save?slot=N`, `/load?slot=N`, `/rewind?held=1`, `/menu`,
-  `/pacing`, `/break?at=3732`, `/breaks`, `/update?tag=…|error=…`,
+  `/pacing`, `/break?at=3732`, `/breaks`,
   `/window.ppm`, `/window?w=1250&h=705`.
 - `/press` and `/hold` move the emulated joystick (what the engine reads);
   `/key` delivers a key as the window would, the only way to reach ESC on the
@@ -267,6 +268,5 @@ written in the code. The launcher fetches both submodules when they are missing.
   (`FramePacer::show_until_next`, `src/render/scene_motion.h`), so the speed is
   always exactly the one asked for. `log_level=trace` prints a `motion` line per
   picture.
-- `/update?tag=…|error=…` injects an update-check result to drive its panel.
 
 - Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.

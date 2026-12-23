@@ -75,9 +75,11 @@ class SetupFlow {
 };
 
 /* Blocking wrapper for a host whose loop the screen itself owns. */
+// `shown` is told of every picture of it.
 SetupFlowResult run_setup_flow(const SetupRequestSelection &request_selection,
                                const std::filesystem::path &staging_root,
-                               const std::filesystem::path &store_root);
+                               const std::filesystem::path &store_root,
+                               const std::function<void()> &shown = {});
 
 /* Committed disks from a previous run, when they still validate. */
 bool committed_disks(const std::filesystem::path &store_root,

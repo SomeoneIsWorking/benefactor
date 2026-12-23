@@ -25,6 +25,7 @@ enum {
     PG_GRAPHICS,
     PG_CONTROLS,
     PG_EXTRA,
+    PG_UPDATES,
     PG_CHEATS,
     PG_BIND_KB,
     PG_BIND_PAD,
@@ -35,6 +36,7 @@ enum {
 #define PC_PAUSE_MAX_ROWS 16
 #define PC_PAUSE_GRID_COLUMNS 3 /* PG_SAVE and PG_LOAD: a row is a slot of a grid */
 #define PC_PAUSE_LABEL_MAX 32
+#define PC_PAUSE_TEXT_MAX 1024
 #define PC_PAUSE_VALUE_MAX 64 /* a bindings row: "Z, LCtrl, Space, Return" */
 
 typedef struct {
@@ -51,6 +53,7 @@ typedef struct {
     int cursor;                     /* already clamped into [0, row_count) */
     int row_count;
     PcPauseRow rows[PC_PAUSE_MAX_ROWS];
+    char text[PC_PAUSE_TEXT_MAX]; /* to read, above the rows; lines end in '\n' */
 } PcPauseView;
 
 /* Snapshot the menu as it stands. Returns 0 (and leaves `view` untouched) when

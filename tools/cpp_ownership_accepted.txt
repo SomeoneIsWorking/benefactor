@@ -26,13 +26,6 @@ src/port/frame_accounting.cpp:block-scope static:the_accounting
 src/port/guest_profile.cpp:block-scope static:only
 src/port/save_states.cpp:block-scope static:only
 
-# A once-guard on a C entry point.
-#
-# `platform_update_check_start` is called from the frame loop and must do its
-# work once per run; the flag is that "once", and it is not state anyone else
-# reads.
-src/platform/update_transport.cpp:block-scope static:started
-
 # Globals the C side of the port owns.
 #
 # These are declared in headers that C translation units include: the

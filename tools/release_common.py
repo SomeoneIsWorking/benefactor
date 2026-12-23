@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -29,6 +31,28 @@ def require_runtime(prefix: str) -> list[str]:
     if blocker:
         refuse(prefix, f"Benefactor gameplay product unavailable: {blocker}")
     return cmake_arguments(shared)
+
+
+def add_package_options(parser: argparse.ArgumentParser) -> None:
+    """What the packages' builders have in common."""
+    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="a package of the release page, which looks for newer ones and replaces itself",
+    )
+    parser.add_argument("--keep-build", action="store_true", help="compile only what changed")
+    parser.add_argument("--test-version", default="", help="the version to claim")
+    parser.add_argument("--test-key", default="", help="the only key whose updates it takes")
+
+
+def package_definitions(options: argparse.Namespace) -> list[str]:
+    definitions = [f"-DBENEFACTOR_RELEASE_BUILD={'ON' if options.release else 'OFF'}"]
+    if options.test_version:
+        definitions.append(f"-DBENEFACTOR_TEST_VERSION={options.test_version}")
+    if options.test_key:
+        definitions.append(f"-DBENEFACTOR_UPDATE_KEYS={options.test_key}")
+    return definitions
 
 
 def run(

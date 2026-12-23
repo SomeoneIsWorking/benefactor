@@ -12,11 +12,10 @@
  */
 
 #include "common/version.h"
-#include "port/config.h"
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
 #include "port/save_states.h"
-#include "port/update_check.h"
+#include "port/update.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -81,59 +80,55 @@ static void draw_submenu_arrow(uint32_t *fb, int px, int pw, int y, int selected
     }
 }
 
-/* The update check's state under the panel. A check that could not run says
- * so: "up to date" is a claim this port only makes when it has an answer, and
- * the player can turn the check off, in which case there is nothing at all. A
- * failure's reason can be longer than the screen is wide, so it wraps at a word
- * onto a second line rather than losing its end. */
-enum { kStatusLines = 2, kStatusLineHeight = 11 };
+/* Splits `text` into at most `most` lines of `width` characters, at its own line
+ * ends and at spaces; when it goes on after them, the last line ends in "...". */
+enum { kLineMax = 64 };
 
-/* Splits `text` into at most kStatusLines lines of `width` characters, breaking
- * at spaces; a last line that still does not fit ends in "...". */
-static int wrap_status(const char *text, int width, char lines[kStatusLines][96]) {
+static int wrap_text(const char *text, int width, int most, char lines[][kLineMax]) {
     int count = 0;
-    while (*text != '\0' && count < kStatusLines) {
-        int length = (int)strlen(text);
-        int take = length;
+    if (width > kLineMax - 1) {
+        width = kLineMax - 1;
+    }
+    while (*text != '\0' && count < most) {
+        int take = (int)strcspn(text, "\n");
         if (take > width) {
             take = width;
-            if (count < kStatusLines - 1) {
-                while (take > 0 && text[take] != ' ') {
-                    take--;
-                }
-                if (take == 0) {
-                    take = width;
-                }
+            while (take > 0 && text[take] != ' ') {
+                take--;
             }
-        }
-        if (take > 95) {
-            take = 95;
+            if (take == 0) {
+                take = width;
+            }
         }
         memcpy(lines[count], text, (size_t)take);
         lines[count][take] = '\0';
-        if (count == kStatusLines - 1 && take < length && take >= 3) {
-            memcpy(lines[count] + take - 3, "...", 3);
-        }
         text += take;
         while (*text == ' ') {
             text++;
         }
-        count++;
+        if (*text == '\n') {
+            text++;
+        }
+        if (++count == most && *text != '\0') {
+            const int keep = take > width - 3 ? width - 3 : take;
+            memcpy(lines[count - 1] + keep, "...", 4);
+        }
     }
     return count;
 }
 
+/* The update's state under the panel. The reason of a failure can be longer than
+ * the screen is wide. */
+enum { kStatusLines = 2, kStatusLineHeight = 11 };
+
 static void draw_update_status(uint32_t *fb) {
-    if (!pc_cfg_bool("update_check", 1)) {
-        return;
-    }
     const char *line = pc_update_line();
     if (line == NULL || line[0] == '\0') {
         return;
     }
     const int ow = pc_overlay_w(), oh = pc_overlay_h();
-    char lines[kStatusLines][96];
-    const int count = wrap_status(line, (ow - 16) / 6, lines);
+    char lines[kStatusLines][kLineMax];
+    const int count = wrap_text(line, (ow - 16) / 6, kStatusLines, lines);
     int widest = 0;
     for (int i = 0; i < count; i++) {
         const int width = text_width(lines[i]);
@@ -147,7 +142,7 @@ static void draw_update_status(uint32_t *fb) {
     pc_fill_rect(fb, x - 6, top - 4 + height - 1, widest + 12, 1, 0xFF35516A);
     const PcUpdateState state = pc_update_state();
     uint32_t colour = 0xFF90A0D0;
-    if (state == PC_UPDATE_AVAILABLE) {
+    if (state == PC_UPDATE_AVAILABLE || state == PC_UPDATE_READY) {
         colour = 0xFFFFD040;
     } else if (state == PC_UPDATE_FAILED) {
         colour = 0xFFE08080;
@@ -197,21 +192,29 @@ static void dim_background(uint32_t *fb) {
     }
 }
 
+enum { kTextLines = 12 };
+
 static void draw_pause_page(uint32_t *fb, const PcPauseView *view) {
     dim_background(fb);
 
     const int row_h = 11;
     const int ow = pc_overlay_w(), oh = pc_overlay_h();
     const int pw = panel_width(view->page);
-    const int ph = 22 + view->row_count * row_h + 8;
+    char text[kTextLines][kLineMax];
+    const int text_lines = wrap_text(view->text, (pw - 16) / 6, kTextLines, text);
+    const int text_h = text_lines > 0 ? text_lines * row_h + 6 : 0;
+    const int ph = 22 + text_h + view->row_count * row_h + 8;
     const int px = (ow - pw) / 2, py = (oh - ph) / 2;
     draw_panel(fb, px, py, pw, ph, view->title);
 
+    for (int i = 0; i < text_lines; i++) {
+        pc_draw_text(fb, px + 8, py + 22 + i * row_h, text[i], 1, 0xFFB0B0C0);
+    }
     for (int i = 0; i < view->row_count; i++) {
         const PcPauseRow *row = &view->rows[i];
         const char *value = row->has_value ? row->value : NULL;
         const int selected = (i == view->cursor);
-        const int y = py + 22 + i * row_h;
+        const int y = py + 22 + text_h + i * row_h;
         if (row->disabled) {
             draw_row_disabled(fb, px, y, selected, row->label, value);
         } else {

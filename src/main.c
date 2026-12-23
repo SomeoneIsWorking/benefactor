@@ -2,14 +2,16 @@
 #include "common/log.h"
 #include "common/version.h"
 #include "engine/hw.h"
-#include "platform/update_transport.h"
 #include "port/config.h"
 #include "port/control/control_server.h"
 #include "port/crash_report.h"
 #include "port/launcher_host.h"
 #include "port/port.h"
+#include "port/update.h"
+#include "port/user_files.h"
 #ifndef BENEFACTOR_ANDROID
 #include "platform/desktop_setup.h"
+#include "platform/desktop_update.h"
 #endif
 #include "render/present_backend.h"
 #include <signal.h>
@@ -48,7 +50,7 @@ static int named_disk(const char *argument, const char **named) {
 }
 #endif
 
-int main(int argc, char **argv) {
+static int play(int argc, char **argv) {
     const char *disks[4] = {NULL};
     int nd = 0;
     int direct_level = 0;
@@ -187,11 +189,23 @@ int main(int argc, char **argv) {
         pc_cfg_set("http", port_text);
     }
     pc_control_server_start(); /* no-op unless BENEFACTOR_HTTP=<port> or --http N */
-    /* The update check runs once per launch, in the background; its result
-     * reaches the pause menu. */
-    platform_update_check_start();
+    pc_update_start();         /* in the background; the menus show what it finds */
     pc_run();
     benefactor_log_write(BENEFACTOR_LOG_INFO, "app", "stopped");
     pc_fini();
     return 0;
+}
+
+int main(int argc, char **argv) {
+#ifdef BENEFACTOR_ANDROID
+    return play(argc, argv);
+#else
+    int code = 0;
+    if (desktop_update_startup(argc, argv, &code)) {
+        return code;
+    }
+    code = play(argc, argv);
+    pc_user_files_flush(); /* the new version may take this process over */
+    return desktop_update_finish(code);
+#endif
 }

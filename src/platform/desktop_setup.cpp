@@ -5,6 +5,7 @@
  * and setup_flow applies the shipped disk identity before publishing. */
 #include "platform/desktop_setup.h"
 
+#include "platform/desktop_update.h"
 #include "platform/disk_identity.h"
 #include "platform/setup_flow.h"
 
@@ -154,8 +155,8 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity, int may_ask
         return cannot_start(SDL_GetError(), true);
     }
 
-    auto flow =
-        benefactor::platform::run_setup_flow(request_selection, *directory / "setup", store_root);
+    auto flow = benefactor::platform::run_setup_flow(request_selection, *directory / "setup",
+                                                     store_root, desktop_update_started);
     if (!flow.opened) {
         return cannot_start(flow.error, true);
     }

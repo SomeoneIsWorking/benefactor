@@ -41,6 +41,10 @@ int main(int argc, char **argv) {
         }
         writer.write(directory / "settings.json", "settings");
         writer.write(directory / "missing" / "file.json", "nowhere");
+        writer.flush();
+        require(content_of(directory / "profile.json") == "500", "flush leaves nothing waiting");
+        require(written + failed >= 3, "flush waits for every file");
+        writer.flush();
     }
     require(content_of(directory / "profile.json") == "500", "the newest content is kept");
     require(content_of(directory / "settings.json") == "settings", "leaving writes what waits");

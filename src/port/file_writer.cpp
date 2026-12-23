@@ -14,7 +14,7 @@ FileWriter::~FileWriter() {
         const std::lock_guard lock(mutex_);
         closing_ = true;
     }
-    changed_.notify_one();
+    changed_.notify_all();
     if (thread_.joinable()) {
         thread_.join();
     }
@@ -30,7 +30,14 @@ void FileWriter::write(const std::filesystem::path &path, std::string content) {
             });
         }
     }
-    changed_.notify_one();
+    changed_.notify_all();
+}
+
+void FileWriter::flush() {
+    std::unique_lock lock(mutex_);
+    changed_.wait(lock, [this] {
+        return waiting_.empty() && !writing_;
+    });
 }
 
 bool FileWriter::replace(const std::filesystem::path &path, const std::string &content) {
@@ -63,10 +70,13 @@ void FileWriter::run() {
             return;
         }
         const auto next = waiting_.extract(waiting_.begin());
+        writing_ = true;
         lock.unlock();
         const bool written = replace(next.key(), next.mapped());
         report_(next.key(), written);
         lock.lock();
+        writing_ = false;
+        changed_.notify_all();
     }
 }
 

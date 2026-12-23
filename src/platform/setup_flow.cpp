@@ -229,7 +229,8 @@ void SetupFlow::deliver(const std::vector<std::filesystem::path> &paths) {
 
 SetupFlowResult run_setup_flow(const SetupRequestSelection &request_selection,
                                const std::filesystem::path &staging_root,
-                               const std::filesystem::path &store_root) {
+                               const std::filesystem::path &store_root,
+                               const std::function<void()> &shown) {
     SetupFlowResult result;
     SetupFlowOptions options;
     options.request_selection = request_selection;
@@ -242,6 +243,9 @@ SetupFlowResult run_setup_flow(const SetupRequestSelection &request_selection,
     }
     result.opened = true;
     while (flow.step()) {
+        if (shown) {
+            shown();
+        }
     }
     if (flow.accepted()) {
         result.ok = true;

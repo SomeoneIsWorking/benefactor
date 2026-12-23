@@ -19,7 +19,9 @@ from tools.release_common import (
     INSTALL_COMPONENT,
     LAUNCHER_PROFILE,
     ROOT,
+    add_package_options,
     ensure_disk_free,
+    package_definitions,
     refuse,
     replace_directory,
     require_runtime,
@@ -71,15 +73,17 @@ def main() -> int:
     parser.add_argument(
         "--output", type=Path, default=ROOT / "build/release/Benefactor-x86_64.AppImage"
     )
-    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    add_package_options(parser)
     parser.add_argument("--stage-only", action="store_true")
     args = parser.parse_args()
     shared = require_runtime("appimage")
     build = args.build_dir.resolve()
-    replace_directory(build)
+    if not args.keep_build:
+        replace_directory(build)
     definitions = target_platform.definitions("linux-release", LIBRARIES)
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
     configure += ["-DCMAKE_BUILD_TYPE=Release", BESIDE_THE_PROGRAM, *shared, *definitions]
+    configure += package_definitions(args)
     run("appimage", configure)
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
     run("appimage", [*compile_all, "--parallel", str(args.jobs)])

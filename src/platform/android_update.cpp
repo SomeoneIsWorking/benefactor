@@ -2,10 +2,10 @@
  * platform's own HTTP client (Java's HttpURLConnection, so the system trust
  * store applies) and reports the tag back through JNI. The native side never
  * links a TLS stack. */
-#include "platform/update_transport.h"
+#include "port/update_check.h"
 
 #include "common/log.h"
-#include "port/update_check.h"
+#include "port/config.h"
 
 #include <SDL3/SDL.h>
 #include <jni.h>
@@ -29,9 +29,7 @@ std::string from_java(JNIEnv *environment, jstring text) {
     return value;
 }
 
-} // namespace
-
-extern "C" void platform_update_check_begin(void) {
+void ask() {
     JNIEnv *environment = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
     jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
     if (environment == nullptr || activity == nullptr) {
@@ -62,6 +60,24 @@ extern "C" void platform_update_check_begin(void) {
     }
     environment->DeleteLocalRef(klass);
     environment->DeleteLocalRef(activity);
+}
+
+} // namespace
+
+extern "C" int pc_update_offered(void) {
+    return 1;
+}
+
+extern "C" void pc_update_start(void) {
+    if (pc_cfg_bool("update_check", 1)) {
+        pc_update_begin_checking(1);
+        ask();
+    }
+}
+
+extern "C" void pc_update_check_now(void) {
+    pc_update_begin_checking(0);
+    ask();
 }
 
 /* Called by the activity when the release service answered with HTTP `status`. */

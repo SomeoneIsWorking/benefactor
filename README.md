@@ -81,6 +81,7 @@ What this port adds to the 1994 game:
 - **Turbo and fast forward**; the music keeps its own speed.
 - **Free camera** to look over the level.
 - **Cheats**: skip a level, invincible, lighter falls, all levels open.
+- **Updates itself** on Windows and Linux, when you say so in the menu.
 - **Keyboard, controllers and touch**, and a pause menu wherever you are.
 
 All of it can be switched off, and the game underneath is the original one.

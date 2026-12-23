@@ -14,7 +14,6 @@
 #include "platform/setup_flow.h"
 
 #include "engine/hw.h"
-#include "platform/update_transport.h"
 #include "port/port.h"
 
 #include <emscripten/emscripten.h>
@@ -75,9 +74,6 @@ void start_game() {
     }
     hw_follow_host_flips();
     emscripten_request_animation_frame_loop(game_flip, nullptr);
-    /* Once, in the background: the page fetches the latest release and the
-     * product's own rule decides what its tag means. */
-    platform_update_check_start();
 }
 
 /* Asked by the flow when the player presses Choose files. The picker reports

@@ -18,7 +18,9 @@
  *   CONTROLS — interact range, modern controls per device, links to the two
  *              bindings pages.
  *   CHEATS   — skip level, invincible, fall damage, unlock all levels (cheats.c).
- *   EXTRA    — skip intro, update check.
+ *   EXTRA    — skip intro.
+ *   UPDATES  — the newer version, its notes and the one press that installs it
+ *              (port/update.h); not while a level is running.
  *   BINDINGS — one page per device (keyboard / controller). Selecting a row
  *              enters CAPTURE: the next key/button pressed on that device
  *              becomes the binding (single key; chords stay JSON-editable).
@@ -45,12 +47,12 @@
 #include "port/cheats.h"
 #include "port/config.h"
 #include "port/input.h"
-#include "port/launcher_host.h"
 #include "port/overlay_ui.h"
 #include "port/pause_menu_view.h"
 #include "port/save_states.h"
 #include "port/slot_page.h"
-#include "port/update_check.h"
+#include "port/update.h"
+#include "port/update_page.h"
 #include <SDL3/SDL.h> /* SDLK_/SDL_GAMEPAD_ constants only */
 #include <stdint.h>
 #include <stdio.h>
@@ -98,6 +100,7 @@ enum {
     OO_CONTROLS,
     OO_CHEATS,
     OO_EXTRA,
+    OO_UPDATES,
     OO_BACK,
     OO_QUIT
 };
@@ -107,7 +110,7 @@ enum { RR_RENDERER = 0, RR_ASPECT, RR_FULLSCREEN, RR_AMBIENT, RR_SHADOW, RR_BACK
 /* CONTROLS-page row ids (input/binding settings, grouped out of OPTIONS). */
 enum { CT_INTERACT = 0, CT_MODERN_KB, CT_MODERN_PAD, CT_BIND_KB, CT_BIND_PAD, CT_BACK };
 /* EXTRA-page row ids. */
-enum { EX_SKIP_INTRO = 0, EX_UPDATE, EX_BACK };
+enum { EX_SKIP_INTRO = 0, EX_BACK };
 
 /* Bindings capture: which device/action the next press is assigned to. */
 static int s_capture = 0, s_capture_dev = 0, s_capture_action = 0;
@@ -198,6 +201,9 @@ static int options_rows(int *rows /* >= PC_PAUSE_MAX_ROWS */) {
     rows[n++] = OO_CONTROLS;
     rows[n++] = OO_CHEATS;
     rows[n++] = OO_EXTRA;
+    if (pc_update_offered()) {
+        rows[n++] = OO_UPDATES;
+    }
     rows[n++] = OO_BACK;
     if (s_title_mode) {
         rows[n++] = OO_QUIT;
@@ -232,7 +238,6 @@ static int controls_rows(int *rows /* >= 8 */) {
 static int extra_rows(int *rows /* >= PC_PAUSE_MAX_ROWS */) {
     int n = 0;
     rows[n++] = EX_SKIP_INTRO;
-    rows[n++] = EX_UPDATE;
     rows[n++] = EX_BACK;
     return n;
 }
@@ -250,6 +255,8 @@ static int page_rows(int page) {
         return controls_rows(acts);
     case PG_EXTRA:
         return extra_rows(acts);
+    case PG_UPDATES:
+        return PC_UPDATE_PAGE_ROWS;
     case PG_CHEATS:
         return pc_cheats_page_count();
     case PG_SAVE:
@@ -263,6 +270,7 @@ static int page_rows(int page) {
 static void enter_page(int page) {
     s_page = page;
     s_cursor = 0;
+    pc_update_page_left();
 }
 
 static int on_slot_page(void) {
@@ -430,7 +438,7 @@ static void bool_knob_toggle(const char *key) {
 /* Cycle an OPTIONS row's value by `dir` (+1 right/select, -1 left). */
 static void options_cycle(int row, int dir) {
     switch (row) {
-    /* OO_GRAPHICS / OO_CONTROLS / OO_CHEATS / OO_EXTRA are submenu links (entered on
+    /* OO_GRAPHICS / OO_CONTROLS / OO_CHEATS / OO_EXTRA / OO_UPDATES are submenu links (entered on
      * select), not value cycles. */
     case OO_SPEED:
         speed_set(speed_index() + dir);
@@ -468,11 +476,6 @@ static void extra_cycle(int row) {
     switch (row) {
     case EX_SKIP_INTRO:
         bool_knob_toggle("skip_intro");
-        break;
-    case EX_UPDATE:
-        if (!pc_launcher_active()) {
-            bool_knob_toggle("update_check");
-        }
         break;
     default:
         break;
@@ -531,6 +534,9 @@ static void cycle_row(int dir) {
         if (s_cursor < extra_rows(rows)) {
             extra_cycle(rows[s_cursor]);
         }
+        break;
+    case PG_UPDATES:
+        pc_update_page_cycle(s_cursor);
         break;
     case PG_CHEATS:
         pc_cheats_page_select(s_cursor, dir);
@@ -649,6 +655,9 @@ void pc_pause_input_select(void) {
         case OO_EXTRA:
             enter_page(PG_EXTRA);
             break;
+        case OO_UPDATES:
+            enter_page(PG_UPDATES);
+            break;
         case OO_BACK:
             if (s_title_mode) {
                 s_pending_action = ACT_RESUME; /* close */
@@ -714,6 +723,11 @@ void pc_pause_input_select(void) {
         }
         break;
     }
+    case PG_UPDATES:
+        if (pc_update_page_select(s_cursor, s_title_mode)) {
+            enter_options_at(OO_UPDATES);
+        }
+        break;
     case PG_CHEATS:
         switch (pc_cheats_page_select(s_cursor, 0)) {
         case PC_CHEATS_BACK:
@@ -790,6 +804,9 @@ void pc_pause_escape(void) {
         break;
     case PG_EXTRA:
         enter_options_at(OO_EXTRA);
+        break;
+    case PG_UPDATES:
+        enter_options_at(OO_UPDATES);
         break;
     case PG_SAVE:
     case PG_LOAD:
@@ -872,6 +889,9 @@ static void do_retry_current_level(void) {
 /* Called at the TOP of pc_step. If there's a pending menu action, perform it
  * now — main-loop context, never from inside the game coroutine. */
 void pc_pause_tick(void) {
+    if (s_paused && s_page == PG_UPDATES && pc_update_page_restarts()) {
+        s_pending_action = ACT_QUIT;
+    }
     if (s_pending_action == ACT_NONE) {
         return;
     }
@@ -895,7 +915,11 @@ void pc_pause_tick(void) {
         pc_request_cold_restart();
         break;
     case ACT_QUIT:
+#if defined(BENEFACTOR_ANDROID) || defined(BENEFACTOR_WEB)
         exit(0);
+#else
+        hw_running = 0; /* main ends the game, and may start an update */
+#endif
         break;
     }
 }
@@ -971,6 +995,16 @@ static int build_options(PcPauseView *view) {
             break;
         case OO_EXTRA:
             view_row(row, "EXTRA", NULL);
+            row->submenu = 1;
+            break;
+        case OO_UPDATES:
+            if (pc_update_state() == PC_UPDATE_AVAILABLE) {
+                char value[PC_PAUSE_VALUE_MAX];
+                snprintf(value, sizeof value, "%s IS OUT", pc_update_latest());
+                view_row(row, "UPDATES", value);
+            } else {
+                view_row(row, "UPDATES", NULL);
+            }
             row->submenu = 1;
             break;
         case OO_BACK:
@@ -1066,24 +1100,6 @@ static int build_extra(PcPauseView *view) {
         case EX_SKIP_INTRO:
             view_row(row, "SKIP INTRO", pc_cfg_bool("skip_intro", 0) ? "ON" : "OFF");
             break;
-        case EX_UPDATE: {
-            const PcUpdateState state = pc_update_state();
-            const char *value;
-            if (pc_launcher_active()) {
-                value = "BY LAUNCHER"; /* it brings new versions; we never look */
-                row->disabled = 1;
-            } else if (state == PC_UPDATE_AVAILABLE) {
-                value = pc_update_latest();
-            } else if (state == PC_UPDATE_CHECKING) {
-                value = "CHECKING";
-            } else if (state == PC_UPDATE_FAILED) {
-                value = "FAILED";
-            } else {
-                value = pc_cfg_bool("update_check", 1) ? "ON" : "OFF";
-            }
-            view_row(row, "UPDATE CHECK", value);
-            break;
-        }
         case EX_BACK:
             view_row(row, "BACK", NULL);
             break;
@@ -1139,6 +1155,11 @@ int pc_pause_view_build(PcPauseView *view) {
         break;
     case PG_EXTRA:
         view->row_count = build_extra(view);
+        break;
+    case PG_UPDATES:
+        view_title(view, "UPDATES");
+        view->row_count =
+            pc_update_page_rows(view->rows, s_title_mode, view->text, sizeof view->text);
         break;
     case PG_CHEATS:
         view_title(view, "CHEATS");

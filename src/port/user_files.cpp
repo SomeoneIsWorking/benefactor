@@ -57,6 +57,12 @@ extern "C" void pc_user_file_save(const char *path, const char *text) {
 #endif
 }
 
+extern "C" void pc_user_files_flush(void) {
+#ifndef BENEFACTOR_WEB
+    s_writer.flush();
+#endif
+}
+
 extern "C" void pc_user_files_written(void) {
 #ifdef BENEFACTOR_WEB
     MAIN_THREAD_ASYNC_EM_ASM({ benefactorWebKeepFiles(); });

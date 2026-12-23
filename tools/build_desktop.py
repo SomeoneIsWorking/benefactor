@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import plistlib
 import shutil
 import zipfile
@@ -21,7 +20,9 @@ from tools.release_common import (
     INSTALL_COMPONENT,
     LAUNCHER_PROFILE,
     ROOT,
+    add_package_options,
     ensure_disk_free,
+    package_definitions,
     replace_directory,
     require_runtime,
     run,
@@ -122,15 +123,17 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--platform", choices=("windows", "macos"), required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    add_package_options(parser)
     args = parser.parse_args()
 
     shared = require_runtime("desktop")
     build = ROOT / "build" / args.platform
-    replace_directory(build)
+    if not args.keep_build:
+        replace_directory(build)
     definitions = target_platform.definitions(args.platform, LIBRARIES[args.platform])
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
-    run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *shared, *definitions])
+    configure += ["-DCMAKE_BUILD_TYPE=Release", *shared, *definitions]
+    run("desktop", [*configure, *package_definitions(args)])
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
     run("desktop", [*compile_all, "--parallel", str(args.jobs)])
     install = build / "install"

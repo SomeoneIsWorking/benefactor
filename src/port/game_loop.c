@@ -16,7 +16,7 @@
 #include "port/port.h"
 #include "port/port_internal.h"
 #include "port/save_states.h"
-#include "port/update_check.h"
+#include "port/update.h"
 #include "runtime/guest_runtime.h"
 #include <pthread.h>
 #include <setjmp.h>
@@ -492,10 +492,8 @@ int pc_step(void) {
     {
         pc_pause_tick();
     }
-    /* Adopt an update check that finished on its own thread. This is the only
-     * place its result becomes visible, so the state the UI reads is written by
-     * the thread that reads it. Transitions are logged once, from that same
-     * thread, so the log and the pause menu can never disagree. */
+    /* The only place an update's progress becomes visible to the menus. Transitions
+     * are logged here, so the log and the menus never disagree. */
     pc_update_tick();
     if (pc_update_state() != s_update_logged) {
         s_update_logged = pc_update_state();

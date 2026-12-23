@@ -77,6 +77,13 @@ TREES = (
         provision=ROOT / "shared/setup-ui",
     ),
     SharedTree(
+        name="self-update",
+        repository="SomeoneIsWorking/self-update",
+        variable="BENEFACTOR_SELF_UPDATE_DIR",
+        candidates=(BESIDE / "shared/self-update", ROOT / "shared/self-update"),
+        provision=ROOT / "shared/self-update",
+    ),
+    SharedTree(
         name="RmlUi",
         repository="mikke89/RmlUi",
         variable="SETUP_UI_RMLUI_DIR",
@@ -88,6 +95,11 @@ TREES = (
         provision=ROOT / "dependencies/RmlUi",
     ),
 )
+
+
+def shared_tool(tree_name: str, tool: str) -> Path:
+    """A tool that a shared tree brings along."""
+    return resolve_tree(next(tree for tree in TREES if tree.name == tree_name)) / "tools" / tool
 
 
 def pinned_revision(repository: str) -> str:
