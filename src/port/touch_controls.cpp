@@ -20,7 +20,9 @@
 #include <memory>
 
 extern "C" {
+#include "common/game_state.h"
 #include "engine/hw.h"
+#include "port/level_layout.h"
 }
 
 namespace {
@@ -157,6 +159,34 @@ touch_ui::Controls &ensure_controls() {
     return *g_controls;
 }
 
+/* The controls that do nothing on the current screen, which are not offered on it.
+ *
+ * Interact exists only under modern touch controls; the classic scheme reaches
+ * those objects with fire, exactly as the pad does. Pause works everywhere, and
+ * so do turbo and rewind while the game itself is on screen. */
+std::uint32_t controls_without_effect() {
+    constexpr std::uint32_t kDirections = kUp | kDown | kLeft | kRight;
+    constexpr std::uint32_t kPlayer = kInteract | kRoll;
+    if (pc_pause_active()) {
+        return kPlayer | kCamera | kTurbo | kRewind;
+    }
+    if (!g_gameplay_active) {
+        /* The menus are moved through; the intro, the title and the credits are
+         * only watched and skipped. */
+        const bool menu = g_pc_menu_visible != 0 || g_level_select_visible != 0;
+        return kPlayer | kCamera | (menu ? kTurbo : kDirections);
+    }
+    if (pc_is_banner_displayed()) {
+        /* The directions stay: one held here moves the player as play begins. */
+        return kPlayer | kCamera;
+    }
+    if (pc_freecam_active()) {
+        return kPlayer | kFire; /* the directions pan, and the player gets no input */
+    }
+    const std::uint32_t scheme = pc_modern_touch() ? 0U : kInteract;
+    return scheme | (hw_benren_active() ? 0U : kCamera);
+}
+
 /* Window size in physical pixels, the safe area scaled into the same space, and
  * the display scale the controls size themselves from. */
 touch_ui::Geometry window_geometry(SDL_Window *window) {
@@ -223,21 +253,7 @@ extern "C" void touch_controls_present(SDL_Renderer *renderer, SDL_Window *windo
         return;
     }
     touch_ui::Controls &controls = ensure_controls();
-    /* Which controls the current screen has a use for.
-     *
-     * The interact action exists only under modern touch controls; the classic
-     * scheme reaches those objects with fire, exactly as the pad does.
-     *
-     * While the pause menu is open the menu consumes the D-pad, the action
-     * control, and the pause control, and nothing else. The gameplay-only
-     * controls are withdrawn rather than left covering the panel: on a narrow
-     * screen the discs in its corners sit over its rows, and a menu whose
-     * values cannot be read is worse than a missing button. */
-    std::uint32_t unavailable = pc_modern_touch() ? 0U : kInteract;
-    if (pc_pause_active()) {
-        unavailable |= kTurbo | kCamera | kInteract | kRoll | kRewind;
-    }
-    controls.set_unavailable_actions(unavailable);
+    controls.set_unavailable_actions(controls_without_effect());
     const touch_ui::Geometry geometry = window_geometry(window);
     if (geometry.output_width <= 0 || geometry.output_height <= 0) {
         return;
