@@ -48,7 +48,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 376b622b9a82f947916574c89e64234bf38ec6bf
+          ref: 1d77f23c11866e5f50351be7603f64577687a118
           path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
@@ -127,7 +127,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 376b622b9a82f947916574c89e64234bf38ec6bf
+          ref: 1d77f23c11866e5f50351be7603f64577687a118
           path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
@@ -206,7 +206,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 376b622b9a82f947916574c89e64234bf38ec6bf
+          ref: 1d77f23c11866e5f50351be7603f64577687a118
           path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent
