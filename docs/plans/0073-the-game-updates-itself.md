@@ -40,3 +40,6 @@ how a copy is replaced, what is signed, and what that does not protect against. 
   "Install without scanning" takes no tap sent over adb, so this step needs a finger on the phone.
 - [x] The test channel no longer answers while the game is taken down, which crashed the old version as it closed. Only
   runs with the channel on were touched by it.
+- [x] 0.10.1 is the first release with it on macOS and Android. The public 0.9.0 packages for Linux and Windows (Wine) replaced themselves with it from
+  the release page.
+- [ ] A Mac app and an Android app that update themselves from the release page: possible from the release after 0.10.1.

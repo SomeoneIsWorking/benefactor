@@ -72,7 +72,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 627fac8618a8bdcb40166210760d5d1f91b840d1
+          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -151,7 +151,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 627fac8618a8bdcb40166210760d5d1f91b840d1
+          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -230,7 +230,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 627fac8618a8bdcb40166210760d5d1f91b840d1
+          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -333,7 +333,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 627fac8618a8bdcb40166210760d5d1f91b840d1
+          ref: 5f0c5418986f730461cb555a1d8478aa95dfafed
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned shared setup screen
