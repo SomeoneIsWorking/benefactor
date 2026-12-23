@@ -157,6 +157,7 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
             refuse(PREFIX, f"the menu offers {action(game)}")
         game.menu("select")
         wait_for("the newer version", lambda: game.state().get("version") == new)
+        old_crash = crash.read_bytes() if crash.is_file() else b""
         wait_for("the newer version's title", lambda: game.state()["frame"] > 100)
         if system != "linux":
             game.process = StrangerGame(port)
@@ -178,8 +179,13 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
     finally:
         started.kill()
         started.wait(timeout=10)
-    if crash.is_file() and crash.read_bytes():
-        refuse(PREFIX, f"a version crashed as it closed; see {crash}")
+    if crash.is_file() and crash.read_bytes() != old_crash:
+        refuse(PREFIX, f"{new} crashed; see {crash}")
+    if old_crash and api:
+        refuse(PREFIX, f"{old} crashed as it closed; see {crash}")
+    if old_crash:
+        # A public version stays as it is. 0.9.0 does this with the control channel on (plan 0073).
+        print(f"{PREFIX}: {old} crashed as it closed, after it had handed over; see {crash}")
     if game.process.returncode != 0:
         refuse(PREFIX, f"the game ended with {game.process.returncode}")
 
