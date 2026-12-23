@@ -48,10 +48,12 @@ def add_package_options(parser: argparse.ArgumentParser) -> None:
 
 def package_definitions(options: argparse.Namespace) -> list[str]:
     definitions = [f"-DBENEFACTOR_RELEASE_BUILD={'ON' if options.release else 'OFF'}"]
-    if options.test_version:
-        definitions.append(f"-DBENEFACTOR_TEST_VERSION={options.test_version}")
-    if options.test_key:
-        definitions.append(f"-DBENEFACTOR_UPDATE_KEYS={options.test_key}")
+    # Unset by name: a kept build folder remembers an earlier test's key and version.
+    for name, value in (
+        ("BENEFACTOR_TEST_VERSION", options.test_version),
+        ("BENEFACTOR_UPDATE_KEYS", options.test_key),
+    ):
+        definitions.append(f"-D{name}={value}" if value else f"-U{name}")
     return definitions
 
 

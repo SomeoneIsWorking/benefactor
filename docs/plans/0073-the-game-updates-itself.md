@@ -31,6 +31,7 @@ how a copy is replaced, what is signed, and what that does not protect against. 
 ## Progress
 
 - [x] Linux and Windows, updated by `tools/update_check.py` with real packages (Windows under Wine).
-- [ ] The first release with it, and an update to it from the release page.
+- [ ] The first release with it (0.9.0, signed after the attestation check), and an update to it from the release
+  page: a Linux package marked 0.8.9 with the real keys did it on 2026-12-23; the Windows one follows.
 - [ ] macOS: until then it says that a version is out and that it is downloaded by hand.
 - [ ] Android, through the system's installer: the same until then.

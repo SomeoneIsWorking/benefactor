@@ -270,6 +270,12 @@ static void draw_slot_page(uint32_t *fb, const PcPauseView *view) {
     pc_draw_text(fb, px + kGap, py + ph - 12, view->rows[view->cursor].value, 1, 0xFFFFE070);
 }
 
+/* The UPDATES page's first row already says "UPDATE TO" the version that is out. */
+static int row_names_the_version(int page) {
+    return page == PG_UPDATES && pc_update_state() == PC_UPDATE_AVAILABLE &&
+           pc_update_by_hand()[0] == '\0';
+}
+
 /* The page's own drawing, then the one line that is not part of any page. */
 void pc_pause_menu_overlay(uint32_t *fb) {
     PcPauseView view;
@@ -281,5 +287,7 @@ void pc_pause_menu_overlay(uint32_t *fb) {
         return;
     }
     draw_pause_page(fb, &view);
-    draw_update_status(fb);
+    if (!row_names_the_version(view.page)) {
+        draw_update_status(fb);
+    }
 }
