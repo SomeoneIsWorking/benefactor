@@ -6,13 +6,24 @@ game as a program of its own for today's computers and phones. No emulator to se
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-![The caves in widescreen](screenshots/caves.png)
+## Showcase
+
+[![Watch the trailer](docs/screenshots/trailer.webp)](https://youtu.be/wvU3-Ujpj6c)
+
+*[Watch the trailer](https://youtu.be/wvU3-Ujpj6c) (41 seconds), or its [upright version](https://youtube.com/shorts/hEMuV12XWoU) for phones.*
+
+![The original motion beside the port's](docs/screenshots/smooth-motion.webp)
+
+*The same run at half speed. On the right (this port) every picture changes; on the left (the original motion) only
+every second or third one does.*
 
 | | |
 | --- | --- |
-| ![Egyptian ruins](screenshots/ruins.png) | ![Treetop huts](screenshots/treetops.png) |
-| ![A dungeon](screenshots/dungeon.png) | ![Ice caverns](screenshots/ice.png) |
-| ![A machine complex](screenshots/machines.png) | ![The cheats page](screenshots/cheats.png) |
+| ![Treetops, ultrawide](docs/screenshots/wide.webp) *An ultrawide window shows more of the level* | ![Touch controls](docs/screenshots/touch.webp) *Touch controls on phones* |
+| ![The page of save states](docs/screenshots/states.webp) *Save states with pictures* | ![The cheats page](docs/screenshots/cheats.webp) *Cheats, if you want them* |
+| ![The caves](docs/screenshots/caves.png) *Caves* | ![Egyptian ruins](docs/screenshots/ruins.png) *Egyptian ruins* |
+| ![Treetop huts](docs/screenshots/treetops.png) *Treetops* | ![A dungeon](docs/screenshots/dungeon.png) *A dungeon* |
+| ![Ice caverns](docs/screenshots/ice.png) *Ice caverns* | ![A machine complex](docs/screenshots/machines.png) *Machines* |
 
 ## How to start
 
@@ -57,7 +68,9 @@ These are the sums of files that work. The first three are also on the setup scr
 | CLS disk 2, `.adf` | `A94252A6` | `2acbe50c90ad2302d97eaa0d18fa9eb6f8c15548817142676eb3960cb4ecd2be` |
 | CLS disk 3, `.adf` | `03F20724` | `afa4b06727dbf7c0d75649d4737bc832dbbb4ff95cf8c0bdd20a37260cb25b2a` |
 
-## What it adds
+## Revamped Features
+
+What this port adds to the 1994 game:
 
 - **Widescreen** that shows more of the level, up to ultrawide. The original 4:3 picture is a setting away.
 - **Smooth motion** at your screen's refresh rate, with drop shadows and ambient darkness if you like.
@@ -89,7 +102,7 @@ All of it can be switched off, and the game underneath is the original one.
 
 - The Linux download does not start on systems older than the ones named above.
 - The newest Windows build has been played on Linux through Wine, not on Windows itself. The newest macOS and Android
-  builds have not been played by us. Please [report](https://github.com/SomeoneIsWorking/benefactor/issues) what you meet.
+  builds were made but not played before release. Please [report](https://github.com/SomeoneIsWorking/benefactor/issues) what you meet.
 - The intro's story text scrolls in small steps, as it did on the Amiga, not at your screen's refresh rate. So does
   everything with the Original renderer.
 - Merry Men can die, and some levels cannot be won without them. Retry, rewind or skip the level from there.
