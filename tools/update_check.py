@@ -2,6 +2,7 @@
 
     uv run --frozen python -m tools.update_check linux --appimagetool FILE
     uv run --frozen python -m tools.update_check windows
+    uv run --frozen python -m tools.update_check macos        # on a Mac, in its desktop session
     uv run --frozen python -m tools.update_check linux --live 0.9.1 \\
         --old PACKAGE --old-version 0.9.0
 
@@ -49,6 +50,7 @@ NOTES = """**A version to try the updater with.**
 PACKAGES = {
     "linux": ("linux-x86_64", "Benefactor-x86_64.AppImage"),
     "windows": ("windows-x86_64", "Benefactor-windows-x86_64.zip"),
+    "macos": ("macos-arm64", "Benefactor-macos-arm64.zip"),
 }
 FOLDER = ROOT / "build/update-check"
 WINDOWS_USER = "player"
@@ -62,7 +64,7 @@ def build(system: str, version: str, key: str, options: argparse.Namespace) -> P
     if system == "linux":
         command += ["tools.build_appimage", "--appimagetool", str(options.appimagetool)]
     else:
-        command += ["tools.build_desktop", "--platform", "windows"]
+        command += ["tools.build_desktop", "--platform", system]
     command += ["--release", "--keep-build", "--test-version", version, "--test-key", key]
     run(PREFIX, [*command, "--jobs", str(options.jobs), "--output", str(package)])
     return package
@@ -78,18 +80,16 @@ def install(system: str, package: Path, folder: Path) -> Path:
         return program
     with zipfile.ZipFile(package) as archive:
         archive.extractall(folder)
+    if system == "macos":
+        program = folder / "Benefactor.app/Contents/MacOS/Benefactor"
+        program.chmod(0o755)
+        return program
     return folder / "benefactor-pc.exe"
 
 
 def picture(game: Game, name: str) -> None:
     with urllib.request.urlopen(f"http://127.0.0.1:{game.port}/fb.ppm", timeout=30) as answer:  # noqa: S310
         (FOLDER / f"{name}.ppm").write_bytes(answer.read())
-
-
-def versions(log: Path) -> list[str]:
-    """The versions that started, in order."""
-    text = log.read_text(encoding="utf-8", errors="replace")
-    return [line.split()[-1] for line in text.splitlines() if "app: Benefactor " in line]
 
 
 def wait_for(what: str, ready, seconds: float = UPDATE_SECONDS) -> None:
@@ -108,8 +108,8 @@ def action(game: Game) -> str:
     return game.menu()["rows"][0]["label"]
 
 
-class NewWindowsGame:
-    """The new version there is no child of the one that was started: it answers, or it is gone."""
+class StrangerGame:
+    """Not a child of the game that was started, as on Windows and macOS: it answers or is gone."""
 
     returncode = 0
 
@@ -140,11 +140,13 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
     crash = FOLDER / system / "crash.log"
     port = unshared_port()
     # Wine has no screen here.
-    windowed = system == "linux"
+    windowed = system != "windows"
     game = start(port, crash, log, windowed=windowed, executable=program, config=config)
     started = game.process
     try:
-        wait_for("the older version's log", lambda: versions(log) == [old])
+        # 0.9.0 and before do not say which version they are.
+        if game.state().get("version", old) != old:
+            refuse(PREFIX, f"the game to update is {game.state()['version']}, not {old}")
         reach_main_menu(game)
         game.settle(100)
         picture(game, f"{system}-title")
@@ -154,10 +156,10 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
         if action(game) != f"UPDATE TO {new}":
             refuse(PREFIX, f"the menu offers {action(game)}")
         game.menu("select")
-        wait_for("the newer version", lambda: versions(log) == [old, new])
+        wait_for("the newer version", lambda: game.state().get("version") == new)
         wait_for("the newer version's title", lambda: game.state()["frame"] > 100)
-        if system == "windows":
-            game.process = NewWindowsGame(port)
+        if system != "linux":
+            game.process = StrangerGame(port)
         if config.read_bytes() != before:
             refuse(PREFIX, "the player's settings changed")
         wait_for("the previous version's removal", lambda: not previous_kept(program), 30)
@@ -181,16 +183,20 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
 
 def previous_kept(program: Path) -> bool:
     """On Windows the emptied working folder itself goes with the next start."""
-    return any(program.parent.glob(".*/previous")) or any(program.parent.glob(".*/record.json"))
+    app = next((folder for folder in program.parents if folder.suffix == ".app"), program)
+    return any(app.parent.glob(".*/previous")) or any(app.parent.glob(".*/record.json"))
 
 
 def same_files(system: str, package: Path, program: Path) -> bool:
     if system == "linux":
         return program.read_bytes() == package.read_bytes()
+    folder = program.parent if system == "windows" else program.parents[3]
     with zipfile.ZipFile(package) as archive:
         return all(
-            (program.parent / name).read_bytes() == archive.read(name)
+            (folder / name).read_bytes() == archive.read(name)
             for name in archive.namelist()
+            # The launcher's profile lies beside the app, which is all that is replaced there.
+            if not name.endswith("/") and (system == "windows" or name.startswith("Benefactor.app"))
         )
 
 
