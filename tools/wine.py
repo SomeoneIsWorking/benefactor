@@ -13,11 +13,13 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from tools.paths import ROOT
 
 PREFIXES = ROOT / "build/wine"
-"""One Windows installation per user name, kept between runs: making one takes a minute."""
+"""One Windows installation per user name, there while a check uses it: each takes 1.7 GB."""
 
 NOT_NEEDED = "winemenubuilder.exe=d;mscoree=d;mshtml=d"
 """Wine's own menu entries and its offers to download .NET and a browser."""
@@ -39,14 +41,25 @@ def environment(user: str) -> dict[str, str]:
     return values
 
 
-def prepare(user: str) -> None:
-    """Make the user's Windows installation, so that games started together do not race to."""
+def remove(user: str) -> None:
+    """Links in the installation (drive Z: is /) are not followed."""
+    if (PREFIXES / user).exists():
+        shutil.rmtree(PREFIXES / user)
+
+
+@contextmanager
+def installation(user: str) -> Iterator[None]:
+    """The user's Windows installation: made before games start together, removed after them."""
     if shutil.which("wine") is None:
         raise SystemExit("wine: not installed; the Windows build cannot be started here")
     PREFIXES.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["wine", "wineboot", "--init"], env=environment(user), check=True)
-
-
-def stop(user: str) -> None:
-    """End what Wine keeps running for this user after the game is gone."""
-    subprocess.run(["wineserver", "-k"], env=environment(user), check=False)
+    remove(user)  # what a check that was killed left behind
+    try:
+        subprocess.run(["wine", "wineboot", "--init"], env=environment(user), check=True)
+        yield
+    finally:
+        # Wine keeps a server and services running after the game is gone. Nothing may
+        # still be writing when the folder goes.
+        for step in ("-k", "-w"):
+            subprocess.run(["wineserver", step], env=environment(user), check=False)
+        remove(user)

@@ -69,25 +69,24 @@ def play_under_name(name: str, folder: Path, exe: Path) -> None:
     disks.mkdir(parents=True)
     for disk in DISK_NAMES:
         shutil.copyfile(ROOT / disk, disks / disk)
-    wine.prepare(name)
-    game = start(
-        unshared_port(),
-        disks / "crash.log",
-        disks / "game.log",
-        windowed=False,
-        executable=exe,
-        arguments=("--level", "5"),
-        disks_in=disks,
-        windows_user=name,
-    )
-    try:
-        enter(game)
-    except (GameDied, StepMissed, OSError) as problem:
-        refuse(PREFIX, f"the Windows build does not play for {name}: {problem}; see {disks}")
-    finally:
-        game.process.kill()
-        game.process.wait(timeout=10)
-        wine.stop(name)
+    with wine.installation(name):
+        game = start(
+            unshared_port(),
+            disks / "crash.log",
+            disks / "game.log",
+            windowed=False,
+            executable=exe,
+            arguments=("--level", "5"),
+            disks_in=disks,
+            windows_user=name,
+        )
+        try:
+            enter(game)
+        except (GameDied, StepMissed, OSError) as problem:
+            refuse(PREFIX, f"the Windows build does not play for {name}: {problem}; see {disks}")
+        finally:
+            game.process.kill()
+            game.process.wait(timeout=10)
     print(f"release: the Windows build plays for {name}")
 
 
@@ -96,11 +95,8 @@ def play_windows(package: Path, folder: Path) -> None:
     with zipfile.ZipFile(package) as archive:
         archive.extractall(folder / "program")
     exe = folder / "program/benefactor-pc.exe"
-    wine.prepare("player")
-    try:
+    with wine.installation("player"):
         play(folder / "play", exe)
-    finally:
-        wine.stop("player")
     for name in WINDOWS_NAMES:
         play_under_name(name, folder, exe)
 
@@ -201,8 +197,10 @@ def check_launcher(program: Path, profile: dict, folder: Path) -> None:
 
 def check(version: str) -> None:
     finished_run(version)
+    # Only the newest release's packages are kept here; GitHub has the others.
+    replace_directory(ROOT / "build/release-check")
     folder = ROOT / "build/release-check" / version
-    replace_directory(folder)
+    folder.mkdir()
     packages = folder / "packages"
     run(
         PREFIX,

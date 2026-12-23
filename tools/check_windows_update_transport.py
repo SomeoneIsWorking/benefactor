@@ -35,14 +35,14 @@ def main() -> int:
     executable = args.build / f"{TARGET}.exe"
     if not executable.is_file():
         raise SystemExit(f"winhttp: the build did not produce {executable}")
-    wine.prepare("player")
-    for left in reversed(range(TRIES)):
-        try:
-            run("winhttp", ["wine", str(executable)], environment=wine.environment("player"))
-            break
-        except subprocess.CalledProcessError:
-            if left == 0:
-                raise
+    with wine.installation("player"):
+        for left in reversed(range(TRIES)):
+            try:
+                run("winhttp", ["wine", str(executable)], environment=wine.environment("player"))
+                break
+            except subprocess.CalledProcessError:
+                if left == 0:
+                    raise
     print("winhttp: the Windows update transport completed a real release check")
     return 0
 
