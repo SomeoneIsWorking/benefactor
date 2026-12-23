@@ -225,7 +225,7 @@ TAKES: dict[str, Take] = {
         800,
     ),
     "poster": Take("", 0, 300),
-    "music": Take("", 0, 7200, size=(320, 180), config={"skip_intro": False}),
+    "music": Take("", 0, 7200, size=(320, 180), config={"skip_intro": False, "mute_music": False}),
 }
 
 
@@ -243,6 +243,7 @@ def film(name: str, take: Take, out: Path, draft: bool) -> None:
                 "states_dir": str(out / "states" if take.states else folder / "states"),
                 "skip_intro": True,
                 "update_check": False,
+                "mute_music": True,  # the trailer has its own; the takes give the sound effects
             }
             | take.config
         )

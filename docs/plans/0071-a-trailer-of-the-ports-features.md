@@ -46,7 +46,9 @@ Left out: moving the touch buttons, which the game cannot do, and ambient darkne
 
 ## Published (2026-12-23)
 
-- Landscape, public: https://youtu.be/MEFes_LCZ_k ("Benefactor - Trailer (Amiga classic on PC, Mac and Android)").
-- Portrait Short, public: https://youtu.be/mhNRfjrxn1c.
+- Landscape, public: https://youtu.be/DybzYrOMnpo ("Benefactor - Trailer (Amiga classic on PC, Mac and Android)").
+- Portrait Short, public: https://youtu.be/KcEGItkvCx0.
 - Both were unlisted until YouTube's check reported no copyrighted content. The recordings are not kept:
   `python -m tools.trailer OUT` and `OUT --cut` make them again.
+- The first upload (MEFes_LCZ_k and mhNRfjrxn1c, now private) had the game's own music under the trailer's. The takes
+  are filmed with `mute_music` since then, so they carry only sound effects.
