@@ -34,8 +34,9 @@ how a copy is replaced, what is signed, and what that does not protect against. 
 - [x] The first release with it: 0.9.0, signed after the attestation check. A Linux and a Windows package marked 0.8.9
   with the real keys updated themselves to it from the release page (2026-12-23, Windows under Wine).
 - [x] macOS: the game's own app went from a test version to the next one on a Mac, with `tools/update_check.py`.
-- [ ] Android, through the system's installer. On an Android 17 phone the test copy downloaded and checked the newer
-  one, the system asked, and saying no left the game running with TRY AGAIN. After yes, Google Play Protect asks whether
-  to scan an app it has not seen; the installation behind that question is not shown yet.
+- [x] Android, through the system's installer. On an Android 17 phone the test copy downloaded and checked the newer
+  one and replaced itself with it on 2026-12-24; settings and disks were unchanged. Saying no, to the system or to
+  Google Play Protect, left the game running with TRY AGAIN. Play Protect asks about an app it has not seen; its
+  "Install without scanning" takes no tap sent over adb, so this step needs a finger on the phone.
 - [x] The test channel no longer answers while the game is taken down, which crashed the old version as it closed. Only
   runs with the channel on were touched by it.
