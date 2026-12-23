@@ -16,6 +16,10 @@ branch is a separate behavioral reference only (`docs/oracle.md`).
 Beyond the standard docs: `docs/migration.md` (runtime integration order and
 conformance gate), `docs/oracle.md` (the retired static product used as a
 behavioral reference), `docs/hardware-layer.md`.
+
+What we know about the game itself (named addresses, notes, the RE frontier, prior art) is in the
+decomp, the submodule `vendor/benefactor-decomp`. A new finding or address is committed there first; the
+port change that uses it moves the submodule.
 `tools/harness_tools.py` resolves the re-harness checkout (`../re-harness` by
 default, or `RE_HARNESS_DIR`); `uv run --frozen python -m tools.harness_tools`
 prints where it found it.

@@ -49,58 +49,7 @@ agreement through more than 41 frames. Its stable frame-35 residual was 21
 off-screen bytes in `$069FB-$06AB5`, `$0718BA`, `$078DC2/$078DEA`, and
 `$07FF9D+`. These numbers are historical evidence, not a current product gate.
 
-## Memory and image identity
-
-- Main-image chip RAM begins at guest address zero; the observed chip-RAM range
-  is `$00000-$7FFFF` (512 KiB).
-- The historical main-image context used `A5=$00531C`, `A6=$00DFF002`, and stack
-  top `$080000`.
-- Main/title, gameplay, and credits addresses are meaningful only with their
-  executable-image identity and generation. A restored or newly loaded image
-  creates a new generation before execution resumes.
-- The shipping interpreter and native override registry use
-  `(image kind, generation, guest address)`. Never dispatch by an address alone.
-
-## Copper-list facts
-
-- `$7BC8` is the zero-plane/loading-screen copper list when the flag at
-  `A5-$117A` is zero.
-- `$86CC` is the three-plane/gameplay copper list when that flag is nonzero.
-- Guest routine `$0041A4` toggles the flag with `not.w -$117A(a5)`.
-- Copper instructions are 16-bit register/value pairs. For list base `$86CC`,
-  instruction `N` occupies `$86CC + N*4` and its value occupies the next word.
-
-| Instruction | Address | Register | PUAE value | Meaning |
-| --- | --- | --- | --- | --- |
-| 21 | `$8720` | `$0100` | `$0200` | `BPLCON0` |
-| 22 | `$8724` | `$0102` | `$0000` | `BPLCON1` |
-| 23 | `$8728` | `$0104` | `$0040` | `BPLCON2` |
-| 47 | `$8788` | `$01E0` | `$0002` | `BPL1PTH` |
-| 47 value | `$878A` | — | `$5334` | `BPL1PTL` value |
-
-The blitter fill launched by `$0041A4` uses `BLTCON0=$19F0`, source `$8748`,
-and destination `$8720`. Its minterm produces `$FFFF`, clobbering the copper
-entries through `$872C`. Guest routine `$00405C` rebuilds bitplane pointers at
-`$8788-$87AE` but does not restore the `BPLCON` entries. The native owner must
-therefore restore the proven list words after the blit. PUAE showed
-`BPLCON2=$0040` at `$872A` after level setup.
-
-## Confirmed native root causes
-
-### Copper value writes
-
-An old native path used a 32-bit write at copper value-word addresses such as
-`$7C86`, `$7CDE`, `$878A`, and `$87E2`, overwriting the adjacent register word.
-The correct operation is two explicitly addressed 16-bit writes. After this
-fix, a three-frame comparison reported matching copper-list words.
-
-### Static copper words and `$7BC8` pointers
-
-The `$0041A4` fill clobbers `BPLCON0/1/2` and `BPL1/2MOD` at `$8720-$8732`.
-Routine `$00405C` also writes screen-derived bitplane pointers into both lists,
-which gives `$7BC8` the wrong screen-number values. The native wrappers restore
-the static words and rewrite `$7BC8` with screen-zero bitplane pointers while
-leaving the valid `$86CC` pointers unchanged.
+(How the game does this is in the decomp: `vendor/benefactor-decomp/docs/notes/copper-lists.md`.)
 
 ### Blitter channel-pointer alignment
 

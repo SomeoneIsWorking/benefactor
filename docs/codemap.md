@@ -89,7 +89,7 @@ below describe ownership without asserting implementation state.
 | Pinned shared revisions | Every shared checkout the release workflow pins must name a pushed commit, because the local build resolves a sibling tree and CI authenticates the pin | `.github/workflows/release.yml` (single list of pins), `tools/pinned_revisions.py` | `require_pinned_revisions`, `python -m tools.pinned_revisions` | `AGENTS.md` |
 | Disk identity | Validate the exact three player-owned images without extracting content | `tools/disk_identity.py`, `tools/verify_disks.py` | `validate_disk_set` | `README.md` |
 | Disk forms | Turn whatever form the player's disks come in (ADF, IPF, extended ADF, ZIP, LHA) into the three known images | `src/platform/disk_forms.cpp`, `adf_disks.cpp` (the game's blocks in ordinary ADFs), `raw_disk.cpp` (raw tracks), `lha_archive.cpp` | `read_disk`, `DiskCollection` | `docs/plans/0063`, `docs/plans/0065` |
-| Reverse engineering | Binary facts, gameplay/audio maps, claims, issues, and frontier | `instructions/`, `docs/issues/`, `docs/re-frontier.md` | project information tools | `docs/re-frontier.md` |
+| Reverse engineering | The game's images, symbol map, notes and RE frontier, in a repository of their own; a finding is committed there first | `vendor/benefactor-decomp/` (submodule `benefactor-decomp`) | `tools/split.py` there | `vendor/benefactor-decomp/docs/re-frontier.md` |
 
 ## Where does new work go?
 
@@ -108,7 +108,7 @@ below describe ownership without asserting implementation state.
 | Fetching a release tag with a new host's HTTP client | that host's update transport, behind `platform_update_check_begin` |
 | Diagnostic output routing | Lucent-backed logging owner |
 | Repeatable runtime scenario or differential comparison | `src/harness/` and its driving tools |
-| Binary-derived fact or native replacement grounding | `docs/re-frontier.md` or one issue according to consumer |
+| Binary-derived fact, named address or native replacement grounding | `vendor/benefactor-decomp` first, then the submodule moves here with the change that uses it; a problem in the port is an issue |
 
 ## Source tree
 
@@ -126,7 +126,7 @@ benefactor/
 ├── platforms/        package/platform composition
 ├── tools/            modular Python launch, identity, policy, package, and RE tooling
 ├── tests/            focused Python tests for shipping tooling and policy
-├── instructions/     durable recovered title and subsystem facts
+├── instructions/     plans and dated evidence of the port; pointers to the decomp's notes
 ├── docs/             intent, state, ownership, migration, issues, and RE frontier
-└── vendor/           third-party oracle source
+└── vendor/           the decomp (`benefactor-decomp`) and the oracle's source
 ```

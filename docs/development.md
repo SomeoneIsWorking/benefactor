@@ -40,8 +40,7 @@ The existing native owners remain valuable:
 - PUAE differential driving, state/frame inspection, and runtime probes.
 
 Architecture and responsibility placement are in `docs/codemap.md`. Recovered
-gameplay and audio facts remain in `instructions/gameplay-engine-map.md` and
-`instructions/audio-engine.md`.
+gameplay and audio facts are in the decomp, `vendor/benefactor-decomp/docs/notes/`.
 
 ## Comparing with the original
 
