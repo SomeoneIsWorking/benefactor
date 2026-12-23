@@ -164,6 +164,7 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
             refuse(PREFIX, "the player's settings changed")
         wait_for("the previous version's removal", lambda: not previous_kept(program), 30)
         reach_main_menu(game)
+        game.settle(100)
         choose_menu_row(game, "UPDATES")
         game.menu("select")
         wait_for("the answer of the newer version", lambda: action(game) == "CHECK NOW", 30)
@@ -177,6 +178,8 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
     finally:
         started.kill()
         started.wait(timeout=10)
+    if crash.is_file() and crash.read_bytes():
+        refuse(PREFIX, f"a version crashed as it closed; see {crash}")
     if game.process.returncode != 0:
         refuse(PREFIX, f"the game ended with {game.process.returncode}")
 

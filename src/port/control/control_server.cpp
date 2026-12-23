@@ -776,3 +776,7 @@ extern "C" void pc_control_server_start(void) {
     benefactor_log_write(BENEFACTOR_LOG_INFO, "control", "control channel on http://127.0.0.1:%d/",
                          port);
 }
+
+extern "C" void pc_control_server_stop(void) {
+    benefactor::control::g_server.reset();
+}

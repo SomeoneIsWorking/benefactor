@@ -195,6 +195,7 @@ static int play(int argc, char **argv) {
     pc_control_server_start(); /* no-op unless BENEFACTOR_HTTP=<port> or --http N */
     pc_update_start();         /* in the background; the menus show what it finds */
     pc_run();
+    pc_control_server_stop();
     benefactor_log_write(BENEFACTOR_LOG_INFO, "app", "stopped");
     pc_fini();
     return 0;

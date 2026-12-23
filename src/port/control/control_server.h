@@ -43,6 +43,9 @@ extern "C" {
 /* Start the control channel if a port is configured. Safe to call once. */
 void pc_control_server_start(void);
 
+/* Before the game is taken down: a request reads what pc_fini() frees. */
+void pc_control_server_stop(void);
+
 #ifdef __cplusplus
 }
 #endif
