@@ -42,6 +42,8 @@ CXX_TIDY_PATHS = (
     "tests/test_guest_call_policy.cpp",
     "src/port/state_patch.cpp",
     "tests/test_state_patch.cpp",
+    "src/port/file_writer.cpp",
+    "tests/test_file_writer.cpp",
     "src/port/save_import.cpp",
     "tests/test_save_import.cpp",
     "src/platform/adf_disks.cpp",
@@ -408,6 +410,10 @@ def main() -> int:
     )
     _compile_and_run_cpp_test(
         cpp_compiler, "save-import", ["src/port/save_import.cpp", "tests/test_save_import.cpp"]
+    )
+    # Progress is written while the game runs on, and all of it by the time it ends.
+    _compile_and_run_cpp_test(
+        cpp_compiler, "file-writer", ["src/port/file_writer.cpp", "tests/test_file_writer.cpp"]
     )
     # A player with the wrong files must read what they are and what is needed.
     _compile_and_run_cpp_test(

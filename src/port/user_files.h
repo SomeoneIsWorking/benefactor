@@ -15,7 +15,11 @@ extern "C" {
  * current directory too. */
 void pc_user_file(const char *leaf, char *path, size_t capacity);
 
-/* Call after writing one. A browser only keeps files it is told to. */
+/* Replace the file at `path` with `text`, without waiting for the disk: a busy or
+ * nearly full one can take a second, and the game would stand still for it. */
+void pc_user_file_save(const char *path, const char *text);
+
+/* Call after writing one any other way. A browser only keeps files it is told to. */
 void pc_user_files_written(void);
 
 #ifdef __cplusplus

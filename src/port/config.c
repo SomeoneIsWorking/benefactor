@@ -488,15 +488,7 @@ void pc_cfg_persist(const char *key, const char *json_val) {
         }
     }
 
-    const char *path = cfg_path();
-    FILE *f = fopen(path, "wb");
-    if (f) {
-        fwrite(out, 1, strlen(out), f);
-        fclose(f);
-        pc_user_files_written();
-    } else {
-        benefactor_log_write(BENEFACTOR_LOG_ERROR, "config", "cannot write %s", path);
-    }
+    pc_user_file_save(cfg_path(), out);
 
     free(s_cfg);
     s_cfg = out; /* adopt as the live file text */

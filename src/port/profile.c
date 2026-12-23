@@ -78,23 +78,17 @@ static void profile_load(void) {
 }
 
 static void profile_save(void) {
-    FILE *f = fopen(profile_path(), "wb");
-    if (!f) {
-        benefactor_log_write(BENEFACTOR_LOG_INFO, "profile", "[profile] cannot write %s\n",
-                             profile_path());
-        return;
-    }
-    fprintf(f, "{\n  \"completed\": [");
-    int first = 1;
+    char text[32 + PROFILE_MAX_LEVEL * 4];
+    int used = snprintf(text, sizeof text, "{\n  \"completed\": [");
+    const char *separator = "";
     for (int i = 1; i <= PROFILE_MAX_LEVEL; i++) {
         if (s_completed[i]) {
-            fprintf(f, "%s%d", first ? "" : ", ", i);
-            first = 0;
+            used += snprintf(text + used, sizeof text - (size_t)used, "%s%d", separator, i);
+            separator = ", ";
         }
     }
-    fprintf(f, "]\n}\n");
-    fclose(f);
-    pc_user_files_written();
+    snprintf(text + used, sizeof text - (size_t)used, "]\n}\n");
+    pc_user_file_save(profile_path(), text);
 }
 
 int pc_profile_completed(int level) {

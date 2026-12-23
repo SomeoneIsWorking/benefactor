@@ -42,6 +42,7 @@ import random
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -174,6 +175,14 @@ class Game:
             time.sleep(0.01)
 
 
+def keep_output(stream, path: Path) -> None:
+    """Copy what the game prints to a file, so a slow disk holds this thread and not the game."""
+    with path.open("wb") as kept:
+        for line in stream:
+            kept.write(line)
+            kept.flush()
+
+
 def start(
     port: int,
     log: Path,
@@ -220,10 +229,10 @@ def start(
     elif not shown:
         command.append("--hidden")
     command += [*arguments, "--disk", *disks]
-    handle = output.open("w")
     process = subprocess.Popen(
-        command, cwd=ROOT, env=environment, stdout=handle, stderr=subprocess.STDOUT
+        command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
+    threading.Thread(target=keep_output, args=(process.stdout, output), daemon=True).start()
     game = Game(port, process)
     for _ in range(150):
         time.sleep(0.2)

@@ -266,6 +266,7 @@ set(BENEFACTOR_SOURCES
     src/port/save_states.cpp
     src/port/cheats.c
     src/port/slot_page.c
+    src/port/file_writer.cpp
     src/port/user_files.cpp
     src/port/launcher_host.cpp
     src/port/save_import.cpp
