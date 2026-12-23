@@ -414,5 +414,10 @@ executable mode preserved. Focused positive and negative tests pass.
 
 The state-qualification gate was removed at the operator's direction: releases
 are no longer blocked by conformance state items. Publication still requires a
-pushed tag and a complete, inspected package set. Gap: no tag has exercised
-publication end to end.
+pushed tag and a complete, inspected package set.
+
+Since 2026-12-23 `tools.release cut` makes the release as a draft under the
+maintainer's account, `tools.publish_release` only adds the packages to it, and
+`tools.release check` publishes it once they play. Gap: no release has gone
+through this path yet; the first one must also send no GitHub notification
+(`gh api "notifications?all=true"`).

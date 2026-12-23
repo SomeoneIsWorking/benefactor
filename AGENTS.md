@@ -121,6 +121,9 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
 - Releases need no permission (the user, 2026-12-22): when a milestone's checks
   pass, run `tools.release cut`, then `check`, then `web` with the new version
   (`uv run --frozen python -m tools.release ...`), and report. Never tag by hand.
+  `cut` takes the player's notes with `--notes-file` and makes the release as a
+  draft; the workflow only adds the packages to it; `check` publishes it. A
+  release the workflow's account makes or publishes mails every watcher.
 - Release check: `src/port/update_check.*` owns what an answer means (a check
   that could not run is never "up to date"); each host fetches through
   `platform_update_check_begin` with its own client: libcurl, WinHTTP, the

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.release import check_sums, relink
+from tools.release import check_sums, draft_command, relink
 
 ENTRY = """release: {
   label: "v0.6.4",
@@ -20,6 +20,11 @@ class ReleaseTests(unittest.TestCase):
         text, changed = relink(ENTRY % "other" + ENTRY % "benefactor", "0.6.5")
         self.assertEqual(1, changed)
         self.assertEqual(ENTRY % "other" + (ENTRY % "benefactor").replace("0.6.4", "0.6.5"), text)
+
+    def test_the_release_starts_as_a_draft(self) -> None:
+        command = draft_command("0.6.5", Path("notes.md"))
+        self.assertIn("--draft", command)
+        self.assertEqual("v0.6.5", command[3])
 
     def test_sums_must_match_and_cover_every_package(self) -> None:
         with tempfile.TemporaryDirectory() as name:

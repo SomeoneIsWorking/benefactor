@@ -420,7 +420,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish qualified native release
+    name: Add the packages to the draft release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [windows, macos, linux, android, wasm]
     runs-on: ubuntu-24.04
@@ -446,7 +446,7 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.10.12"
-      - name: Check the packages and publish the release
+      - name: Check the packages and upload them to the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-

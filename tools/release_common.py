@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from tools.launcher import runtime_blocker
 from tools.shared_checkouts import cmake_arguments, ensure_shared_checkouts
 
 ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = "SomeoneIsWorking/benefactor"
 
 
 def refuse(prefix: str, message: str) -> None:
@@ -38,6 +40,17 @@ def run(
 ) -> None:
     print(prefix + ":", " ".join(command))
     subprocess.run(command, cwd=cwd, env=environment, check=True)
+
+
+def is_draft_release(tag: str) -> bool | None:
+    """Whether GitHub's release for this tag is still a draft; None when it has no release."""
+    command = ["gh", "release", "view", tag, "--repo", REPOSITORY, "--json", "isDraft"]
+    answer = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    if answer.returncode == 0:
+        return json.loads(answer.stdout)["isDraft"]
+    if "release not found" in answer.stderr:
+        return None
+    raise SystemExit(f"release: could not look up {tag}: {answer.stderr.strip()}")
 
 
 def replace_directory(path: Path) -> None:

@@ -42,10 +42,9 @@ class ReleasePublicationTests(unittest.TestCase):
             )
             first = activity / publish_release.PACKAGE_NAMES[0]
             self.assertIn(hashlib.sha256(first.read_bytes()).hexdigest(), assets[-1].read_text())
-            command = publish_release.release_command("v1.0.0", assets)
-            self.assertIn("--verify-tag", command)
-            self.assertIn("--fail-on-no-commits", command)
-            self.assertIn("Disk.1, Disk.2, and Disk.3", " ".join(command))
+            command = publish_release.upload_command("v1.0.0", assets)
+            self.assertEqual(["gh", "release", "upload", "v1.0.0"], command[:4])
+            self.assertLessEqual({str(path) for path in assets}, set(command))
             with zipfile.ZipFile(first, "w") as archive:
                 archive.writestr("benefactor-pc.exe", b"synthetic")
             with self.assertRaisesRegex(SystemExit, "lacks recomplauncher.json"):
@@ -78,6 +77,16 @@ class ReleasePublicationTests(unittest.TestCase):
         ):
             publish_release.main()
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+
+    def test_only_a_waiting_draft_takes_the_packages(self) -> None:
+        for draft, refusal in ((None, "has no draft"), (False, "already public")):
+            with (
+                mock.patch.object(publish_release, "is_draft_release", return_value=draft),
+                self.assertRaisesRegex(SystemExit, refusal),
+            ):
+                publish_release.require_draft("v1.0.0")
+        with mock.patch.object(publish_release, "is_draft_release", return_value=True):
+            publish_release.require_draft("v1.0.0")
 
     def test_every_pin_is_read_from_the_workflow(self) -> None:
         # The workflow is the one list of pins; a second hand-kept list drifts.

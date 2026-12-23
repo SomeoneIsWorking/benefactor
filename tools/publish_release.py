@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Publish a qualified, asset-free GitHub release from this workflow's packages."""
+"""Check this workflow's packages and add them to the draft release waiting for them.
+
+`tools.release cut` makes the draft and `tools.release check` publishes it, both as the
+maintainer. This never makes or publishes a release.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +18,12 @@ from pathlib import Path, PurePosixPath
 from tools.paths import ROOT
 from tools.pinned_revisions import require_pinned_revisions
 from tools.product_version import release_tag
-from tools.release_common import LAUNCHER_PROFILE, ensure_disk_free
+from tools.release_common import (
+    LAUNCHER_PROFILE,
+    REPOSITORY,
+    ensure_disk_free,
+    is_draft_release,
+)
 
 PACKAGE_NAMES = (
     "Benefactor-windows-x86_64.zip",
@@ -99,23 +108,20 @@ def stage_assets(root: Path) -> tuple[Path, ...]:
     return (*packages, checksums)
 
 
-def release_command(tag: str, assets: tuple[Path, ...]) -> list[str]:
-    return [
-        "gh",
-        "release",
-        "create",
-        tag,
-        *(str(path) for path in assets),
-        "--verify-tag",
-        "--fail-on-no-commits",
-        "--title",
-        f"Benefactor {tag}",
-        "--notes",
-        "Bring your own unmodified Disk.1, Disk.2, and Disk.3. "
-        "No game files are included. Use the in-app Browse setup to select them. "
-        "The browser build is available on GitHub Pages.",
-        "--generate-notes",
-    ]
+def upload_command(tag: str, assets: tuple[Path, ...]) -> list[str]:
+    files = [str(path) for path in assets]
+    return ["gh", "release", "upload", tag, *files, "--repo", REPOSITORY, "--clobber"]
+
+
+def require_draft(tag: str) -> None:
+    """GitHub mails every watcher about a release the workflow's account makes or publishes."""
+    draft = is_draft_release(tag)
+    if draft is None:
+        raise SystemExit(
+            f"release: {tag} has no draft; `tools.release cut` makes it before the tag"
+        )
+    if not draft:
+        raise SystemExit(f"release: {tag} is already public; its packages are not replaced")
 
 
 def main() -> int:
@@ -132,15 +138,15 @@ def main() -> int:
             "bump version.txt, commit it, and tag that commit"
         )
     if os.environ.get("GITHUB_REF") != f"refs/tags/{args.tag}":
-        raise SystemExit("release: publication requires the matching pushed tag ref")
+        raise SystemExit("release: the upload requires the matching pushed tag ref")
     if not os.environ.get("GH_TOKEN"):
-        raise SystemExit("release: GH_TOKEN is required for publication")
+        raise SystemExit("release: GH_TOKEN is required for the upload")
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True, check=True
     ).stdout.strip()
     event_sha = os.environ.get("GITHUB_SHA")
     if not event_sha:
-        raise SystemExit("release: GITHUB_SHA is required for publication")
+        raise SystemExit("release: GITHUB_SHA is required for the upload")
     event_commit = subprocess.run(
         ["git", "rev-parse", f"{event_sha}^{{commit}}"],
         cwd=ROOT,
@@ -150,11 +156,12 @@ def main() -> int:
     ).stdout.strip()
     if head != event_commit:
         raise SystemExit("release: checked-out commit does not match the workflow commit")
+    require_draft(args.tag)
     # A pin naming an unpushed commit builds here and fails in CI, so refuse
-    # before the release exists rather than after the packages are attached.
+    # before the packages are attached rather than after.
     require_pinned_revisions()
     assets = stage_assets(args.artifacts.resolve())
-    subprocess.run(release_command(args.tag, assets), cwd=ROOT, check=True)
+    subprocess.run(upload_command(args.tag, assets), cwd=ROOT, check=True)
     return 0
 
 

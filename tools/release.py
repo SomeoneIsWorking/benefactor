@@ -1,10 +1,13 @@
 """Make a release: hold it to the checks, tag it, check its packages, put it on the web.
 
-    python -m tools.release cut 0.6.7     # checks, version.txt, commit, push, tag
-    python -m tools.release check 0.6.7   # waits for the packages, then tries them
+    python -m tools.release cut 0.6.7 --notes-file NOTES.md   # checks, commit, draft, tag
+    python -m tools.release check 0.6.7   # waits for the packages, tries them, publishes
     python -m tools.release web 0.6.7     # browser copy and links in the sibling pages repository
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
+The release is a draft, made here with its notes before the tag is pushed. The workflow
+adds the packages, and `check` publishes it once they work. It is made and published
+from here because GitHub mails every watcher about a release its workflow account makes.
 `cut` plays a Linux and a Windows build made here, `check` the finished AppImage and the
 finished Windows package. The Windows ones run under Wine; nothing here runs on Windows
 itself, and nothing runs the macOS or Android package.
@@ -32,11 +35,18 @@ from tools.menu_soak import GameDied, StepMissed, start
 from tools.paths import DISK_NAMES
 from tools.pinned_revisions import require_pinned_revisions
 from tools.product_version import VERSION_FILE, VERSION_PATTERN, read_version, version_code
-from tools.release_common import LAUNCHER_PROFILE, ROOT, refuse, replace_directory, run
+from tools.release_common import (
+    LAUNCHER_PROFILE,
+    REPOSITORY,
+    ROOT,
+    is_draft_release,
+    refuse,
+    replace_directory,
+    run,
+)
 from tools.shared_checkouts import trees_off_their_pins
 
 PREFIX = "release"
-REPOSITORY = "SomeoneIsWorking/benefactor"
 WORKFLOW = "release.yml"
 PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
@@ -101,7 +111,16 @@ def play_windows(package: Path, folder: Path) -> None:
         play_under_name(name, folder, exe)
 
 
-def cut(version: str, trailer: str) -> None:
+def draft_command(version: str, notes: Path) -> list[str]:
+    command = ["gh", "release", "create", f"v{version}", "--repo", REPOSITORY, "--draft"]
+    return [*command, "--title", f"Benefactor v{version}", "--notes-file", str(notes)]
+
+
+def cut(version: str, notes: Path, trailer: str) -> None:
+    if not notes.is_file() or not notes.read_text(encoding="utf-8").strip():
+        refuse(PREFIX, f"{notes} holds no release notes")
+    if is_draft_release(f"v{version}") is not None:
+        refuse(PREFIX, f"GitHub already has a release for v{version}")
     if version_code(version) <= version_code(read_version()):
         refuse(PREFIX, f"{version} is not newer than {read_version()}")
     if output("git", "status", "--porcelain", "--untracked-files=no").strip():
@@ -133,6 +152,8 @@ def cut(version: str, trailer: str) -> None:
     message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
     run(PREFIX, ["git", "commit", "--quiet", *message, "--", str(VERSION_FILE)])
     run(PREFIX, ["git", "push", "--quiet", "origin", "main"])
+    # The workflow the tag starts fails without the draft.
+    run(PREFIX, draft_command(version, notes.resolve()))
     run(PREFIX, ["git", "tag", f"v{version}"])
     run(PREFIX, ["git", "push", "--quiet", "origin", f"v{version}"])
 
@@ -224,8 +245,10 @@ def check(version: str) -> None:
     check_launcher(unpacked / "AppRun", profile, folder)
     play(folder / "play", unpacked / "AppRun")
     play_windows(packages / WINDOWS_PACKAGE, folder / "windows")
+    publish = ["gh", "release", "edit", f"v{version}", "--repo", REPOSITORY, "--draft=false"]
+    run(PREFIX, publish)
     print(
-        f"release: v{version}: packages match their sums; "
+        f"release: v{version} is public: packages match their sums; "
         "the AppImage plays, and the Windows package plays under Wine"
     )
 
@@ -256,6 +279,8 @@ def relink(text: str, version: str) -> tuple[str, int]:
 
 
 def web(version: str, trailer: str) -> None:
+    if is_draft_release(f"v{version}") is not False:
+        refuse(PREFIX, f"v{version} is not public yet; run check first")
     run_id = finished_run(version)
     commit = output("git", "rev-list", "-n1", f"v{version}").strip()
     folder = ROOT / "build/release-check" / f"{version}-web"
@@ -301,13 +326,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=("cut", "check", "web"))
     parser.add_argument("version")
+    parser.add_argument("--notes-file", type=Path, help="what players read; cut needs it")
     parser.add_argument("--trailer", default="", help="last paragraph of the commit messages")
     options = parser.parse_args(argv)
     if VERSION_PATTERN.fullmatch(options.version) is None:
         parser.error("the version is MAJOR.MINOR.PATCH")
     os.environ.setdefault("BENEFACTOR_UPDATE_CHECK", "false")
     if options.step == "cut":
-        cut(options.version, options.trailer)
+        if options.notes_file is None:
+            parser.error("cut needs --notes-file")
+        cut(options.version, options.notes_file, options.trailer)
     elif options.step == "check":
         check(options.version)
     else:
