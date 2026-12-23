@@ -80,8 +80,9 @@ class AndroidBuildTests(unittest.TestCase):
     def test_runtime_blocker_precedes_android_dependency_probes(self) -> None:
         with (
             mock.patch.object(sys, "argv", ["build_android.py"]),
-            mock.patch.object(
-                build_android, "runtime_blocker", return_value="runtime adapter is missing"
+            mock.patch("tools.release_common.ensure_shared_checkouts", return_value={}),
+            mock.patch(
+                "tools.release_common.runtime_blocker", return_value="runtime adapter is missing"
             ),
             mock.patch.object(build_android, "android_sdk") as android_sdk,
             mock.patch.object(build_android, "required_jdk") as required_jdk,

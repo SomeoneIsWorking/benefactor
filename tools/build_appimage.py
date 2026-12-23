@@ -74,12 +74,13 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--stage-only", action="store_true")
     args = parser.parse_args()
-    require_runtime("appimage")
+    shared = require_runtime("appimage")
     build = args.build_dir.resolve()
     replace_directory(build)
     definitions = target_platform.definitions("linux-release", LIBRARIES)
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
-    run("appimage", [*configure, "-DCMAKE_BUILD_TYPE=Release", BESIDE_THE_PROGRAM, *definitions])
+    configure += ["-DCMAKE_BUILD_TYPE=Release", BESIDE_THE_PROGRAM, *shared, *definitions]
+    run("appimage", configure)
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
     run("appimage", [*compile_all, "--parallel", str(args.jobs)])
     if not (build / "benefactor-pc").is_file():

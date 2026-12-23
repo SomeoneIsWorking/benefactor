@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from tools.launcher import runtime_blocker
+from tools.shared_checkouts import cmake_arguments, ensure_shared_checkouts
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,10 +17,16 @@ def refuse(prefix: str, message: str) -> None:
     raise SystemExit(f"{prefix}: {message}")
 
 
-def require_runtime(prefix: str) -> None:
+def require_runtime(prefix: str) -> list[str]:
+    """The shared trees the build consumes, fetched when missing, as CMake definitions."""
+    try:
+        shared = ensure_shared_checkouts()
+    except RuntimeError as error:
+        refuse(prefix, f"shared checkouts: {error}")
     blocker = runtime_blocker()
     if blocker:
         refuse(prefix, f"Benefactor gameplay product unavailable: {blocker}")
+    return cmake_arguments(shared)
 
 
 def run(

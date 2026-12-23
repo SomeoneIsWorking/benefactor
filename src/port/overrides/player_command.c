@@ -20,6 +20,9 @@
 #include "port/overlay_ui.h"
 #include "port/port_internal.h"
 
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
+
 /* Fields of the player's block (a5). */
 #define PLAYER_STATE 0xF70u   /* the move that owns the player, 0 = none     */
 #define PLAYER_COMMAND 0xF80u /* decoded stick                              */
@@ -28,19 +31,12 @@
 #define PLAYER_FLAGS 0x10ACu  /* bit 1: faces right, bit 14: carries a man   */
 #define PLAYER_POSE 0x10B0u   /* 0 stands, 4 / 12 walk right / left, 8 lies  */
 #define POSE_LAST_ON_FOOT 12u /* above: ladders and the like                 */
-#define GAME_MODE 0x1Eu       /* 8 = the attract demo plays recorded input   */
 #define COMMAND_DOWN 0x02u
 #define COMMAND_RIGHT 0x04u
 #define COMMAND_UP 0x08u
 #define COMMAND_LEFT 0x10u
 #define COMMAND_FIRE 0x20u
 #define COMMAND_SIDES (COMMAND_LEFT | COMMAND_RIGHT)
-
-#define ROLL_STATE 0x00579A00u
-#define LADDER_STATES 0x0057A018u /* from here up: ladders, knockback, death  */
-#define UP_HANDLER 0x0057E38Au    /* Up on foot: ladders and doors first...  */
-#define HOP_DECISION 0x0057E4EEu  /* ...and here when there is none: the hop */
-#define NEUTRAL_TABLE 0x0057DF54u /* the moves of an untouched stick, by pose */
 
 /* A tap outlives the finger until the move begins; then it is forgotten. A roll
  * may have to turn round or land first. Player input, like a held key, so a saved
@@ -119,7 +115,7 @@ static int up_only_climbs(uint32_t command) {
 }
 
 void native_player_command(M68KCtx *ctx) {
-    rt_call(ctx, ctx->image, 0x0057DEACu);
+    rt_call(ctx, ctx->image, GAMEPLAY_player_read_command);
 
     const uint32_t player = ctx->A[5];
     const uint32_t flags = MR16(player + PLAYER_FLAGS);
@@ -136,21 +132,22 @@ void native_player_command(M68KCtx *ctx) {
     tap_step(&s_roll, roll, ROLL_TAP_FRAMES);
     tap_step(&s_hop, jump, HOP_TAP_FRAMES);
     const uint32_t state = MR32(player + PLAYER_STATE);
-    if (state == ROLL_STATE) {
+    if (state == GAMEPLAY_player_state_roll) {
         s_roll.frames = 0;
     }
     if (state != 0) {
         s_hop.frames = 0;
     }
     s_hop_asked = s_up_only_climbs = 0;
-    if (MR16(GAME_MODE) == 8 || (MR8(player + PLAYER_LOCKED) & 1u)) {
+    if (MR16(RAM_game_mode) == 8 || (MR8(player + PLAYER_LOCKED) & 1u)) {
         return;
     }
     if (pc_modern_any()) {
         command = modern_command(command, carries_item, lift);
         set_command(ctx, command);
     }
-    if (MR16(player + PLAYER_POSE) > POSE_LAST_ON_FOOT || state >= LADDER_STATES) {
+    /* The handlers from the ladder up: ladders, knockback, death. */
+    if (MR16(player + PLAYER_POSE) > POSE_LAST_ON_FOOT || state >= GAMEPLAY_player_state_ladder) {
         return;
     }
 
@@ -180,7 +177,7 @@ void native_player_command(M68KCtx *ctx) {
  * to the game's hop decision, which still refuses where the original does. */
 static void native_up_on_foot(M68KCtx *ctx) {
     if (s_hop_asked) {
-        rt_jump(ctx, ctx->image, HOP_DECISION);
+        rt_jump(ctx, ctx->image, GAMEPLAY_player_hop);
     } else {
         rt_continue_original(ctx, ctx->image);
     }
@@ -190,15 +187,15 @@ static void native_up_on_foot(M68KCtx *ctx) {
  * device's Up there is nothing left to do: what an untouched stick does. */
 static void native_hop_decision(M68KCtx *ctx) {
     if (s_up_only_climbs) {
-        const uint32_t entry = NEUTRAL_TABLE + (ctx->D[6] & 0xFFFFu);
-        rt_jump(ctx, ctx->image, NEUTRAL_TABLE + MR16(entry));
+        const uint32_t entry = GAMEPLAY_player_neutral_moves + (ctx->D[6] & 0xFFFFu);
+        rt_jump(ctx, ctx->image, GAMEPLAY_player_neutral_moves + MR16(entry));
     } else {
         rt_continue_original(ctx, ctx->image);
     }
 }
 
 void player_command_register(void) {
-    rt_register_override_gp(0x0057DEACu, native_player_command);
-    rt_register_override_gp(UP_HANDLER, native_up_on_foot);
-    rt_register_override_gp(HOP_DECISION, native_hop_decision);
+    rt_register_override_gp(GAMEPLAY_player_read_command, native_player_command);
+    rt_register_override_gp(GAMEPLAY_player_up, native_up_on_foot);
+    rt_register_override_gp(GAMEPLAY_player_hop, native_hop_decision);
 }

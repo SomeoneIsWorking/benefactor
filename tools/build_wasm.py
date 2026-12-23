@@ -15,7 +15,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    require_runtime("wasm")
+    shared = require_runtime("wasm")
     output = args.output.resolve()
     build = ROOT / "build" / "wasm"
     replace_directory(build)
@@ -32,6 +32,7 @@ def main() -> int:
             "Ninja",
             "-DCMAKE_BUILD_TYPE=Release",
             "-DBENEFACTOR_WEB=ON",
+            *shared,
         ],
     )
     run("wasm", ["cmake", "--build", str(build), "--target", "benefactor_web", "--parallel"])

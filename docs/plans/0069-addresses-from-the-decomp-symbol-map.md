@@ -19,12 +19,13 @@ splitter, because splat has no 68000. The files that were here point to it.
 The shared repository `symbol-constants`, made from x86port's generator, turns `config/symbols/<image>.txt` into one C
 header for each image under `build/`: `#define GAMEPLAY_player_state 0x0057FD82u`. The image is part of the name, since
 the title, the credits and part of the game share addresses. `ram.txt`, for memory outside every image, gets a header
-too. Commit `3c19601` accepts all 303 names; it is pinned with the first change that uses it.
+too. It is pinned at `vendor/symbol-constants`.
 
 These hand-written places go, in this order. After each, `tools.verify` passes and the built program is the same, byte
 for byte where only a spelling changed:
 
-1. `src/port/overrides/register.c`, with `level_complete.c`, `invincible.c`, `player_command.c`: registrations.
+1. `src/port/overrides/register.c`, with `level_complete.c`, `invincible.c`, `player_command.c`: registrations. **Done**; the built Linux
+   program is the same byte for byte. The a5 offsets of the player's fields stay for step 3.
 2. `src/port/overrides/pickup.c`: the items and levers.
 3. `src/port/overrides/platformer.c`, `rope.c` and `gameplay.c`: player states, queues, a5 offsets.
 4. `src/render/native_renderer.c`, `src/port/level_layout.c`: the `WS_` and `EV_` tables.

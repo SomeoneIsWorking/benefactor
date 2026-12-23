@@ -174,6 +174,12 @@ name. The cmake invocation above builds against whatever the adjacent
 checkouts hold; `uv run --frozen python -m tools.shared_checkouts` prints the
 resolved paths and aligns them to the pins.
 
+Addresses of the game come by name from the generated headers
+(`GAMEPLAY_player_state` in `gameplay_symbols.h`, `RAM_energy` in
+`ram_symbols.h`): the build makes one header for each image from the decomp's
+symbol maps with `vendor/symbol-constants`. A new address is named there, never
+written in the code. The launcher fetches both submodules when they are missing.
+
 ## Debugging and comparison
 
 - Do not rebuild an executable while `tools/oracle_diff.py` measures it. Its

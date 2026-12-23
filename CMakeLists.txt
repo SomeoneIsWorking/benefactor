@@ -59,6 +59,19 @@ endif()
 set(AMIGAPORT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${BENEFACTOR_AMIGAPORT_DIR}" "${CMAKE_BINARY_DIR}/amigaport")
 
+# The game's own addresses come by name from the symbol maps of
+# benefactor-decomp: GAMEPLAY_level_start and so on, one header per image.
+set(BENEFACTOR_IMAGES "${CMAKE_CURRENT_SOURCE_DIR}/vendor/benefactor-decomp/config/images.toml")
+set(BENEFACTOR_SYMBOL_CONSTANTS
+    "${CMAKE_CURRENT_SOURCE_DIR}/vendor/symbol-constants/cmake/symbol_constants.cmake")
+if(NOT EXISTS "${BENEFACTOR_IMAGES}" OR NOT EXISTS "${BENEFACTOR_SYMBOL_CONSTANTS}")
+    message(FATAL_ERROR
+        "Benefactor requires vendor/benefactor-decomp and vendor/symbol-constants; run "
+        "git submodule update --init vendor/benefactor-decomp vendor/symbol-constants")
+endif()
+include("${BENEFACTOR_SYMBOL_CONSTANTS}")
+symbol_constants(benefactor_symbols IMAGES "${BENEFACTOR_IMAGES}" C_PREFIX "{IMAGE}_")
+
 # lucent — the logging, configuration and loopback HTTP control channel this
 # product had hand-rolled three times over. Same checkout convention as
 # amigaport: a sibling directory, overridable for CI.
@@ -396,6 +409,7 @@ target_compile_definitions(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
     BENEFACTOR_VERSION="${BENEFACTOR_VERSION}")
 target_link_libraries(${BENEFACTOR_PRODUCT_TARGET} PRIVATE
     amigaport::amigaport
+    benefactor_symbols
     lucent::lucent
     ${BENEFACTOR_SDL_TARGET}
     Threads::Threads)

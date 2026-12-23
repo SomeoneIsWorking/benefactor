@@ -13,10 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tools.launcher import runtime_blocker
-from tools.paths import BESIDE, setup_ui_dir
+from tools.paths import BESIDE
 from tools.product_version import read_version, version_code
-from tools.release_common import refuse
+from tools.release_common import refuse, require_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,19 +30,6 @@ PUBLISHED_CERT_SHA256 = "DE34DE30538BE4197BC56196F9999D20BBFA11A8E15832D6B44D02B
 def run(command: list[str], *, cwd: Path = ROOT, environment: dict[str, str] | None = None) -> None:
     print("android:", " ".join(command))
     subprocess.run(command, cwd=cwd, env=environment, check=True)
-
-
-def resolve_lucent_dir() -> Path:
-    value = os.environ.get("BENEFACTOR_LUCENT_DIR")
-    if value:
-        candidate = Path(value).expanduser().resolve()
-        if not candidate.is_dir():
-            refuse("android", f"BENEFACTOR_LUCENT_DIR is not a directory: {candidate}")
-        return candidate
-    candidate = (BESIDE / "lucent").resolve()
-    if candidate.is_dir():
-        return candidate
-    refuse("android", "BENEFACTOR_LUCENT_DIR must name its source checkout")
 
 
 def android_sdk() -> Path:
@@ -90,7 +76,7 @@ def required_jdk() -> Path:
     return shared_android_port_tool().select_java_home(minimum=17, maximum=26)
 
 
-def configure_native(ndk: Path, profile, lucent: Path) -> Path:
+def configure_native(ndk: Path, profile, shared: list[str]) -> Path:
     native = BUILD / "native"
     toolchain = ndk / "build/cmake/android.toolchain.cmake"
     run(
@@ -108,8 +94,7 @@ def configure_native(ndk: Path, profile, lucent: Path) -> Path:
             "-DANDROID_STL=c++_shared",
             "-DCMAKE_BUILD_TYPE=Release",
             f"-DBENEFACTOR_SDL3_PREFIX={profile.prefix}",
-            f"-DBENEFACTOR_LUCENT_DIR={lucent}",
-            f"-DBENEFACTOR_SETUP_UI_DIR={setup_ui_dir()}",
+            *shared,
             # The Android toolchain confines package discovery to the
             # sysroot; the shared dependency prefix (SDL3, FreeType) is a
             # legitimate additional root for this product.
@@ -268,13 +253,10 @@ def main() -> int:
         "--release", action="store_true", help="assemble a signing-required release APK"
     )
     args = parser.parse_args()
-    blocker = runtime_blocker()
-    if blocker:
-        refuse("android", f"Benefactor gameplay product unavailable: {blocker}")
+    shared = require_runtime("android")
     sdk = android_sdk()
     ndk = android_ndk(sdk)
     jdk = required_jdk()
-    lucent = resolve_lucent_dir()
     android_port = shared_android_port_tool()
     profile = android_port.load_android_port_profile(
         ROOT / "platforms/android/android-port-profile.json"
@@ -289,7 +271,7 @@ def main() -> int:
         android_port.native_dependency_request_for_profile(profile, ndk),
         max(1, min(os.cpu_count() or 1, 4)),
     )
-    native = configure_native(ndk, profile, lucent)
+    native = configure_native(ndk, profile, shared)
     if native != profile.native_library:
         refuse(
             "android",

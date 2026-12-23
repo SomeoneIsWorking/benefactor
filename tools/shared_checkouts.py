@@ -340,8 +340,24 @@ def trees_off_their_pins() -> tuple[str, ...]:
     return tuple(off)
 
 
+#: The submodules every build reads. `vendor/libretro-uae` is only the harness's.
+BUILD_SUBMODULES = ("vendor/benefactor-decomp", "vendor/symbol-constants")
+
+
+def ensure_submodules(root: Path = ROOT) -> None:
+    """Fetch the build's submodules a clone does not have yet; one that is there stays as it is."""
+    missing = [path for path in BUILD_SUBMODULES if not (root / path / ".git").exists()]
+    if not missing:
+        return
+    LOGGER.info("fetching %s", ", ".join(missing))
+    result = _git("submodule", "update", "--init", "--quiet", "--", *missing, cwd=root)
+    if result.returncode != 0:
+        raise RuntimeError(f"could not fetch {', '.join(missing)}: {result.stderr.strip()}")
+
+
 def ensure_shared_checkouts(cmake: str | None = None) -> dict[str, Path]:
     """Every shared tree the desktop build needs, as CMake cache entries."""
+    ensure_submodules()
     resolved = {tree.variable: resolve_tree(tree) for tree in TREES}
     if cmake is not None and not _host_freetype(cmake):
         # setup-ui builds a checkout statically when no host package answers

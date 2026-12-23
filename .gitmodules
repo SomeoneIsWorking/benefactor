@@ -7,3 +7,6 @@
 [submodule "vendor/benefactor-decomp"]
 	path = vendor/benefactor-decomp
 	url = https://github.com/SomeoneIsWorking/benefactor-decomp
+[submodule "vendor/symbol-constants"]
+	path = vendor/symbol-constants
+	url = https://github.com/SomeoneIsWorking/symbol-constants

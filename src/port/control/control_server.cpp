@@ -762,7 +762,7 @@ Response dispatch(const Request &request) {
         return Response::text(200, "OK", body);
     }
     if (path == "/") {
-        return Response{200, "OK", "text/html; charset=utf-8", kPlayPage, {}};
+        return Response::binary(200, "OK", "text/html; charset=utf-8", kPlayPage);
     }
     return Response::text(404, "Not Found", "no such route\n");
 }

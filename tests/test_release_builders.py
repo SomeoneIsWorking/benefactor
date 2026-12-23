@@ -88,6 +88,7 @@ class ReleaseBuilderTests(unittest.TestCase):
             mock.patch.object(
                 sys, "argv", ["build_desktop.py", "--platform", "macos", "--output", "app"]
             ),
+            mock.patch("tools.release_common.ensure_shared_checkouts", return_value={}),
             mock.patch(
                 "tools.release_common.runtime_blocker", return_value="runtime adapter is missing"
             ),
@@ -164,6 +165,7 @@ class ReleaseBuilderTests(unittest.TestCase):
     def test_wasm_builder_stops_at_runtime_boundary(self) -> None:
         with (
             mock.patch.object(sys, "argv", ["build_wasm.py", "--output", "web"]),
+            mock.patch("tools.release_common.ensure_shared_checkouts", return_value={}),
             mock.patch(
                 "tools.release_common.runtime_blocker", return_value="runtime adapter is missing"
             ),

@@ -61,10 +61,6 @@ def amigaport_dir() -> Path:
     return shared_checkout(os.environ.get("BENEFACTOR_AMIGAPORT_DIR", ""), "amigaport")
 
 
-def setup_ui_dir() -> Path:
-    return shared_checkout(os.environ.get("BENEFACTOR_SETUP_UI_DIR", ""), "setup-ui")
-
-
 def port_assets_dir() -> Path:
     return shared_checkout(os.environ.get("PORT_ASSETS_DIR", ""), "port-assets")
 

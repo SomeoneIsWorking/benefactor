@@ -125,12 +125,12 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     args = parser.parse_args()
 
-    require_runtime("desktop")
+    shared = require_runtime("desktop")
     build = ROOT / "build" / args.platform
     replace_directory(build)
     definitions = target_platform.definitions(args.platform, LIBRARIES[args.platform])
     configure = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
-    run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *definitions])
+    run("desktop", [*configure, "-DCMAKE_BUILD_TYPE=Release", *shared, *definitions])
     compile_all = ["cmake", "--build", str(build), "--target", "benefactor_product"]
     run("desktop", [*compile_all, "--parallel", str(args.jobs)])
     install = build / "install"

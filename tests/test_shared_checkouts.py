@@ -146,6 +146,43 @@ class AlignTests(unittest.TestCase):
             self.assertEqual(_git("rev-parse", "HEAD", cwd=checkout), ahead)
 
 
+class SubmoduleTests(unittest.TestCase):
+    """The build's own submodules, which a plain clone leaves empty."""
+
+    def _clone(self, directory: Path) -> Path:
+        upstream = _repository(directory / "upstream")
+        _commit(upstream, "images.toml")
+        port = _repository(directory / "port")
+        allow = ("-c", "protocol.file.allow=always")
+        for path in shared_checkouts.BUILD_SUBMODULES:
+            _git(*allow, "submodule", "add", "--quiet", str(upstream), path, cwd=port)
+        _git("commit", "--quiet", "-m", "submodules", cwd=port)
+        _git("clone", "--quiet", str(port), str(directory / "clone"), cwd=directory)
+        return directory / "clone"
+
+    def test_a_plain_clone_gets_them(self) -> None:
+        allowed = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "protocol.file.allow",
+            "GIT_CONFIG_VALUE_0": "always",
+        }
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", allowed):
+            clone = self._clone(Path(directory))
+            shared_checkouts.ensure_submodules(clone)
+            for path in shared_checkouts.BUILD_SUBMODULES:
+                self.assertTrue((clone / path / "images.toml").is_file(), path)
+
+    def test_one_that_is_there_stays_as_it_is(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in shared_checkouts.BUILD_SUBMODULES:
+                (root / path).mkdir(parents=True)
+                (root / path / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+            with patch.object(shared_checkouts, "_git") as git:
+                shared_checkouts.ensure_submodules(root)
+            git.assert_not_called()
+
+
 class VendoredSubtreeTests(unittest.TestCase):
     """What a first-party gate has to be told to skip."""
 

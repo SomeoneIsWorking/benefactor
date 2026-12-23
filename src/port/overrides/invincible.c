@@ -19,36 +19,34 @@
 #include "port/cheats.h"
 #include "port/port_internal.h"
 
-#define ENERGY 0x1Cu
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
+
 #define ENERGY_BEFORE 0x10D2u /* (a5) */
-#define LEVEL_KIND 0x1Eu
 #define KIND_DEMO 8u
-#define WON_COUNTING 0x0057731Au
-#define TRAP_CHECK 0x0057A950u
-#define PAST_TRAP_CHECK 0x0057A97Cu
-#define ENERGY_SETTLE 0x0057AF74u
 
 static int protects(M68KCtx *ctx) {
-    return pc_cheat_invincible() && MR16(LEVEL_KIND) != KIND_DEMO && MR8(WON_COUNTING) == 0;
+    return pc_cheat_invincible() && MR16(RAM_game_mode) != KIND_DEMO &&
+           MR8(GAMEPLAY_level_won_counting) == 0;
 }
 
 static void native_energy_settle(M68KCtx *ctx) {
     const uint16_t before = MR16(ctx->A[5] + ENERGY_BEFORE);
-    if (protects(ctx) && (int16_t)MR16(ENERGY) < (int16_t)before) {
-        MW16(ENERGY, before);
+    if (protects(ctx) && (int16_t)MR16(RAM_energy) < (int16_t)before) {
+        MW16(RAM_energy, before);
     }
     rt_continue_original(ctx, ctx->image);
 }
 
 static void native_trap_check(M68KCtx *ctx) {
     if (protects(ctx)) {
-        rt_jump(ctx, ctx->image, PAST_TRAP_CHECK);
+        rt_jump(ctx, ctx->image, GAMEPLAY_player_hidden_trap_past);
         return;
     }
     rt_continue_original(ctx, ctx->image);
 }
 
 void invincible_register(void) {
-    rt_register_override_gp(ENERGY_SETTLE, native_energy_settle);
-    rt_register_override_gp(TRAP_CHECK, native_trap_check);
+    rt_register_override_gp(GAMEPLAY_energy_settle, native_energy_settle);
+    rt_register_override_gp(GAMEPLAY_player_hidden_trap, native_trap_check);
 }

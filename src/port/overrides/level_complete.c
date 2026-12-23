@@ -17,12 +17,8 @@
 #include "port/port.h"
 #include "port/port_internal.h"
 
-#define LC_TIME_LEFT 0x1Cu /* $1C.w: time still to be counted into the score */
-#define LC_NEXT_LEVEL 0x20u
-#define LC_NO_BANNER 0x3Cu /* $3C.b: the ending follows; no banner, no fire poll */
-#define LC_JINGLE_EXIT 0x005772A0u
-#define LC_COUNT_PASS 0x005772B0u /* the count's body, past its $5772A8 frame wait */
-#define LC_LEAVE 0x005772DEu      /* past the $5772D6 fire poll */
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
 
 /* The press has to be a new one: fire is often still down from the move that
  * won the level, and that is not a request to skip. */
@@ -30,7 +26,7 @@ static int s_fire_was_up;
 static int s_skipping;
 
 static int skip_requested(M68KCtx *ctx) {
-    if (MR8(LC_NO_BANNER) != 0) {
+    if (MR8(RAM_no_banner) != 0) {
         return 0;
     }
     const int fire = hw_get_fire() || hw_get_mouse_lmb();
@@ -45,7 +41,7 @@ static int skip_requested(M68KCtx *ctx) {
 /* $577212 — a level is won, the last one included, which has no banner. $20.w is
  * already the next level's number. */
 static void native_lc_begin(M68KCtx *ctx) {
-    pc_profile_mark_completed(MR16(LC_NEXT_LEVEL) - 1);
+    pc_profile_mark_completed(MR16(RAM_level) - 1);
     s_fire_was_up = 0;
     s_skipping = 0;
     rt_continue_original(ctx, ctx->image);
@@ -56,16 +52,16 @@ static void native_lc_begin(M68KCtx *ctx) {
 static void native_lc_jingle_pass(M68KCtx *ctx) {
     if (skip_requested(ctx)) {
         ctx->A[7] += 2u; /* the word the pass pushed at $57725A */
-        rt_jump(ctx, ctx->image, LC_JINGLE_EXIT);
+        rt_jump(ctx, ctx->image, GAMEPLAY_level_won_jingle_exit);
         return;
     }
     rt_continue_original(ctx, ctx->image);
 }
 
-/* $5772CA — `tst.w $1C.w; bne $5772A8`: is there time left to count? */
+/* $5772CA — `tst.w $1C.w; bne $5772A8`: is there energy left to count? */
 static void native_lc_count_pass(M68KCtx *ctx) {
-    if (skip_requested(ctx) && MR16(LC_TIME_LEFT) != 0) {
-        rt_jump(ctx, ctx->image, LC_COUNT_PASS);
+    if (skip_requested(ctx) && MR16(RAM_energy) != 0) {
+        rt_jump(ctx, ctx->image, GAMEPLAY_level_won_count_step);
         return;
     }
     rt_continue_original(ctx, ctx->image);
@@ -74,17 +70,17 @@ static void native_lc_count_pass(M68KCtx *ctx) {
 /* $5772D0 — everything is counted; the fire poll is next. */
 static void native_lc_counted(M68KCtx *ctx) {
     if (s_skipping) {
-        rt_jump(ctx, ctx->image, LC_LEAVE);
+        rt_jump(ctx, ctx->image, GAMEPLAY_level_won_leave);
         return;
     }
     rt_continue_original(ctx, ctx->image);
 }
 
 void level_complete_register(void) {
-    rt_register_override_gp(0x00577212u, native_lc_begin);
-    rt_register_override_gp(0x00577296u, native_lc_jingle_pass);
-    rt_register_override_gp(0x005772CAu, native_lc_count_pass);
-    rt_register_override_gp(0x005772D0u, native_lc_counted);
+    rt_register_override_gp(GAMEPLAY_level_won_banner, native_lc_begin);
+    rt_register_override_gp(GAMEPLAY_level_won_jingle_pass, native_lc_jingle_pass);
+    rt_register_override_gp(GAMEPLAY_level_won_count_test, native_lc_count_pass);
+    rt_register_override_gp(GAMEPLAY_level_won_counted, native_lc_counted);
 }
 
 void level_complete_state_parts(void) {
