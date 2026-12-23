@@ -2,6 +2,6 @@
 <!-- Everything over https, except this device itself: an update is tried with releases served from there. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
-        <domain>127.0.0.1</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
     </domain-config>
 </network-security-config>

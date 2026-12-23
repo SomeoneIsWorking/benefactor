@@ -126,6 +126,15 @@ def draft_command(version: str, notes: Path) -> list[str]:
     return [*command, "--title", f"Benefactor v{version}", "--notes-file", str(notes)]
 
 
+def build_android() -> None:
+    """The package as players get it, but for its key: a test build skips Android's own checks."""
+    command = [sys.executable, "-m", "tools.build_android", "--release", "--jobs", "3"]
+    print("release:", " ".join(command[1:]), flush=True)
+    environment = os.environ | {"BENEFACTOR_ANDROID_EPHEMERAL_SIGNING": "1"}
+    if subprocess.run(command, cwd=ROOT, env=environment, check=False).returncode != 0:
+        refuse(PREFIX, "the Android package does not build")
+
+
 def cut(version: str, notes: Path, trailer: str) -> None:
     if not notes.is_file() or not notes.read_text(encoding="utf-8").strip():
         refuse(PREFIX, f"{notes} holds no release notes")
@@ -156,6 +165,8 @@ def cut(version: str, notes: Path, trailer: str) -> None:
     windows = ["tools.build_desktop", "--platform", "windows", "--jobs", "3"]
     run(PREFIX, [sys.executable, "-m", *windows, "--output", str(package)])
     play_windows(package, ROOT / "build/play-windows")
+
+    build_android()
 
     VERSION_FILE.write_text(version + "\n", encoding="utf-8")
     message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
