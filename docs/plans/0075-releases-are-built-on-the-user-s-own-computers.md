@@ -36,5 +36,7 @@ them in `.github/workflows/release.yml`, and a release waits for that, or fails 
   Linux computer built all three. The AppImage and, under Wine, the Windows package played 12 levels and the ending; the
   browser copy reached the first level in Chrome with the disks. The files were signed with a throwaway key.
 - [ ] A release made this way.
-- [ ] macOS: written and tested with made-up packages; not built on the Mac yet, and the GitHub way not run.
+- [ ] macOS: the Mac built and checked the package from `e14c450` on 2026-12-24, but could not sign its record: the
+  Mac's login key has a passphrase. A key of its own for build records is suggested and waits for the user's answer.
+  Until then `check --macos-from github` makes the package; that way has not been run.
 - [ ] Android.
