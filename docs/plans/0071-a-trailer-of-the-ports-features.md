@@ -53,6 +53,5 @@ Left out: moving the touch buttons, which the game cannot do, and ambient darkne
 - Two earlier uploads were replaced and deleted. The first had the game's own music under the trailer's. The second had
   sound effects that did not belong to its pictures: its takes were filmed with `mute_music`, which also stops the level
   at GET READY. Takes are filmed with `audio_sfx_only` now, which leaves out the music alone.
-- The README's Showcase links the trailer through its own picture, `docs/screenshots/trailer.webp`. On YouTube
-  the thumbnail is the best frame YouTube offers and the description's addresses are plain text; the user wants neither
-  changed.
+- The README's Showcase links the trailer through its own picture, `docs/screenshots/trailer.webp`. The
+  video's thumbnail on YouTube is the same end card without the play button.
