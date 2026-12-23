@@ -10,6 +10,12 @@
 #include "port/port_internal.h"
 #include "runtime/guest_runtime.h"
 
+#include "gameplay_symbols.h"
+#include "loader_symbols.h"
+#include "main_symbols.h"
+#include "ram_symbols.h"
+#include "title_symbols.h"
+
 /* Step a single 12-bit Amiga color one nibble-step toward its target.
  * Each of the R/G/B 4-bit channels moves ±1 per call. */
 static uint16_t color_step(uint16_t src, uint16_t dst) {
@@ -84,7 +90,7 @@ void native_boot_anim_iterator(M68KCtx *ctx) {
     if (outer > 256) {
         outer = 256;
     }
-    w16(ctx->A[5] + 0x2216u, outer);
+    w16(MAIN_boot_animation_passes, outer);
     uint16_t delay = r16(a4); /* per-pass vblank delay (constant) */
 
     /* This animation IS the boot logo fade, and its length is the screen's:
@@ -181,7 +187,7 @@ void native_overlay_loader(M68KCtx *ctx) {
         return;
     }
     /* Enter the gameplay code (sets a5=$511E itself). */
-    rt_jump(ctx, ctx->image, 0x00003330u);
+    rt_jump(ctx, ctx->image, TITLE_title_start);
 }
 
 /* Override for $000150 — the loader body the game relocated to low memory and
@@ -279,7 +285,7 @@ void native_level_decrunch(M68KCtx *ctx) {
  * src/port/overrides/boot.c, where the menu item itself is changed rather than the glyphs.) */
 /* Page base of the menu's page-1 art (set by native_menu_art_unpack); the captured
  * CONTINUE position is relative to this. */
-static uint32_t s_menu_page_base = 0x49000u;
+static uint32_t s_menu_page_base = RAM_title_page;
 
 void native_menu_glyph_blit(M68KCtx *ctx) {
     uint32_t orig_a2 = ctx->A[2];
@@ -310,7 +316,7 @@ void native_menu_glyph_blit(M68KCtx *ctx) {
     benefactor_log_write(BENEFACTOR_LOG_TRACE, "glyph", "a2=$%06X a1=$%06X d6=%d str=\"%s\"",
                          orig_a2, ctx->A[1], (int)(int16_t)(uint16_t)ctx->D[6], buf);
 
-    const uint32_t font_base = 0x1BB30u;
+    const uint32_t font_base = TITLE_title_font;
     uint32_t a1 = ctx->A[1];
     int16_t d6 = (int16_t)(uint16_t)ctx->D[6];
 
@@ -373,7 +379,7 @@ void native_menu_glyph_blit(M68KCtx *ctx) {
  * setup (drawing, audio, copper) still runs through original address $003872 each
  * frame, only the final fire-dispatch is ours. */
 void native_main_menu_fire_dispatch(M68KCtx *ctx) {
-    uint16_t cursor = MR16(ctx->A[5] - 6334u);
+    uint16_t cursor = MR16(TITLE_title_menu_cursor);
 
     if (cursor == 1u) {
         /* LEVEL SELECT — open the interactive picker. The user picks a
@@ -483,7 +489,7 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
                           * the game thread (frame freezes with
                           * stale overlays). Jump like the engine
                           * does — cursor + highlight stay put. */
-            rt_jump(ctx, ctx->image, 0x0039BEu);
+            rt_jump(ctx, ctx->image, TITLE_title_menu_time_check);
             return;
         }
         {
@@ -498,7 +504,7 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
         MW16(ctx->A[6] + 0x98u, 0x7FFFu);
         ctx->A[7] = 0x00080000u;
         ctx->D[0] = 0;
-        rt_jump(ctx, ctx->image, 0x150u);
+        rt_jump(ctx, ctx->image, LOADER_overlay_load);
         return;
     }
     if (cursor == 2u) {
@@ -511,7 +517,7 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
         {
             pc_pause_open_options();
         }
-        rt_jump(ctx, ctx->image, 0x0039BEu);
+        rt_jump(ctx, ctx->image, TITLE_title_menu_time_check);
         return;
     }
     /* cursor == 0 — CONTINUE — start the FIRST UNCLEARED level (profile.json
@@ -532,7 +538,7 @@ void native_main_menu_fire_dispatch(M68KCtx *ctx) {
         MW16(ctx->A[6] + 0x98u, 0x7FFFu);
         ctx->A[7] = 0x00080000u;
         ctx->D[0] = 0;
-        rt_jump(ctx, ctx->image, 0x150u);
+        rt_jump(ctx, ctx->image, LOADER_overlay_load);
     }
 }
 
@@ -579,14 +585,14 @@ void native_menu_setup(M68KCtx *ctx) {
      * ($04CE8A) — an 11-char string NUL's it and the LEVEL SELECT row gets
      * drawn into low RAM (burned 2026-06-11). The level it will start is shown by
      * the pc_menu_subtext_overlay small-text subsystem (src/port/level_select_ui.c). */
-    menu_write_string(ctx->A[5] - 0x6A4u, "CONTINUE");
+    menu_write_string(TITLE_title_text_play, "CONTINUE");
 
-    menu_write_string(ctx->A[5] - 0x696u, "LEVEL SELECT"); /* <= "ENTER PASSWORD" */
+    menu_write_string(TITLE_title_text_password, "LEVEL SELECT"); /* <= "ENTER PASSWORD" */
 
     /* Item 2: "LOAD EXTRA LEVELS" -> "OPTIONS". Extra levels need no manual
      * load step anymore: Disk.4 is auto-detected and its worlds appear in
      * LEVEL SELECT; the freed row becomes the visible OPTIONS entry. */
-    menu_write_string(ctx->A[5] - 0x682u, "OPTIONS");
+    menu_write_string(TITLE_title_text_load, "OPTIONS");
 
     /* Engine extras flag (the old LOAD EXTRA LEVELS action) — set it
      * automatically whenever the disk provides extra worlds. */
@@ -604,15 +610,14 @@ void native_menu_setup(M68KCtx *ctx) {
 /* $3700 — menu-art unpacker post-hook: page 1 ($49000) is unpacked from the
  * compressed art each menu entry, so on-page extras (the DISK.4 indicator)
  * must be re-drawn after every unpack. */
-#define MENU_ART_SRC 0x1339Au
 void native_menu_art_unpack(M68KCtx *ctx) {
-    int is_menu_art = (ctx->A[0] == MENU_ART_SRC);
+    int is_menu_art = (ctx->A[0] == TITLE_title_menu_art);
     uint32_t dst = ctx->A[1];
     /* $3700 is entered with JSR from the title menu.  Stop the original body
      * at its caller's return PC; letting it run through the caller leaves the
      * guest frame on the wrong continuation and eventually trips the frame
      * watchdog during menu input. */
-    rt_call(ctx, ctx->image, 0x00003700u);
+    rt_call(ctx, ctx->image, TITLE_title_menu_art_unpack);
     if (is_menu_art) {
         s_menu_page_base = dst; /* anchor base for the glyph-blit capture */
     }
@@ -631,19 +636,19 @@ void native_menu_cursor_down(M68KCtx *ctx) {
      * disk being present (see [[project-disk4-extra-levels]]) — when
      * the row is hidden we still leave the engine's cursor cap at 2;
      * the UI just doesn't render row 3. */
-    MW16(ctx->A[5] + 0x2BE2u, 0x0384);
-    uint16_t cur = MR16(ctx->A[5] - 6334u);
+    MW16(TITLE_title_menu_time, 0x0384);
+    uint16_t cur = MR16(TITLE_title_menu_cursor);
     if (cur != 2) {
-        MW16(ctx->A[5] - 6334u, cur + 1);
+        MW16(TITLE_title_menu_cursor, cur + 1);
     }
 }
 
 void native_menu_cursor_up(M68KCtx *ctx) {
     /* $003C88 — symmetric: decrement cursor if > 0. */
-    MW16(ctx->A[5] + 0x2BE2u, 0x0384);
-    uint16_t cur = MR16(ctx->A[5] - 6334u);
+    MW16(TITLE_title_menu_time, 0x0384);
+    uint16_t cur = MR16(TITLE_title_menu_cursor);
     if (cur != 0) {
-        MW16(ctx->A[5] - 6334u, cur - 1);
+        MW16(TITLE_title_menu_cursor, cur - 1);
     }
 }
 
@@ -669,15 +674,15 @@ void native_menu_cursor_up(M68KCtx *ctx) {
  * the menu loop's `and.w #7,$1E.w; lsl #2` indexes a per-difficulty record at
  * -$18C0(a5), so the row label/art follows automatically). */
 void native_menu_diff_left(M68KCtx *ctx) {
-    MW16(ctx->A[5] + 0x2BE2u, 0x0384);
-    if (MR16(ctx->A[5] - 6334u) != 0) {
+    MW16(TITLE_title_menu_time, 0x0384);
+    if (MR16(TITLE_title_menu_cursor) != 0) {
         return; /* not on PLAY GAME */
     }
     if (MR8(0x1Fu) & 0x01u) {
         return; /* lowest already   */
     }
-    uint16_t v = MR16(0x1Eu);
-    MW16(0x1Eu, (uint16_t)((v >> 1) | (v << 15))); /* ror.w #1 */
+    uint16_t v = MR16(RAM_game_mode);
+    MW16(RAM_game_mode, (uint16_t)((v >> 1) | (v << 15))); /* ror.w #1 */
 }
 
 /* ── Vestigial password FIELD ("3MQLGPQLGP") beside LEVEL SELECT — RE'd ───────
@@ -717,9 +722,9 @@ void native_menu_pwfield_draw(M68KCtx *ctx) {
      * breaks game start (verified: rungame stuck in menu until this write
      * was restored). Registers need no mimicry: the original clobbers
      * d1/d2/d7/a0-a3 as scratch, so no caller may rely on them. */
-    int16_t off = (int16_t)MR16(ctx->A[5] - 5558u); /* -$15B6: char offset  */
-    uint32_t src = MR32(MR32(ctx->A[5] - 5044u));   /* *(-$13B4): char ptr  */
-    MW8(ctx->A[5] - 4992u + (uint32_t)(int32_t)off, /* -$1380 text shadow   */
+    int16_t off = (int16_t)MR16(TITLE_title_password_position); /* -$15B6: char offset  */
+    uint32_t src = MR32(MR32(TITLE_title_password_pointer));    /* *(-$13B4): char ptr  */
+    MW8(TITLE_title_password_shadow + (uint32_t)(int32_t)off,   /* -$1380 text shadow   */
         MR8(src));
     /* The guest reaches $3DAA with JSR from the menu loop.  This replacement
      * owns the draw body, so finish through the guest return address instead
@@ -728,15 +733,15 @@ void native_menu_pwfield_draw(M68KCtx *ctx) {
 }
 
 void native_menu_diff_right(M68KCtx *ctx) {
-    MW16(ctx->A[5] + 0x2BE2u, 0x0384);
-    if (MR16(ctx->A[5] - 6334u) != 0) {
+    MW16(TITLE_title_menu_time, 0x0384);
+    if (MR16(TITLE_title_menu_cursor) != 0) {
         return; /* not on PLAY GAME */
     }
     if (MR8(0x1Fu) & 0x04u) {
         return; /* highest already  */
     }
-    uint16_t v = MR16(0x1Eu);
-    MW16(0x1Eu, (uint16_t)((v << 1) | (v >> 15))); /* rol.w #1 */
+    uint16_t v = MR16(RAM_game_mode);
+    MW16(RAM_game_mode, (uint16_t)((v << 1) | (v >> 15))); /* rol.w #1 */
 }
 
 void native_overlay_loader_reloc(M68KCtx *ctx) {
@@ -758,7 +763,7 @@ void native_overlay_loader_reloc(M68KCtx *ctx) {
         benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override",
                              "[overlay-loader] $150 d0=3: end-game/credits overlay loaded;"
                              " entering $3330 with credits bank active\n");
-        rt_jump(ctx, ctx->image, 0x00003330u);
+        rt_jump(ctx, ctx->image, TITLE_title_start);
         return;
     }
     if (ctx->D[0] == 2u) {
@@ -817,12 +822,12 @@ void native_overlay_loader_reloc(M68KCtx *ctx) {
      * normal title-driven value (level 1 at fresh boot) stands. */
     if (g_pc_start_level > 0) {
         int n = g_pc_start_level;
-        g_mem[0x20] = 0;
-        g_mem[0x21] = (uint8_t)n;
+        g_mem[RAM_level] = 0;
+        g_mem[RAM_level + 1] = (uint8_t)n;
         benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override",
                              "[level-select] applying $20.w = %d at $150 hand-off\n", n);
     }
-    g_gameplay_entry = 0x577000u;
+    g_gameplay_entry = GAMEPLAY_game_start;
     g_enter_gameplay = 1;
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override",
                          "[overlay-loader] $150 d0=0: gameplay overlay loaded; entering $577000");

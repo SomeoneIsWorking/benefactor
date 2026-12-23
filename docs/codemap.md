@@ -90,7 +90,7 @@ below describe ownership without asserting implementation state.
 | Disk identity | Validate the exact three player-owned images without extracting content | `tools/disk_identity.py`, `tools/verify_disks.py` | `validate_disk_set` | `README.md` |
 | Disk forms | Turn whatever form the player's disks come in (ADF, IPF, extended ADF, ZIP, LHA) into the three known images | `src/platform/disk_forms.cpp`, `adf_disks.cpp` (the game's blocks in ordinary ADFs), `raw_disk.cpp` (raw tracks), `lha_archive.cpp` | `read_disk`, `DiskCollection` | `docs/plans/0063`, `docs/plans/0065` |
 | Reverse engineering | The game's images, symbol map, notes and RE frontier, in a repository of their own; a finding is committed there first | `vendor/benefactor-decomp/` (submodule `benefactor-decomp`) | `tools/split.py` there | `vendor/benefactor-decomp/docs/re-frontier.md` |
-| Named addresses | One generated C header for each image of the game (`GAMEPLAY_…`, `TITLE_…`, `RAM_…`), from the decomp's symbol maps | `vendor/symbol-constants/` (shared submodule), `CMakeLists.txt` target `benefactor_symbols` | `#include "gameplay_symbols.h"` | `docs/plans/0069` |
+| Named addresses | One generated C header for each image of the game (`GAMEPLAY_…`, `TITLE_…`, `RAM_…`), from the decomp's symbol maps | `vendor/symbol-constants/` (shared submodule), `CMakeLists.txt` target `benefactor_symbols`, `tools/game_symbols.py` for the tools | `#include "gameplay_symbols.h"`, `address("gameplay", "player_x")` | `docs/plans/0069` |
 
 ## Where does new work go?
 

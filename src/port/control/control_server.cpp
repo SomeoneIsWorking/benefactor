@@ -23,6 +23,8 @@
 
 #include "common/log.h"
 
+#include "ram_symbols.h"
+
 extern "C" {
 #include "common/game_state.h"
 #include "engine/hw.h"
@@ -113,7 +115,8 @@ std::string formatted(const char *format, ...) {
 }
 
 Response route_state() {
-    const std::uint16_t level = static_cast<std::uint16_t>((g_mem[0x20] << 8) | g_mem[0x21]);
+    const std::uint16_t level =
+        static_cast<std::uint16_t>((g_mem[RAM_level] << 8) | g_mem[RAM_level + 1]);
     const std::uint32_t cop1lc =
         (((std::uint32_t)s_regs[0x080 >> 1] << 16) | s_regs[0x082 >> 1]) & 0xFFFFFFu;
     /* There was a "player_block" here, four words read from a hardcoded

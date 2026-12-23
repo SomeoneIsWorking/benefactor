@@ -49,12 +49,13 @@ from pathlib import Path
 
 from tools import wine
 from tools.control_port import choose_port
+from tools.game_symbols import address
 from tools.paths import DISK_NAMES, ROOT
 
 PAL_FRAME_SECONDS = 1.0 / 50.0
 
-MENU_CURSOR_ADDRESS = 0x511E - 6334
-"""The title menu's option cursor, at a5-6334 in the gp bank.
+MENU_CURSOR_ADDRESS = address("title", "title_menu_cursor")
+"""The title menu's option cursor.
 
 Poking it and firing reaches `native_main_menu_fire_dispatch` exactly as the
 player's own selection does. The menu's arrow navigation is the engine's, driven
@@ -75,17 +76,17 @@ which bank is up, never which of the two. `GAMEOVER_FLAGS` tells them apart.
 CAVERN_SCREEN = "003484"
 """The copper list the playfield renders from."""
 
-GAMEOVER_FLAGS = 0x57FEA5
+GAMEOVER_FLAGS = address("gameplay", "level_flags")
 """$1093 absolute: bit6 marks the game-over screen, bit5 its menu phase."""
 
-GUEST_LEVEL = 0x20
+GUEST_LEVEL = address("ram", "level")
 """$20.w: the level the gameplay dispatcher at $5779AA reads."""
 
-SCORE = 0x57FEE6
+SCORE = address("gameplay", "score")
 """$10D4(a5): the running score. A won level saves it to CARRIED_SCORE."""
 
-CARRIED_SCORE = 0x28
-TIME_LEFT = 0x1C
+CARRIED_SCORE = address("ram", "carried_score")
+TIME_LEFT = address("ram", "energy")
 POINTS_PER_TIME = 0x46
 
 
@@ -141,19 +142,8 @@ class Game:
     def open_menu(self) -> dict:
         return json.loads(self.get("/menu"))["view"]
 
-    def until(self, what: str, ready, frames: int = 1500) -> None:
-        """Wait for `ready(state)`, or say which step did not happen."""
-        deadline = time.monotonic() + frames * PAL_FRAME_SECONDS
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                raise GameDied(f"the game died (exit {self.process.returncode}) waiting for {what}")
-            if ready(self.state()):
-                return
-            time.sleep(0.04)
-        raise StepMissed(f"{what} did not happen within {frames} frames")
-
-    def play_until(self, what: str, ready, frames: int, stall_seconds: float = 15) -> None:
-        """Wait by the game's own frames, for steps too long to time on a busy machine."""
+    def until(self, what: str, ready, frames: int = 1500, stall_seconds: float = 15) -> None:
+        """Wait for `ready(state)`, by the game's own frames: a busy machine runs it slower."""
         first = last = self.state()["frame"]
         moved = time.monotonic()
         while last - first < frames:
@@ -166,11 +156,22 @@ class Game:
                 last, moved = state["frame"], time.monotonic()
             elif time.monotonic() - moved > stall_seconds:
                 raise StepMissed(f"the game stopped at frame {last} waiting for {what}")
-            time.sleep(0.1)
+            time.sleep(0.04)
         raise StepMissed(f"{what} did not happen within {frames} frames of the game")
 
     def settle(self, frames: int) -> None:
+        """Let the game show `frames` more; while it is paused, only the time passes."""
+        first = last = self.state()["frame"]
+        moved = time.monotonic()
         time.sleep(frames * PAL_FRAME_SECONDS)
+        while self.process.poll() is None:
+            now = self.state()["frame"]
+            if now != last:
+                last, moved = now, time.monotonic()
+            # A restarted game counts from the start again.
+            if not first <= last < first + frames or time.monotonic() - moved > 1:
+                return
+            time.sleep(0.01)
 
 
 def start(
@@ -250,7 +251,7 @@ def reach_main_menu(game: Game) -> None:
 
 
 def keep_pressing(
-    game: Game, what: str, ready, attempts: int = 8, wait: int = 150, **buttons: int
+    game: Game, what: str, ready, attempts: int = 8, wait: int = 150, before=None, **buttons: int
 ) -> None:
     """Press until the thing happens, rather than once and hope.
 
@@ -258,13 +259,15 @@ def keep_pressing(
     swallows the fire that opened it until the button is released, and a menu
     that has just been entered ignores input for a few frames. Pressing again
     is what a player does, and it keeps the soak measuring the crash instead of
-    the timing of its own HTTP requests.
+    the timing of its own HTTP requests. `before` runs ahead of every press.
     """
     for attempt in range(attempts):
         if game.process.poll() is not None:
             raise GameDied(f"the game died (exit {game.process.returncode}) waiting for {what}")
         if attempt:
             game.settle(20)
+        if before:
+            before()
         game.press(**buttons)
         try:
             game.until(what, ready, frames=wait)
@@ -275,10 +278,18 @@ def keep_pressing(
 
 
 def open_picker(game: Game) -> None:
-    game.poke(MENU_CURSOR_ADDRESS, 0)
-    game.poke(MENU_CURSOR_ADDRESS + 1, LEVEL_SELECT)
+    def point() -> None:
+        """Ahead of every press: a menu that is only now starting puts its cursor back."""
+        game.poke(MENU_CURSOR_ADDRESS, 0)
+        game.poke(MENU_CURSOR_ADDRESS + 1, LEVEL_SELECT)
+
     keep_pressing(
-        game, "the level picker to open", lambda s: s["ui"]["level_select"], fire=1, frames=4
+        game,
+        "the level picker to open",
+        lambda s: s["ui"]["level_select"],
+        before=point,
+        fire=1,
+        frames=4,
     )
     # The cursor has to open on the level the GAME is on. It used not to: the
     # cursor wrote its choice into a host variable that EXIT TO MAIN MENU's

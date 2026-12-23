@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tools.harness_tools import harness_tool
 from tools.paths import ROOT, SCRATCH, amigaport_dir
-from tools.shared_checkouts import TREES, vendored_subtrees
+from tools.shared_checkouts import TREES, ensure_submodules, vendored_subtrees
 
 PYTHON_PATHS = ("bootstrap.py", "tools", "tests")
 C_SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".m", ".mm"}
@@ -121,6 +121,17 @@ def _keg_only_bin(tool: str) -> Path | None:
         return None
     candidate = Path(prefix.stdout.strip()) / "bin" / tool
     return candidate if candidate.is_file() else None
+
+
+def _symbol_headers() -> Path:
+    """The headers of the game's addresses, made as the build makes them."""
+    ensure_submodules()
+    headers = ROOT / "build/verification/symbols"
+    generator = ROOT / "vendor/symbol-constants/symbol_constants.py"
+    images = ROOT / "vendor/benefactor-decomp/config/images.toml"
+    options = ["--images", str(images), "--c-prefix", "{IMAGE}_", "--output", str(headers)]
+    _run([sys.executable, str(generator), *options])
+    return headers
 
 
 def _sdl_include_args() -> list[str]:
@@ -350,9 +361,10 @@ def main() -> int:
         ]
     )
     sdl_include_args = _sdl_include_args()
+    symbols_include = _symbol_headers()
     _run_cpp_policy()
     _run(["clang-format", "--dry-run", "--Werror", *C_FORMAT_PATHS])
-    _tidy(C_TIDY_PATHS, ["-std=c11", "-Isrc", *sdl_include_args])
+    _tidy(C_TIDY_PATHS, ["-std=c11", "-Isrc", f"-I{symbols_include}", *sdl_include_args])
     shared_include = amigaport_dir() / "include"
     if not (shared_include / "amigaport" / "executor.hpp").is_file():
         raise SystemExit(f"verify needs shared/amigaport headers at {shared_include}")

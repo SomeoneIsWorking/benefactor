@@ -1,7 +1,7 @@
 ---
 id: 69
 title: The game's addresses come from the decomp's symbol map
-status: in-progress
+status: done
 created: 2026-12-23
 ---
 
@@ -14,22 +14,26 @@ hand-written copies of the game's addresses.
 for each image, the notes on the gameplay, drawing, sound and copper lists, the RE frontier, the prior art, and a
 splitter, because splat has no 68000. The files that were here point to it.
 
-## Next: generated constants
+## Generated constants
 
 The shared repository `symbol-constants`, made from x86port's generator, turns `config/symbols/<image>.txt` into one C
 header for each image under `build/`: `#define GAMEPLAY_player_state 0x0057FD82u`. The image is part of the name, since
 the title, the credits and part of the game share addresses. `ram.txt`, for memory outside every image, gets a header
-too. It is pinned at `vendor/symbol-constants`.
+too. It is pinned at `vendor/symbol-constants`. It works for every platform the game is built for; the Mac was built from
+a fresh clone.
 
-These hand-written places go, in this order. After each, `tools.verify` passes and the built program is the same, byte
-for byte where only a spelling changed:
+Everything the product compiles takes its addresses from there: the overrides, the renderer, the loader, the title, the
+sound and the launcher. `tools/game_symbols.py` gives the same names to the tools that drive the game. Forty names
+were added to the decomp for this.
 
-1. `src/port/overrides/register.c`, with `level_complete.c`, `invincible.c`, `player_command.c`: registrations. **Done**; the built Linux
-   program is the same byte for byte. The a5 offsets of the player's fields stay for step 3.
-2. `src/port/overrides/pickup.c`: the items and levers.
-3. `src/port/overrides/platformer.c`, `rope.c` and `gameplay.c`: player states, queues, a5 offsets.
-4. `src/render/native_renderer.c`, `src/port/level_layout.c`: the `WS_` and `EV_` tables.
-5. `src/engine/`, `src/port/overrides/boot.c`, `audio.c`, `copper.c`: loader, title, sound.
-6. The addresses that `tools/` uses to drive the game.
+How it was checked:
 
-Until a place is changed, a new address still goes into the symbol map first.
+- The built Linux program is the same byte for byte wherever only a spelling changed.
+- Offsets from a5 became absolute names. The program is the same as one with a5 written out as its fixed value, and a
+  temporary probe saw that value (`$57EE12`, `$511E` or `$531C`) at every override that used an offset. Only `$59C5B0`,
+  reached from the music interrupt, runs with another a5, and it never used one.
+
+A new address goes into the symbol map first; `docs/codemap.md` names the headers.
+
+Left as numbers: the a5 each image starts with (`src/port/game_loop.c`), the copper lists that tell screens apart, and
+`src/harness/harness_*.c`, which nothing builds at present.

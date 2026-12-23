@@ -13,6 +13,12 @@
 #include "port/port_internal.h"
 #include "runtime/guest_runtime.h"
 
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
+
+/* How far the names are looked for. */
+#define WORLD_NAMES_SIZE 0x3AEu
+
 /* ── Level / world layout — the ONE place the geometry is defined ────────────
  * Mirrors the engine's level table at $57782E (worlds 0-1 have 9 levels,
  * 2-5 have 10, 6 has 2). We compute directly rather than reading $57782E
@@ -171,13 +177,13 @@ void pc_preload_all_level_names(void) {
     uint32_t all_chunks_len[PRELOAD_WORLDS][MAX_CHUNKS] = {{0}};
     int all_chunks_n[PRELOAD_WORLDS] = {0};
     {
-        uint32_t cursor = 0x577452u;
-        uint32_t cursor_end = 0x577800u;
-        if (RD32(0x577452u) == 0u) {
+        uint32_t cursor = GAMEPLAY_world_names;
+        uint32_t cursor_end = GAMEPLAY_world_names + WORLD_NAMES_SIZE;
+        if (RD32(GAMEPLAY_world_names) == 0u) {
             if (disk_boot_load(1, 0x0689BEu, scratch, 0x012A1Cu) > 0 &&
                 atn_decrunch(scratch) != 0) {
-                cursor = scratch + (0x577452u - 0x577000u);
-                cursor_end = scratch + (0x577800u - 0x577000u);
+                cursor = scratch + (GAMEPLAY_world_names - GAMEPLAY_game_start);
+                cursor_end = cursor + WORLD_NAMES_SIZE;
             }
         }
         for (int world = 0; world < PRELOAD_WORLDS; world++) {
@@ -409,7 +415,7 @@ const char *pc_current_level_name(void) {
     if (!g_mem) {
         return "?";
     }
-    int level = ((int)g_mem[0x20] << 8) | g_mem[0x21];
+    int level = ((int)g_mem[RAM_level] << 8) | g_mem[RAM_level + 1];
     if (level < 1 || level > PC_NUM_LEVELS) {
         return "?";
     }
@@ -436,7 +442,8 @@ int pc_is_title_card_displayed(void) {
     if (!g_mem) {
         return 0;
     }
-    uint16_t timer = ((uint16_t)g_mem[0x57FEF6u] << 8) | g_mem[0x57FEF7u];
+    uint16_t timer =
+        ((uint16_t)g_mem[GAMEPLAY_level_card_time] << 8) | g_mem[GAMEPLAY_level_card_time + 1];
     return timer > 0 && pc_is_banner_displayed();
 }
 

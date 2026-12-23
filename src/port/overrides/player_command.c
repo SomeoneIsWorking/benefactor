@@ -23,14 +23,8 @@
 #include "gameplay_symbols.h"
 #include "ram_symbols.h"
 
-/* Fields of the player's block (a5). */
-#define PLAYER_STATE 0xF70u   /* the move that owns the player, 0 = none     */
-#define PLAYER_COMMAND 0xF80u /* decoded stick                              */
-#define PLAYER_LOCKED 0x1093u /* bit 0: the game takes no input              */
-#define PLAYER_ITEM 0x1094u   /* the item in hand, 0 = none                  */
-#define PLAYER_FLAGS 0x10ACu  /* bit 1: faces right, bit 14: carries a man   */
-#define PLAYER_POSE 0x10B0u   /* 0 stands, 4 / 12 walk right / left, 8 lies  */
-#define POSE_LAST_ON_FOOT 12u /* above: ladders and the like                 */
+/* player_pose: 0 stands, 4 / 12 walk right / left, 8 lies; above: ladders and the like */
+#define POSE_LAST_ON_FOOT 12u
 #define COMMAND_DOWN 0x02u
 #define COMMAND_RIGHT 0x04u
 #define COMMAND_UP 0x08u
@@ -62,7 +56,7 @@ static void tap_step(Tap *tap, int held, int frames) {
 
 /* The decoder returns the command in d7 too, and the move table is picked by it. */
 static void set_command(M68KCtx *ctx, uint32_t command) {
-    MW16(ctx->A[5] + PLAYER_COMMAND, (uint16_t)command);
+    MW16(GAMEPLAY_player_command, (uint16_t)command);
     ctx->D[7] = (ctx->D[7] & 0xFFFF0000u) | command;
 }
 
@@ -117,11 +111,10 @@ static int up_only_climbs(uint32_t command) {
 void native_player_command(M68KCtx *ctx) {
     rt_call(ctx, ctx->image, GAMEPLAY_player_read_command);
 
-    const uint32_t player = ctx->A[5];
-    const uint32_t flags = MR16(player + PLAYER_FLAGS);
-    const int carries_item = MR16(player + PLAYER_ITEM) != 0;
+    const uint32_t flags = MR16(GAMEPLAY_player_flags);
+    const int carries_item = MR16(GAMEPLAY_player_item) != 0;
     const int interact = hw_get_interact();
-    uint32_t command = MR16(player + PLAYER_COMMAND);
+    uint32_t command = MR16(GAMEPLAY_player_command);
     const int lift = interact && !s_mm_intent_consumed && !carries_item &&
                      !(command & (COMMAND_SIDES | COMMAND_DOWN));
     s_mm_intent_consumed = interact;
@@ -131,7 +124,7 @@ void native_player_command(M68KCtx *ctx) {
 
     tap_step(&s_roll, roll, ROLL_TAP_FRAMES);
     tap_step(&s_hop, jump, HOP_TAP_FRAMES);
-    const uint32_t state = MR32(player + PLAYER_STATE);
+    const uint32_t state = MR32(GAMEPLAY_player_state);
     if (state == GAMEPLAY_player_state_roll) {
         s_roll.frames = 0;
     }
@@ -139,7 +132,7 @@ void native_player_command(M68KCtx *ctx) {
         s_hop.frames = 0;
     }
     s_hop_asked = s_up_only_climbs = 0;
-    if (MR16(RAM_game_mode) == 8 || (MR8(player + PLAYER_LOCKED) & 1u)) {
+    if (MR16(RAM_game_mode) == 8 || (MR8(GAMEPLAY_level_flags) & 1u)) {
         return;
     }
     if (pc_modern_any()) {
@@ -147,7 +140,7 @@ void native_player_command(M68KCtx *ctx) {
         set_command(ctx, command);
     }
     /* The handlers from the ladder up: ladders, knockback, death. */
-    if (MR16(player + PLAYER_POSE) > POSE_LAST_ON_FOOT || state >= GAMEPLAY_player_state_ladder) {
+    if (MR16(GAMEPLAY_player_pose) > POSE_LAST_ON_FOOT || state >= GAMEPLAY_player_state_ladder) {
         return;
     }
 

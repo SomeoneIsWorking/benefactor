@@ -13,6 +13,8 @@
 #include <ctime>
 #include <string>
 
+#include "ram_symbols.h"
+
 namespace {
 
 using benefactor::state::Bytes;
@@ -41,7 +43,7 @@ std::filesystem::path slot_path(int slot) {
 
 std::string current_title() {
     if (g_gameplay_active) {
-        const int level = (g_mem[0x20] << 8) | g_mem[0x21];
+        const int level = (g_mem[RAM_level] << 8) | g_mem[RAM_level + 1];
         return std::to_string(level) + ". " + pc_static_level_name(level);
     }
     if (g_credits_active) {

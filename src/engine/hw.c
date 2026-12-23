@@ -45,6 +45,8 @@
 #endif
 #include "port/config.h" /* pc_render_mode() — frame-renderer mode select */
 
+#include "main_symbols.h"
+
 /* ─────────────────────────────────────────────────────────────────────────── */
 /* Amiga OCS register offsets (relative to $DFF000)                           */
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -1909,13 +1911,15 @@ void hw_get_snap(struct FrameState *s) {
     /* Animation phase tracking */
     s->flip_flop =
         g_mem ? (uint16_t)((((uint8_t *)g_mem)[0x41A2] << 8) | ((uint8_t *)g_mem)[0x41A3]) : 0;
-    s->sprite_ctr =
-        g_mem ? (uint16_t)((((uint8_t *)g_mem)[0x42FC] << 8) | ((uint8_t *)g_mem)[0x42FD]) : 0;
+    s->sprite_ctr = g_mem ? (uint16_t)((((uint8_t *)g_mem)[MAIN_crawl_step] << 8) |
+                                       ((uint8_t *)g_mem)[MAIN_crawl_step + 1])
+                          : 0;
     {
         uint8_t *m = (uint8_t *)g_mem;
-        s->anim_ptr = m ? (((uint32_t)m[0x42FE] << 24) | ((uint32_t)m[0x42FF] << 16) |
-                           ((uint32_t)m[0x4300] << 8) | (uint32_t)m[0x4301])
-                        : 0;
+        s->anim_ptr =
+            m ? (((uint32_t)m[MAIN_crawl_line] << 24) | ((uint32_t)m[MAIN_crawl_line + 1] << 16) |
+                 ((uint32_t)m[MAIN_crawl_line + 2] << 8) | (uint32_t)m[MAIN_crawl_line + 3])
+              : 0;
     }
 }
 #endif /* HARNESS_BUILD */

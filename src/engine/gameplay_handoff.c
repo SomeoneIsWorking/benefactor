@@ -7,12 +7,11 @@
 
 #include <stdint.h>
 
-/* ── Guest low-memory the $150 body initialises ───────────────────────────── */
-#define GP_DISPLAY_SENTINEL_PRIMARY 0x0000003Eu   /* long: display-list tail ptr  */
-#define GP_DISPLAY_SENTINEL_SECONDARY 0x00000184u /* long: mirror of the above    */
-#define GP_DISPLAY_SENTINEL_VALUE 0x00000A68u     /* fixed $150 immediate         */
+#include "ram_symbols.h"
 
-#define GP_MODE_WORD 0x0000001Eu /* word: gameplay mode / difficulty */
+/* ── Guest low-memory the $150 body initialises ───────────────────────────── */
+#define GP_DISPLAY_SENTINEL_VALUE 0x00000A68u /* fixed $150 immediate         */
+
 #define GP_DIFFICULTY_EASY 0x0001u
 #define GP_DIFFICULTY_NORMAL 0x0002u
 #define GP_DIFFICULTY_HARD 0x0004u
@@ -36,8 +35,8 @@ static void guest_write_long(uint32_t address, uint32_t value) {
 
 /* ── $150 loader body reconstruction ─────────────────────────────────────── */
 static void write_card_display_sentinels(void) {
-    guest_write_long(GP_DISPLAY_SENTINEL_PRIMARY, GP_DISPLAY_SENTINEL_VALUE);
-    guest_write_long(GP_DISPLAY_SENTINEL_SECONDARY, GP_DISPLAY_SENTINEL_VALUE);
+    guest_write_long(RAM_display_list_end, GP_DISPLAY_SENTINEL_VALUE);
+    guest_write_long(RAM_display_list_end_copy, GP_DISPLAY_SENTINEL_VALUE);
 }
 
 static int is_valid_difficulty(uint16_t mode_word) {
@@ -49,8 +48,8 @@ static int is_valid_difficulty(uint16_t mode_word) {
  * / game-over marker 8, or leftover garbage) with NORMAL — the same value the
  * engine's own inter-level path writes at $57720C. */
 static void normalise_gameplay_mode_word(void) {
-    if (!is_valid_difficulty(guest_read_word(GP_MODE_WORD))) {
-        guest_write_word(GP_MODE_WORD, GP_DIFFICULTY_NORMAL);
+    if (!is_valid_difficulty(guest_read_word(RAM_game_mode))) {
+        guest_write_word(RAM_game_mode, GP_DIFFICULTY_NORMAL);
     }
 }
 

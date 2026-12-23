@@ -14,9 +14,8 @@
 #include "render/scene_motion.h"
 #include "runtime/guest_runtime.h"
 
-/* gameplay work-area globals (a5 = $0057EE12) */
-#define GP_MODE_001E 0x001Eu  /* screen/mode word: 2 = in a level, 8 = game-over menu */
-#define GP_FLAGS_10AC 0x10ACu /* a5-relative end-of-level flags word (bit15 = level ended) */
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
 
 /* The opt-in modern control scheme (X = interact, X+Down = drop, Hop as its own
  * action) is now PER DEVICE: pc_modern_kb()/pc_modern_pad() (config.c), resolved
@@ -51,10 +50,9 @@ long g_diag_objwalk = 0, g_diag_objdraw = 0, g_diag_char = 0; /* per-frame call 
  * entry and drive it (e.g. set g_enter_gameplay + g_gameplay_entry=$577000 for the
  * current $20.w level). $57731C is a dead end — fix or avoid it. For now: passthrough. */
 void native_end_of_level(M68KCtx *ctx) {
-    uint32_t a5 = ctx->A[5];
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game-flow", "$578C3E: $1E=%u $10AC=%04X (%s)",
-                         r16(GP_MODE_001E), r16(a5 + GP_FLAGS_10AC),
-                         (r16(GP_MODE_001E) == 8) ? "-> game-over menu" : "-> banner+load");
+                         r16(RAM_game_mode), r16(GAMEPLAY_player_flags),
+                         (r16(RAM_game_mode) == 8) ? "-> game-over menu" : "-> banner+load");
     /* Bypass the CONTINUE / GAME OVER screen: when lives run out the engine sets
      * $1E=8 and routes to the game-over menu ($57731C). We instead force the normal
      * death path ($1E!=8 → lose banner + reload of the CURRENT level), so the player
@@ -65,8 +63,8 @@ void native_end_of_level(M68KCtx *ctx) {
      * $57731C which HANGS. The likely real fix is to make $578C74 take its reload
      * (level-card) branch on game-over — TBD. For now: clean passthrough (vanilla). */
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game-flow",
-                         "$578C3E enter $1E=%u cop1lc=%06X $10AC=%04X", r16(GP_MODE_001E),
-                         hw_get_cop1lc(), r16(ctx->A[5] + GP_FLAGS_10AC));
+                         "$578C3E enter $1E=%u cop1lc=%06X $10AC=%04X", r16(RAM_game_mode),
+                         hw_get_cop1lc(), r16(GAMEPLAY_player_flags));
     rt_continue_original(ctx, ctx->image);
 }
 
@@ -101,7 +99,7 @@ void native_end_of_level(M68KCtx *ctx) {
  * rt_continue_original — the guest resumes its own instruction in the run that
  * was already going — and that is the only completion valid here. */
 void native_gameover_menu(M68KCtx *ctx) {
-    uint8_t f = MR8(0x57FEA5u); /* $1093: bit6 game-over, bit5 menu-phase */
+    uint8_t f = MR8(GAMEPLAY_level_flags); /* $1093: bit6 game-over, bit5 menu-phase */
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game-flow", "$59C5B0 $57FEA5=%02X cop1lc=%06X", f,
                          hw_get_cop1lc());
     /* Banner phase = bit6 set, bit5 clear ($40): leave it alone so the skull
@@ -110,8 +108,8 @@ void native_gameover_menu(M68KCtx *ctx) {
      * menu. Redirect THERE to the level card (reload current level) via the clean
      * thread re-entry we already own. */
     if ((f & 0x60u) == 0x60u) {
-        MW8(0x57FEA5u, f & ~0x60u); /* drop the markers for a clean restarted state */
-        pc_request_level_restart(); /* respawn at $577000 (current level) → level card */
+        MW8(GAMEPLAY_level_flags, f & ~0x60u); /* drop the markers for a clean restarted state */
+        pc_request_level_restart();            /* respawn at $577000 (current level) → level card */
         benefactor_log_write(BENEFACTOR_LOG_DEBUG, "game-flow",
                              "menu phase → reload current level (level card)");
         /* The restart is only a pair of flags; pc_step_threaded acts on them on
@@ -132,11 +130,10 @@ void native_gameover_menu(M68KCtx *ctx) {
  * Logs the caller PC + input state each time the place routine runs, to pin the
  * fire+down gate that selects the drop (so we can port it to interact+down). */
 void native_place_probe(M68KCtx *ctx) {
-    uint32_t a5 = ctx->A[5];
     benefactor_log_write(BENEFACTOR_LOG_TRACE, "gameplay",
                          "$57EB20 from $%06X $f80=%04X d4=%08X $1094=%04X $109c=%08X",
-                         rt_get_last_insn(), MR16(a5 + 0xf80u), ctx->D[4], MR16(a5 + 0x1094u),
-                         MR32(a5 + 0x109Cu));
+                         rt_get_last_insn(), MR16(GAMEPLAY_player_command), ctx->D[4],
+                         MR16(GAMEPLAY_player_item), MR32(GAMEPLAY_player_item_object));
     rt_continue_original(ctx, ctx->image);
 }
 
@@ -474,7 +471,7 @@ void native_char_capture(M68KCtx *ctx) {
             (WsChar){worldX, worldY, w, h, data, mask, rowstride, MR32(ctx->A[7] + 16u)};
     }
 
-    int log_cam = (int16_t)(uint16_t)MR16(0x57FDBAu);
+    int log_cam = (int16_t)(uint16_t)MR16(GAMEPLAY_camera_x);
     benefactor_log_write(BENEFACTOR_LOG_TRACE, "widescreen-character",
                          "x=%d y=%d (screenX=%d) w=%d h=%d data=%06X mask=%06X rs=%d", worldX,
                          worldY, worldX - log_cam, w, h, data, mask, rowstride);
@@ -526,14 +523,14 @@ void native_wswater_reset(void) {
 }
 void native_anim_patch(M68KCtx *ctx) /* $57D81C — capture pre-cull, then delegate */
 {
-    uint32_t a0 = ctx->A[0], a1 = ctx->A[1], a5 = ctx->A[5];
+    uint32_t a0 = ctx->A[0], a1 = ctx->A[1];
     if (s_wswater_n < WS_WATER_MAX) {
         uint16_t rec0 = MR16(a0), rec2 = MR16(a0 + 2u), rec4 = MR16(a0 + 4u);
         int16_t wx = (int16_t)MR16(a0 + 6u);
-        uint16_t tbl = MR16(0x5A1D18u + rec2); /* adda.w (a4),a3 */
-        uint16_t off = (uint16_t)(rec0 + tbl); /* page-relative  */
-        uint32_t a2 = MR32(a1 + 8u);           /* movea.l (a1)+  */
-        uint16_t ph = MR16(a5 - 0x273Eu);      /* anim phase     */
+        uint16_t tbl = MR16(RAM_page_rows + rec2);     /* adda.w (a4),a3 */
+        uint16_t off = (uint16_t)(rec0 + tbl);         /* page-relative  */
+        uint32_t a2 = MR32(a1 + 8u);                   /* movea.l (a1)+  */
+        uint16_t ph = MR16(GAMEPLAY_page_patch_phase); /* anim phase     */
         uint32_t sp = a1 + 16u + (uint32_t)(int16_t)rec4 + (uint32_t)(int16_t)ph;
         uint32_t src = a2 + (uint32_t)(int16_t)MR16(sp);
         s_wswater[s_wswater_n++] = (WsWater){wx, (int16_t)(off / 46u), (int16_t)(off % 46u), src};
@@ -560,9 +557,10 @@ void native_anim_patch(M68KCtx *ctx) /* $57D81C — capture pre-cull, then deleg
  * breakpoint-able diagnostic in our own code. Good state delegates to the faithful
  * original guest body. */
 void native_obj_anim_59AC38(M68KCtx *ctx) {
-    uint16_t d2 = (uint16_t)(MR16(0x1890u) - 0x1C4u);          /* $59AC4A/$59AC4E */
-    uint32_t a3 = (uint32_t)(int16_t)MR16(ctx->A[5] - 0xF22u); /* $59AC52 movea.w (sign-ext) */
-    uint16_t gate = MR16(a3);                                  /* $59AC56 cmp.w (a3),d2 */
+    uint16_t d2 = (uint16_t)(MR16(RAM_loader_state) - 0x1C4u); /* $59AC4A/$59AC4E */
+    uint32_t a3 =
+        (uint32_t)(int16_t)MR16(GAMEPLAY_level_address_word); /* $59AC52 movea.w (sign-ext) */
+    uint16_t gate = MR16(a3);                                 /* $59AC56 cmp.w (a3),d2 */
     if (gate == d2) {
         rt_continue_original(ctx, ctx->image);
         return;
@@ -583,7 +581,7 @@ void native_obj_anim_59AC38(M68KCtx *ctx) {
         "poisoned by a stale $6D734->$150 block copy (fixed in overlay_load.c 2026-06-10)\n"
         "    or this is a savestate captured while poisoned — re-save from a clean run. "
         "NOT an interpreter bug. (a0=$%06X a5=$%06X)\n",
-        MR16(0x1890u), gate, d2, ctx->A[0], ctx->A[0], ctx->A[5]);
+        MR16(RAM_loader_state), gate, d2, ctx->A[0], ctx->A[0], ctx->A[5]);
     abort();
 }
 
@@ -679,15 +677,14 @@ void native_objwalk(M68KCtx *ctx) {
      * the loop top $57D7BC so the per-object override native_objstep ($57D7BC) catches
      * the FIRST object. (The original routine at $57D79A falls through to $57D7BC,
      * so calling it would bypass the override on iteration 1.) */
-    uint32_t a5 = ctx->A[5];
-    MW32(a5 + 30944u, 0x5a27dcu); /* move.l #$5a27dc, $78e0(a5)  */
-    ctx->A[0] = a5 + 5798u;       /* lea $16a6(a5), a0  (anim/aux table)  */
-    ctx->A[2] = a5 + 4450u;       /* lea $1162(a5), a2  (object-ptr list) */
-    ctx->A[3] = 0x5a3b6cu;        /* lea $5a3b6c, a3                      */
-    ctx->A[4] = 0x5a43a0u;        /* lea $5a43a0, a4                      */
-    ctx->A[6] = 0x5a3f86u;        /* lea $5a3f86, a6                      */
+    MW32(GAMEPLAY_walk_record, RAM_walk_records); /* move.l #$5a27dc, $78e0(a5)  */
+    ctx->A[0] = GAMEPLAY_object_states;           /* lea $16a6(a5), a0  (anim/aux table)  */
+    ctx->A[2] = GAMEPLAY_object_list;             /* lea $1162(a5), a2  (object-ptr list) */
+    ctx->A[3] = RAM_object_blits;                 /* lea $5a3b6c, a3                      */
+    ctx->A[4] = RAM_object_dirty;                 /* lea $5a43a0, a4                      */
+    ctx->A[6] = RAM_object_blits_back;            /* lea $5a3f86, a6                      */
 
-    rt_jump(ctx, ctx->image, 0x57D7BCu);
+    rt_jump(ctx, ctx->image, GAMEPLAY_objects_next);
     return;
 }
 
@@ -710,7 +707,7 @@ void native_objwalk(M68KCtx *ctx) {
 void native_objstep(M68KCtx *ctx) {
     /* 57D7BC: tst.l (a2); 57D7BE: beq $57DA28  (object-ptr list null-terminated) */
     if (MR32(ctx->A[2]) == 0) {
-        rt_jump(ctx, ctx->image, 0x57DA28u);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_end);
         return;
     }
 
@@ -722,7 +719,7 @@ void native_objstep(M68KCtx *ctx) {
     uint16_t d2w = MR16(ctx->A[1]);
     ctx->D[2] = (ctx->D[2] & 0xFFFF0000u) | d2w;
     if ((int16_t)d2w < 0) {
-        rt_jump(ctx, ctx->image, 0x57D81Cu);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_page_patch);
         return;
     }
 
@@ -736,7 +733,7 @@ void native_objstep(M68KCtx *ctx) {
     /* 57D7CE: tst.b -1(a1); 57D7D2: bpl $57D7DC  (if minus, bump anim timer) */
     if ((int8_t)MR8(ctx->A[1] - 1u) < 0) {
         /* 57D7D4: addi.l #$20, $78e0(a5) */
-        MW32(ctx->A[5] + 30944u, MR32(ctx->A[5] + 30944u) + 0x20u);
+        MW32(GAMEPLAY_walk_record, MR32(GAMEPLAY_walk_record) + 0x20u);
     }
 
     /* 57D7DC: tst.w (a0)+; 57D7DE: bne $57D7F2  (NOTE: a0 advances by 2) */
@@ -753,7 +750,7 @@ void native_objstep(M68KCtx *ctx) {
         ctx->A[0] = MR32(ctx->A[7]);
         ctx->A[7] += 4;
         ctx->A[0] += 32u;
-        rt_jump(ctx, ctx->image, 0x57D7BCu);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_next);
         return;
     }
 
@@ -761,13 +758,13 @@ void native_objstep(M68KCtx *ctx) {
     uint16_t d2m = (uint16_t)(0x3Fu & MR16(ctx->A[1] - 12u));
     ctx->D[2] = (ctx->D[2] & 0xFFFF0000u) | d2m;
     if (d2m != 0) {
-        rt_jump(ctx, ctx->image, 0x57D8B4u);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_next_animated);
         return;
     }
 
     /* 57D7FC: btst #6, -$2(a1) ; 57D802: bne $57D816  (bit6 fast-path bypasses cull) */
     if (MR8(ctx->A[1] - 2u) & (1u << 6)) {
-        rt_jump(ctx, ctx->image, 0x57D816u);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_dispatch);
         return;
     }
 
@@ -780,16 +777,16 @@ void native_objstep(M68KCtx *ctx) {
      * uses: native_render_wide_bg extends (ow-320)/2 each side). At margin==0 this is
      * byte-identical to the original. */
     uint16_t worldX = MR16(ctx->A[0]);
-    uint16_t cam = (uint16_t)MR16(0x57FDBAu);
+    uint16_t cam = (uint16_t)MR16(GAMEPLAY_camera_x);
     ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) |
                 (uint16_t)(worldX + 0x30u - cam); /* original d1 for downstream */
     if (ws_obj_cull_skip(worldX, cam, 0x30u, 0x170u)) {
-        rt_jump(ctx, ctx->image, 0x57D8A8u);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_skip);
         return;
     }
 
     /* fall-through: DISPATCH at $57D816 (it pushes a2-a4 then jmp (a1)) */
-    rt_jump(ctx, ctx->image, 0x57D816u);
+    rt_jump(ctx, ctx->image, GAMEPLAY_objects_dispatch);
     return;
 }
 
@@ -809,22 +806,22 @@ void native_objstep(M68KCtx *ctx) {
 void native_objstep_b(M68KCtx *ctx) {
     /* 57D8B4: tst.w -$2(a1); 57D8B8: bpl $57D8CA (dispatch unconditionally) */
     if ((int16_t)MR16(ctx->A[1] - 2u) >= 0) {
-        rt_jump(ctx, ctx->image, 0x57D8CAu);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_dispatch_animated);
         return;
     }
 
     /* 57D8BA..57D8C8: camera-window test (view-tracking for wide; vanilla $1b0 at 352) */
     uint16_t auxX = MR16(ctx->A[0]);
-    uint16_t cam = (uint16_t)MR16(0x57FDBAu);
+    uint16_t cam = (uint16_t)MR16(GAMEPLAY_camera_x);
     ctx->D[1] =
         (ctx->D[1] & 0xFFFF0000u) | (uint16_t)(auxX + 0x30u - cam); /* original d1 for downstream */
     if (ws_obj_cull_skip(auxX, cam, 0x30u, 0x1b0u)) {
-        rt_jump(ctx, ctx->image, 0x57D8F2u);
+        rt_jump(ctx, ctx->image, GAMEPLAY_objects_skip_animated);
         return;
     }
 
     /* fall-through: DISPATCH at $57D8CA (pushes a2-a4 then jmp (a1)) */
-    rt_jump(ctx, ctx->image, 0x57D8CAu);
+    rt_jump(ctx, ctx->image, GAMEPLAY_objects_dispatch_animated);
     return;
 }
 
@@ -889,7 +886,7 @@ void native_objdraw_capture(M68KCtx *ctx) {
     uint32_t a4slot = MR32(ctx->A[7] + 8u);
     uint32_t node = MR32(ctx->A[7] + 12u);
     cur.node = node;
-    uint16_t cam = (uint16_t)MR16(0x57FDBAu);
+    uint16_t cam = (uint16_t)MR16(GAMEPLAY_camera_x);
     uint16_t w16 = (uint16_t)(MR16(obj - 0x0Cu) & 0x3Fu);
     enum { EMIT, PERSIST, CULL } dec;
     int16_t d3 = (int16_t)((uint16_t)((uint16_t)ctx->D[0] - cam));
@@ -928,7 +925,7 @@ void native_objdraw_capture(M68KCtx *ctx) {
         }
     }
 
-    int log_cam = (int16_t)(uint16_t)MR16(0x57FDBAu);
+    int log_cam = (int16_t)(uint16_t)MR16(GAMEPLAY_camera_x);
     benefactor_log_write(BENEFACTOR_LOG_TRACE, "widescreen-object",
                          "x=%d y=%d (screenX=%d) w=%d h=%d src=%06X mod=%08X", worldX, worldY,
                          worldX - log_cam, w, h, src, mod);
@@ -972,29 +969,25 @@ int native_wsplayer_get(int *x, int *y, uint32_t *dbase, uint32_t *mbase, int *b
     return 1;
 }
 
-/* a5 (gameplay work-area base) — used for the player block + animation tables.
- * Compute table addresses as A5 + disp so hand hex-arithmetic can't go wrong. */
-#define GP_A5 0x57EE12u
-
 uint32_t native_wsplayer_key(int *ax, int *ay) {
     *ax = s_wsplayer_done.ax;
     *ay = s_wsplayer_done.ay;
-    return GP_A5 + 0x10A6u; /* the player block */
+    return GAMEPLAY_player_x; /* the player block */
 }
 
 void native_player_capture(M68KCtx *ctx) {
-    int worldX = (int16_t)(uint16_t)MR16(GP_A5 + 0x10A6u);
-    int worldY = (uint16_t)MR16(GP_A5 + 0x10A8u); /* unsigned clamp below */
-    uint16_t animidx = (uint16_t)MR16(GP_A5 + 0x10AAu);
-    uint16_t state = (uint16_t)MR16(GP_A5 + 0x10ACu);
-    uint8_t fbyte = (uint8_t)MR8(GP_A5 + 0x10ADu);
+    int worldX = (int16_t)(uint16_t)MR16(GAMEPLAY_player_x);
+    int worldY = (uint16_t)MR16(GAMEPLAY_player_y); /* unsigned clamp below */
+    uint16_t animidx = (uint16_t)MR16(GAMEPLAY_player_animation);
+    uint16_t state = (uint16_t)MR16(GAMEPLAY_player_flags);
+    uint8_t fbyte = (uint8_t)MR8(GAMEPLAY_player_flags + 1u);
 
-    uint16_t frameoff = (uint16_t)MR16(GP_A5 + 0x2286u + animidx);
+    uint16_t frameoff = (uint16_t)MR16(GAMEPLAY_player_image_offsets + animidx);
     if (fbyte & 2) {
         frameoff = (uint16_t)(frameoff + 0x14);
     }
 
-    int xoff = (int16_t)(uint16_t)MR16(GP_A5 + 0x23E2u + animidx);
+    int xoff = (int16_t)(uint16_t)MR16(GAMEPLAY_player_image_x + animidx);
     if (state & 2) {
         xoff = -xoff + 2;
     }
@@ -1005,7 +998,7 @@ void native_player_capture(M68KCtx *ctx) {
         d2 = 0xD8; /* cmpi #$d8 / bcs (unsigned) clamp */
     }
     d2 -= 8;
-    d2 += (int16_t)(uint16_t)MR16(GP_A5 + 0x253Eu + animidx);
+    d2 += (int16_t)(uint16_t)MR16(GAMEPLAY_player_image_y + animidx);
     if (d2 < 0) {
         d2 = 0;
     }
@@ -1018,7 +1011,7 @@ void native_player_capture(M68KCtx *ctx) {
      * black when invincible and (counter & 4)==0; the compose then fills the mask
      * silhouette with colour 0. (fbyte = MR8($10AD) already read above.) */
     int blink = (fbyte & 0x80) != 0;
-    int black = blink && !((uint8_t)MR8(GP_A5 + 0x0F9Fu) & 4);
+    int black = blink && !((uint8_t)MR8(GAMEPLAY_player_shield_time + 1u) & 4);
 
     s_wsplayer_done = (WsPlayer){wxleft,
                                  d2,
@@ -1131,16 +1124,22 @@ int native_wsbanner_ash(void) {
     return s_banner_ash;
 }
 
+/* Where the byte offset of page row `y` stands. */
+static uint32_t page_row(uint32_t y) {
+    return RAM_page_rows + 2u * y;
+}
+
 static int banner_cam_tile(M68KCtx *ctx) {
-    return (int)(int16_t)(uint16_t)MR16(0x57FDBAu) >> 4;
+    return (int)(int16_t)(uint16_t)MR16(GAMEPLAY_camera_x) >> 4;
 }
 
 void native_banner_capture(M68KCtx *ctx) /* $578974 — box */
 {
-    int rel = (banner_cam_tile(ctx) + 3) * 2 + (int)(uint16_t)MR16(0x5A1DB8u);
+    int rel = (banner_cam_tile(ctx) + 3) * 2 + (int)(uint16_t)MR16(page_row(80u));
     s_banner_rel = rel;
-    s_banner_row = rel / 0x2E;                    /* box screen row below displayed top */
-    s_banner_ash = (MR16(0x5789A6u) >> 12) & 0xF; /* box con0 ($AFCA) A-shift = 10px   */
+    s_banner_row = rel / 0x2E; /* box screen row below displayed top */
+    s_banner_ash =
+        (MR16(GAMEPLAY_banner_box_control) >> 12) & 0xF; /* box con0 ($AFCA) A-shift = 10px   */
     s_banner_active = 1;
     s_banner_fresh = 1;  /* latch objwalk# at next present  */
     s_banner_ttl = 1200; /* ~20s cap; cleared earlier on resume */
@@ -1149,9 +1148,9 @@ void native_banner_capture(M68KCtx *ctx) /* $578974 — box */
 
 void native_telanim_capture(M68KCtx *ctx) /* $578B94 — teleport animation */
 {
-    uint32_t a1 = MR32(GP_A5 - 0x6418u); /* current frame ptr (this frame's gfx) */
+    uint32_t a1 = MR32(GAMEPLAY_banner_teleport_frame); /* current frame ptr (this frame's gfx) */
     s_tel_src = (uint32_t)(uint16_t)MR16(a1) + 0xC2D6u;
-    s_tel_rel = (banner_cam_tile(ctx) + 16) * 2 + (int)(uint16_t)MR16(0x5A1DCAu);
+    s_tel_rel = (banner_cam_tile(ctx) + 16) * 2 + (int)(uint16_t)MR16(page_row(89u));
     s_tel_active = 1;
     rt_continue_original(ctx, ctx->image);
 }
@@ -1161,17 +1160,17 @@ void native_telanim_capture(M68KCtx *ctx) /* $578B94 — teleport animation */
 static void banner_text_capture(M68KCtx *ctx, uint32_t strbase) {
     uint16_t pos = MR16(strbase); /* position word prefix            */
     s_txt_str = strbase + 2;
-    s_txt_rel = banner_cam_tile(ctx) * 2 + (int)(uint16_t)MR16(0x5A1DEEu) + (int)pos;
+    s_txt_rel = banner_cam_tile(ctx) * 2 + (int)(uint16_t)MR16(page_row(107u)) + (int)pos;
     s_txt_active = 1;
     rt_continue_original(ctx, ctx->image);
 }
 void native_getready_capture(M68KCtx *ctx) {
     /* Each banner has a separate guest entry, but shares the text capture contract. */
-    banner_text_capture(ctx, GP_A5 - 0x6584u);
+    banner_text_capture(ctx, GAMEPLAY_banner_get_ready_text);
 }
 void native_gameover_text_capture(M68KCtx *ctx) {
     /* This entry uses the game-over string, not the level-start string. */
-    banner_text_capture(ctx, GP_A5 - 0x6542u);
+    banner_text_capture(ctx, GAMEPLAY_banner_game_over_text);
 }
 
 /* LEVEL COMPLETE banner text ($5788DE, string a5-$64FC = $578916): vanilla
@@ -1186,7 +1185,7 @@ void native_gameover_text_capture(M68KCtx *ctx) {
  * BenRen banner like its GET READY / GAME OVER siblings. */
 void native_lc_text_set(void) {
     static const char txt[] = "LEVEL COMPLETE";
-    uint32_t base = GP_A5 - 0x64FCu; /* $578916 */
+    uint32_t base = GAMEPLAY_banner_password_text; /* $578916 */
     g_mem[base] = 0;
     g_mem[base + 1] = 15; /* position word (8px cols): 14=centered, +1 nudges right slightly */
     for (uint32_t i = 0; i < sizeof txt; i++) { /* incl. the NUL */
@@ -1194,11 +1193,11 @@ void native_lc_text_set(void) {
     }
 }
 void native_password_build(M68KCtx *ctx) {
-    rt_call(ctx, ctx->image, 0x0057901Eu);
+    rt_call(ctx, ctx->image, GAMEPLAY_password_build);
     native_lc_text_set();
 }
 void native_levelcomplete_text_capture(M68KCtx *ctx) {
-    banner_text_capture(ctx, GP_A5 - 0x64FCu);
+    banner_text_capture(ctx, GAMEPLAY_banner_password_text);
 }
 
 void gameplay_state_parts(void) {

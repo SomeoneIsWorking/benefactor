@@ -5,6 +5,8 @@
  */
 #include "port/port_internal.h"
 
+#include "title_symbols.h"
+
 /* ─────────────────────────────────────────────────────────────────────────────
  * $0030C2 — hardware-wait loop eliminator
  *
@@ -59,5 +61,5 @@ void native_blitter_wait_clear(M68KCtx *ctx) {
  * ───────────────────────────────────────────────────────────────────────────── */
 void native_poster_vblank_poll(M68KCtx *ctx) {
     hw_vblank_wait();
-    rt_jump(ctx, ctx->image, 0x000033A0u);
+    rt_jump(ctx, ctx->image, TITLE_title_poster_vblank_passed);
 }

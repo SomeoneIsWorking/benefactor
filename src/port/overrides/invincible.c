@@ -22,7 +22,6 @@
 #include "gameplay_symbols.h"
 #include "ram_symbols.h"
 
-#define ENERGY_BEFORE 0x10D2u /* (a5) */
 #define KIND_DEMO 8u
 
 static int protects(M68KCtx *ctx) {
@@ -31,7 +30,7 @@ static int protects(M68KCtx *ctx) {
 }
 
 static void native_energy_settle(M68KCtx *ctx) {
-    const uint16_t before = MR16(ctx->A[5] + ENERGY_BEFORE);
+    const uint16_t before = MR16(GAMEPLAY_energy_before);
     if (protects(ctx) && (int16_t)MR16(RAM_energy) < (int16_t)before) {
         MW16(RAM_energy, before);
     }

@@ -10,6 +10,8 @@
 #include "port/frame_accounting.h"
 #include "port/port_internal.h"
 
+#include "gameplay_symbols.h"
+
 /* For confirming the override actually fires during gameplay (gpl bank). */
 unsigned long g_native_sfx_trigger_hits = 0;
 
@@ -32,10 +34,10 @@ unsigned long g_native_sfx_trigger_hits = 0;
 void native_sfx_trigger(M68KCtx *ctx) {
     g_native_sfx_trigger_hits++;
 
-    const uint32_t src = ctx->A[3]; /* &new sound descriptor             */
-    const uint32_t cur = 0x57fe50u; /* active descriptor slot            */
+    const uint32_t src = ctx->A[3];              /* &new sound descriptor             */
+    const uint32_t cur = GAMEPLAY_sound_playing; /* active descriptor slot            */
 
-    if (MR8(0x57fe4e)) { /* a sound is currently playing      */
+    if (MR8(GAMEPLAY_sound_pending_0)) { /* a sound is currently playing      */
         uint16_t new_pri = MR16(src + 0x10);
         uint16_t cur_pri = MR16(cur + 0x10);
         if (new_pri < cur_pri || /* lower → keep / tie+quieter → keep */
@@ -53,13 +55,13 @@ void native_sfx_trigger(M68KCtx *ctx) {
                          g_native_sfx_trigger_hits, (unsigned)src, (unsigned)MR16(src + 0x10),
                          (unsigned)MR16(src + 6));
 
-    MW16(0x586610u, 0);            /* reset ping-pong buffer selector   */
-    MW32(0x57fe78u, MR32(src));    /* stable base sample ptr            */
-    for (int i = 0; i < 20; i++) { /* copy the 5-long descriptor        */
+    MW16(GAMEPLAY_sound_buffer_select, 0);  /* reset ping-pong buffer selector   */
+    MW32(GAMEPLAY_sound_sample, MR32(src)); /* stable base sample ptr            */
+    for (int i = 0; i < 20; i++) {          /* copy the 5-long descriptor        */
         MW8(cur + i, MR8(src + i));
     }
-    MW8(0x57fe4e, 0xFFu);     /* ch0 pending                       */
-    MW16(0xdff096u, 0x0001u); /* DMACON: clear ch0 DMA (restart)   */
+    MW8(GAMEPLAY_sound_pending_0, 0xFFu); /* ch0 pending                       */
+    MW16(0xdff096u, 0x0001u);             /* DMACON: clear ch0 DMA (restart)   */
 
     /* Own the rendering: hand the WHOLE sample to a native ch0 voice instead of
      * letting hw_audio chase the streamer's per-frame chunks (which truncated +

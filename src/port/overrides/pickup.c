@@ -28,9 +28,8 @@
 #include "port/config.h"
 #include "port/port_internal.h"
 
-#define A5_F80 3968u /* current input bits ($20 = fire)  */
-#define A5_F94 3988u /* player Y (vertical)              */
-#define A5_F96 3990u /* player X (horizontal)            */
+#include "gameplay_symbols.h"
+
 /* AXIS NOTE (verified live 2026-06-10, savestate gear repro): the object struct is
  * (a0)+0 = obj X, (a0)+2 = obj Y, and the player pair is $f94 = Y, $f96 = X — the
  * OPPOSITE of what the old comments (and gameplay-engine-map.md) claimed. The first
@@ -60,22 +59,63 @@ unsigned long g_native_pickup_hits = 0;
  * $595FE4 is the DISPATCH ENTRY of the lever family whose interior label $595FF4
  * was wrapped alone at first (the walker calls $595FE4, so the override/extension
  * never fired for those levers). */
+
+/* Every collectible handler: bias and range of its window. */
+#define ITEMS(X)                                                                                   \
+    X(586B1C, 4, 8)                                                                                \
+    X(586B2A, 4, 8)                                                                                \
+    X(586C10, 4, 8)                                                                                \
+    X(586C1E, 4, 8)                                                                                \
+    X(586D14, -4, 12)                                                                              \
+    X(586E6C, 0, 16)                                                                               \
+    X(586ECC, 0, 16)                                                                               \
+    X(586F9C, 0, 9)                                                                                \
+    X(587006, 4, 8)                                                                                \
+    X(5870CE, 0, 16)                                                                               \
+    X(5871F4, 0, 16)                                                                               \
+    X(587272, 3, 8)                                                                                \
+    X(58733A, 0, 12)                                                                               \
+    X(58743C, 0, 16)                                                                               \
+    X(5874FE, 0, 16)                                                                               \
+    X(587554, 0, 16)                                                                               \
+    X(587616, 0, 16)                                                                               \
+    X(58766E, 0, 16)                                                                               \
+    X(5876C4, 0, 16)
+
+/* Every interactable one (lever, switch, door): where its list draws. */
+#define LEVERS(X)                                                                                  \
+    X(589572, GAMEPLAY_character_draw)                                                             \
+    X(589642, GAMEPLAY_character_draw)                                                             \
+    X(58A828, GAMEPLAY_character_draw)                                                             \
+    X(58BCF2, GAMEPLAY_character_draw)                                                             \
+    X(58BF24, GAMEPLAY_character_draw)                                                             \
+    X(595FE4, GAMEPLAY_object_draw)                                                                \
+    X(595FF4, GAMEPLAY_object_draw)                                                                \
+    X(596064, GAMEPLAY_object_draw)                                                                \
+    X(59610A, GAMEPLAY_object_draw)                                                                \
+    X(597548, GAMEPLAY_object_draw)                                                                \
+    X(597892, GAMEPLAY_object_draw)                                                                \
+    X(59B0B0, GAMEPLAY_rope_segment)
+
 typedef enum { OBJX_A0 = 0, OBJX_D0, OBJX_A0_84 } ObjXSrc;
 static const struct {
     uint32_t addr;
     int bias, range;
     ObjXSrc src;
-} s_xwin[] = {
-    {0x586B1Cu, 4, 8, OBJX_A0},  {0x586B2Au, 4, 8, OBJX_A0},    {0x586C10u, 4, 8, OBJX_A0},
-    {0x586C1Eu, 4, 8, OBJX_A0},  {0x586D14u, -4, 12, OBJX_A0},  {0x586E6Cu, 0, 16, OBJX_A0},
-    {0x586ECCu, 0, 16, OBJX_A0}, {0x586F9Cu, 0, 9, OBJX_A0},    {0x587006u, 4, 8, OBJX_A0},
-    {0x5870CEu, 0, 16, OBJX_A0}, {0x5871F4u, 0, 16, OBJX_A0},   {0x587272u, 3, 8, OBJX_A0},
-    {0x58733Au, 0, 12, OBJX_A0}, {0x58743Cu, 0, 16, OBJX_A0},   {0x5874FEu, 0, 16, OBJX_A0},
-    {0x587554u, 0, 16, OBJX_A0}, {0x587616u, 0, 16, OBJX_A0},   {0x58766Eu, 0, 16, OBJX_A0},
-    {0x5876C4u, 0, 16, OBJX_A0}, {0x589572u, 0, 16, OBJX_A0},   {0x589642u, -8, 16, OBJX_A0},
-    {0x58A828u, 8, 16, OBJX_A0}, {0x58BF24u, -32, 48, OBJX_A0}, {0x595FE4u, 4, 10, OBJX_A0},
-    {0x595FF4u, 4, 10, OBJX_D0}, {0x596064u, 4, 10, OBJX_A0},   {0x59610Au, 4, 10, OBJX_A0},
-    {0x597548u, 0, 16, OBJX_A0}, {0x597892u, 4, 8, OBJX_A0},    {0x59B0B0u, -8, 20, OBJX_A0_84},
+} s_xwin[] = {{GAMEPLAY_lever_589572, 0, 16, OBJX_A0},
+              {GAMEPLAY_lever_589642, -8, 16, OBJX_A0},
+              {GAMEPLAY_lever_58A828, 8, 16, OBJX_A0},
+              {GAMEPLAY_lever_58BF24, -32, 48, OBJX_A0},
+              {GAMEPLAY_lever_595FE4, 4, 10, OBJX_A0},
+              {GAMEPLAY_lever_595FF4, 4, 10, OBJX_D0},
+              {GAMEPLAY_lever_596064, 4, 10, OBJX_A0},
+              {GAMEPLAY_lever_59610A, 4, 10, OBJX_A0},
+              {GAMEPLAY_lever_597548, 0, 16, OBJX_A0},
+              {GAMEPLAY_lever_597892, 4, 8, OBJX_A0},
+              {GAMEPLAY_lever_59B0B0, -8, 20, OBJX_A0_84},
+#define ITEM_WINDOW(hex, bias, range) {GAMEPLAY_item_##hex, bias, range, OBJX_A0},
+              ITEMS(ITEM_WINDOW)
+#undef ITEM_WINDOW
 };
 
 /* Compute the nudged player X for `addr`'s handler. WE own the interaction
@@ -134,9 +174,6 @@ static int s_interact_consumed = 0;
 /* The guest's object walkers jump to a handler, with their registers on the stack,
  * and the handler ends by jumping to the draw of its list: this is the only way out
  * of each one wrapped here. */
-#define DRAW_CHAR 0x0057D3F4u
-#define DRAW_OBJECT 0x0057D8D0u
-#define DRAW_ROPE 0x0057DCD4u
 
 /* Native interaction-reach extension around the engine's object-driven handlers.
  *
@@ -162,21 +199,21 @@ static void interact_wide(M68KCtx *ctx, uint32_t addr, uint32_t draw, int latch)
      * fire-clearing, no latch; with extend==0 this is a pure passthrough. This is why
      * interact_extend works whether or not modern controls are on. */
     if (!pc_modern_any()) {
-        uint16_t s_f80 = MR16(ctx->A[5] + A5_F80);
-        uint16_t s_f96 = MR16(ctx->A[5] + A5_F96);
+        uint16_t s_f80 = MR16(GAMEPLAY_player_command);
+        uint16_t s_f96 = MR16(GAMEPLAY_player_screen_x);
         if (extend > 0 && (s_f80 & 0x20)) { /* fire held → reach further    */
             int px = (int16_t)s_f96;
             int npx = nudged_px(ctx, addr, px, extend);
-            MW16(ctx->A[5] + A5_F96, (uint16_t)npx);
+            MW16(GAMEPLAY_player_screen_x, (uint16_t)npx);
             benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override",
                                  "[interact-v] $%06X a0=%06X objX=%d objY=%d "
                                  "px=%d py=%d npx=%d\n",
                                  addr, ctx->A[0], (int)(int16_t)MR16(ctx->A[0]),
                                  (int)(int16_t)MR16(ctx->A[0] + 2u), px,
-                                 (int)(int16_t)MR16(ctx->A[5] + A5_F94), npx);
+                                 (int)(int16_t)MR16(GAMEPLAY_player_screen_y), npx);
         }
         rt_call_until(ctx, ctx->image, draw);
-        MW16(ctx->A[5] + A5_F96, s_f96); /* restore X (f80 untouched)    */
+        MW16(GAMEPLAY_player_screen_x, s_f96); /* restore X (f80 untouched)    */
         return;
     }
 
@@ -205,21 +242,21 @@ static void interact_wide(M68KCtx *ctx, uint32_t addr, uint32_t draw, int latch)
 
     int active = interact && !(latch && s_interact_consumed);
 
-    uint16_t s_f80 = MR16(ctx->A[5] + A5_F80);
-    uint16_t s_f96 = MR16(ctx->A[5] + A5_F96);
+    uint16_t s_f80 = MR16(GAMEPLAY_player_command);
+    uint16_t s_f96 = MR16(GAMEPLAY_player_screen_x);
     if (active) {
         int px = (int16_t)s_f96;
-        MW16(ctx->A[5] + A5_F96, (uint16_t)nudged_px(ctx, addr, px, extend));
-        MW16(ctx->A[5] + A5_F80, 0x20); /* present interact as fire     */
+        MW16(GAMEPLAY_player_screen_x, (uint16_t)nudged_px(ctx, addr, px, extend));
+        MW16(GAMEPLAY_player_command, 0x20); /* present interact as fire     */
     } else if (hw_get_fire_vanilla() && (s_f80 & 0x20)) {
         /* Fire held on a VANILLA-scheme device (mixed setups: e.g. modern pad +
          * vanilla keyboard, or the harness's forced fire): keep the original
          * fire-interacts semantics, with the same reach extension. */
         if (extend > 0) {
-            MW16(ctx->A[5] + A5_F96, (uint16_t)nudged_px(ctx, addr, (int16_t)s_f96, extend));
+            MW16(GAMEPLAY_player_screen_x, (uint16_t)nudged_px(ctx, addr, (int16_t)s_f96, extend));
         }
     } else {
-        MW16(ctx->A[5] + A5_F80, (uint16_t)(s_f80 & ~0x20)); /* modern FIRE never interacts */
+        MW16(GAMEPLAY_player_command, (uint16_t)(s_f80 & ~0x20)); /* modern FIRE never interacts */
     }
 
     uint32_t pre0 = MR32(ctx->A[0]);      /* obj +0/+2 (coords / active)  */
@@ -227,8 +264,8 @@ static void interact_wide(M68KCtx *ctx, uint32_t addr, uint32_t draw, int latch)
     rt_call_until(ctx, ctx->image, draw);
     int triggered = active && (MR32(ctx->A[0]) != pre0 || MR32(ctx->A[0] + 4u) != pre4);
 
-    MW16(ctx->A[5] + A5_F80, s_f80); /* restore input                */
-    MW16(ctx->A[5] + A5_F96, s_f96);
+    MW16(GAMEPLAY_player_command, s_f80); /* restore input                */
+    MW16(GAMEPLAY_player_screen_x, s_f96);
     if (triggered) {
         if (latch) {
             s_interact_consumed = 1; /* one toggle per key press     */
@@ -247,29 +284,12 @@ int interact_extend_px(void) {
 }
 
 /* Thin per-handler thunks (the override dispatch can't pass the address). */
-#define PK(hex)                                                                                    \
-    void native_pickup_##hex(M68KCtx *ctx) {                                                       \
-        interact_wide(ctx, 0x##hex##u, DRAW_CHAR, 0);                                              \
+#define ITEM_THUNK(hex, bias, range)                                                               \
+    static void native_pickup_##hex(M68KCtx *ctx) {                                                \
+        interact_wide(ctx, GAMEPLAY_item_##hex, GAMEPLAY_character_draw, 0);                       \
     }
-PK(586B1C)
-PK(586B2A)
-PK(586C10)
-PK(586C1E)
-PK(586D14)
-PK(586E6C)
-PK(586ECC)
-PK(586F9C)
-PK(587006)
-PK(5870CE)
-PK(5871F4)
-PK(587272)
-PK(58733A)
-PK(58743C)
-PK(5874FE)
-PK(587554)
-PK(587616)
-PK(58766E)
-PK(5876C4)
+ITEMS(ITEM_THUNK)
+#undef ITEM_THUNK
 
 /* Interactable (lever/switch/door) handlers — each reads its object coords from
  * (a0) and gates on fire+proximity like a collectible, but toggles/triggers instead
@@ -279,22 +299,12 @@ PK(5876C4)
  * PLAYER input/movement handler (lea $f70(a5),a0; reads $f90/$fa4), so wrapping it
  * would clear the player's fire bit every frame and break jump/throw. Only handlers
  * that read a real world object via `movem.w (a0)` belong here. */
-#define IK(hex, draw)                                                                              \
-    void native_interact_##hex(M68KCtx *ctx) {                                                     \
-        interact_wide(ctx, 0x##hex##u, draw, 1);                                                   \
+#define LEVER_THUNK(hex, draw)                                                                     \
+    static void native_interact_##hex(M68KCtx *ctx) {                                              \
+        interact_wide(ctx, GAMEPLAY_lever_##hex, draw, 1);                                         \
     }
-IK(589572, DRAW_CHAR)
-IK(589642, DRAW_CHAR)
-IK(58A828, DRAW_CHAR)
-IK(58BCF2, DRAW_CHAR)
-IK(58BF24, DRAW_CHAR)
-IK(595FE4, DRAW_OBJECT)
-IK(595FF4, DRAW_OBJECT)
-IK(596064, DRAW_OBJECT)
-IK(59610A, DRAW_OBJECT)
-IK(597548, DRAW_OBJECT)
-IK(597892, DRAW_OBJECT)
-IK(59B0B0, DRAW_ROPE)
+LEVERS(LEVER_THUNK)
+#undef LEVER_THUNK
 
 /* ── $57EA76 — MERRY-MAN pickup pose-action ──────────────────────────────────
  * Reached from the player handler $579690's FIRE pose dispatch (verified live:
@@ -327,7 +337,7 @@ IK(59B0B0, DRAW_ROPE)
  * a lift produced a frozen, detached MM record. Do not write it.
  * ($1094 covers only items; $fa2 bit15 latches on first lift, never clears.) */
 int native_hands_full(M68KCtx *ctx) {
-    return (MR16(ctx->A[5] + 0x10ACu) & 0x4000u) != 0;
+    return (MR16(GAMEPLAY_player_flags) & 0x4000u) != 0;
 }
 
 void native_mm_pickup_gate(M68KCtx *ctx) {
@@ -351,49 +361,26 @@ void native_mm_pickup_gate(M68KCtx *ctx) {
 }
 
 void pickup_register(void) {
-    rt_register_override_gp(0x57EA76u, native_mm_pickup_gate);
-    rt_register_override_gp(0x586B1Cu, native_pickup_586B1C);
-    rt_register_override_gp(0x586B2Au, native_pickup_586B2A);
-    rt_register_override_gp(0x586C10u, native_pickup_586C10);
-    rt_register_override_gp(0x586C1Eu, native_pickup_586C1E);
-    rt_register_override_gp(0x586D14u, native_pickup_586D14);
-    rt_register_override_gp(0x586E6Cu, native_pickup_586E6C);
-    rt_register_override_gp(0x586ECCu, native_pickup_586ECC);
-    rt_register_override_gp(0x586F9Cu, native_pickup_586F9C);
-    rt_register_override_gp(0x587006u, native_pickup_587006);
-    rt_register_override_gp(0x5870CEu, native_pickup_5870CE);
-    rt_register_override_gp(0x5871F4u, native_pickup_5871F4);
-    rt_register_override_gp(0x587272u, native_pickup_587272);
-    rt_register_override_gp(0x58733Au, native_pickup_58733A);
-    rt_register_override_gp(0x58743Cu, native_pickup_58743C);
-    rt_register_override_gp(0x5874FEu, native_pickup_5874FE);
-    rt_register_override_gp(0x587554u, native_pickup_587554);
-    rt_register_override_gp(0x587616u, native_pickup_587616);
-    rt_register_override_gp(0x58766Eu, native_pickup_58766E);
-    rt_register_override_gp(0x5876C4u, native_pickup_5876C4);
+    rt_register_override_gp(GAMEPLAY_merry_man_lift_check, native_mm_pickup_gate);
+#define ITEM_REGISTER(hex, bias, range)                                                            \
+    rt_register_override_gp(GAMEPLAY_item_##hex, native_pickup_##hex);
+    ITEMS(ITEM_REGISTER)
+#undef ITEM_REGISTER
 }
 
 /* Interactable (lever/switch/door) handlers — same widening, latched (one-shot). */
 void interact_register(void) {
-    rt_register_override_gp(0x589572u, native_interact_589572);
-    rt_register_override_gp(0x589642u, native_interact_589642);
-    rt_register_override_gp(0x58A828u, native_interact_58A828);
-    rt_register_override_gp(0x58BCF2u, native_interact_58BCF2);
-    rt_register_override_gp(0x58BF24u, native_interact_58BF24);
-    rt_register_override_gp(0x595FE4u, native_interact_595FE4);
-    rt_register_override_gp(0x595FF4u, native_interact_595FF4);
-    rt_register_override_gp(0x596064u, native_interact_596064);
-    rt_register_override_gp(0x59610Au, native_interact_59610A);
-    rt_register_override_gp(0x597548u, native_interact_597548);
-    rt_register_override_gp(0x597892u, native_interact_597892);
-    rt_register_override_gp(0x59B0B0u, native_interact_59B0B0);
+#define LEVER_REGISTER(hex, draw)                                                                  \
+    rt_register_override_gp(GAMEPLAY_lever_##hex, native_interact_##hex);
+    LEVERS(LEVER_REGISTER)
+#undef LEVER_REGISTER
 }
 
 /* ── Identification scan (PICKUP_SCAN=1) ───────────────────────────────────────
  * Log the first dispatch of each collectible handler in a level (the object list
  * dispatches the FULL set every frame), then delegate — to see which handler each
  * item is. Used to confirm e.g. $586C10 is the universal key/item. */
-#define PKSCAN(hex)                                                                                \
+#define ITEM_SCAN(hex, bias, range)                                                                \
     static void pkscan_##hex(M68KCtx *ctx) {                                                       \
         static int seen = 0;                                                                       \
         if (!seen) {                                                                               \
@@ -404,46 +391,14 @@ void interact_register(void) {
         }                                                                                          \
         rt_continue_original(ctx, ctx->image);                                                     \
     }
-PKSCAN(586B1C)
-PKSCAN(586B2A)
-PKSCAN(586C10)
-PKSCAN(586C1E)
-PKSCAN(586D14)
-PKSCAN(586E6C)
-PKSCAN(586ECC)
-PKSCAN(586F9C)
-PKSCAN(587006)
-PKSCAN(5870CE)
-PKSCAN(5871F4)
-PKSCAN(587272)
-PKSCAN(58733A)
-PKSCAN(58743C)
-PKSCAN(5874FE)
-PKSCAN(587554)
-PKSCAN(587616)
-PKSCAN(58766E)
-PKSCAN(5876C4)
+ITEMS(ITEM_SCAN)
+#undef ITEM_SCAN
 
 void pickup_register_scan(void) {
-    rt_register_override_gp(0x586B1Cu, pkscan_586B1C);
-    rt_register_override_gp(0x586B2Au, pkscan_586B2A);
-    rt_register_override_gp(0x586C10u, pkscan_586C10);
-    rt_register_override_gp(0x586C1Eu, pkscan_586C1E);
-    rt_register_override_gp(0x586D14u, pkscan_586D14);
-    rt_register_override_gp(0x586E6Cu, pkscan_586E6C);
-    rt_register_override_gp(0x586ECCu, pkscan_586ECC);
-    rt_register_override_gp(0x586F9Cu, pkscan_586F9C);
-    rt_register_override_gp(0x587006u, pkscan_587006);
-    rt_register_override_gp(0x5870CEu, pkscan_5870CE);
-    rt_register_override_gp(0x5871F4u, pkscan_5871F4);
-    rt_register_override_gp(0x587272u, pkscan_587272);
-    rt_register_override_gp(0x58733Au, pkscan_58733A);
-    rt_register_override_gp(0x58743Cu, pkscan_58743C);
-    rt_register_override_gp(0x5874FEu, pkscan_5874FE);
-    rt_register_override_gp(0x587554u, pkscan_587554);
-    rt_register_override_gp(0x587616u, pkscan_587616);
-    rt_register_override_gp(0x58766Eu, pkscan_58766E);
-    rt_register_override_gp(0x5876C4u, pkscan_5876C4);
+#define ITEM_REGISTER_SCAN(hex, bias, range)                                                       \
+    rt_register_override_gp(GAMEPLAY_item_##hex, pkscan_##hex);
+    ITEMS(ITEM_REGISTER_SCAN)
+#undef ITEM_REGISTER_SCAN
 }
 
 void pickup_state_parts(void) {

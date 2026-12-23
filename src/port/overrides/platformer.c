@@ -56,7 +56,11 @@
 #include "port/cheats.h"
 #include "port/config.h"
 #include "port/port_internal.h"
+
 #include <strings.h>
+
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
 
 /* RAW input, NOT the engine's decoded $f80(a5): the engine sets the
  * input-disable gate ($1093 bit0) while airborne, so $f80 reads ZERO during
@@ -64,13 +68,13 @@
 extern int hw_joy_left(void), hw_joy_right(void), hw_joy_up(void);
 extern int hw_get_hop(void), hw_get_fire(void);
 
-#define ST_HOP 0x579D84u
-#define ST_FALL 0x579F3Au
-
 static int is_air_state(uint32_t a) {
-    return a == 0x579D00u || a == 0x579D0Eu || a == 0x579D1Cu || a == 0x579D2Au || a == 0x579D38u ||
-           a == 0x579D46u || a == 0x579D52u || a == 0x579D84u || a == 0x579DDCu || a == 0x579A62u ||
-           a == 0x579F3Au || a == 0x579E02u;
+    return a == GAMEPLAY_player_state_cut_0 || a == GAMEPLAY_player_state_cut_1 ||
+           a == GAMEPLAY_player_state_cut_2 || a == GAMEPLAY_player_state_cut_3 ||
+           a == GAMEPLAY_player_state_cut_4 || a == GAMEPLAY_player_state_cut_5 ||
+           a == GAMEPLAY_player_state_cut || a == GAMEPLAY_player_state_hop ||
+           a == GAMEPLAY_player_state_bounce || a == GAMEPLAY_player_state_long_jump ||
+           a == GAMEPLAY_player_state_fall || a == GAMEPLAY_player_state_diagonal_hop;
 }
 
 /* 8.8 fixed-point tunables (cfg-overridable for feel iteration). */
@@ -111,11 +115,11 @@ static int t_vx_max(void) {
  * magic constant; vanilla measured 44px -> 54px, same 1.2x ratio. */
 static int pf_vx_cap(M68KCtx *ctx) {
     int cap = t_vx_max();
-    if (MR16(ctx->A[5] + 0x1098u) == 1) {
+    if (MR16(GAMEPLAY_player_item_type) == 1) {
         int sn = 0, sc = 0;
         for (uint32_t i = 0; i < 27; i++) {
-            sn += (int16_t)MR16(ctx->A[5] + 0x2AD0u + 2u * i);
-            sc += (int16_t)MR16(ctx->A[5] + 0x2B3Cu + 2u * i);
+            sn += (int16_t)MR16(GAMEPLAY_long_jump_dx + 2u * i);
+            sc += (int16_t)MR16(GAMEPLAY_long_jump_dx_shoes + 2u * i);
         }
         if (sn > 0 && sc > sn) {
             cap = cap * sc / sn;
@@ -165,8 +169,8 @@ static int tile_solid(M68KCtx *ctx, int x, int y) {
     if (x < 0 || y < 0) {
         return 1;
     }
-    uint32_t a0 = 0x5A8C7Eu + (uint32_t)((x >> 4) << 1) +
-                  (uint32_t)(int16_t)MR16(0x5A211Au + (uint32_t)((y >> 4) << 1));
+    uint32_t a0 = RAM_terrain_map + (uint32_t)((x >> 4) << 1) +
+                  (uint32_t)(int16_t)MR16(RAM_terrain_rows + (uint32_t)((y >> 4) << 1));
     return MR16(a0) != 0;
 }
 
@@ -176,9 +180,10 @@ static int tile_nojump(M68KCtx *ctx, int x, int y) {
     if (x < 0 || y < 0) {
         return 1;
     }
-    int16_t code = (int16_t)MR16(0x5A8C7Eu + (uint32_t)((x >> 4) << 1) +
-                                 (uint32_t)(int16_t)MR16(0x5A211Au + (uint32_t)((y >> 4) << 1)));
-    uint32_t rec = MR32(ctx->A[5] + 0x46CCu + (uint32_t)(int32_t)code);
+    int16_t code =
+        (int16_t)MR16(RAM_terrain_map + (uint32_t)((x >> 4) << 1) +
+                      (uint32_t)(int16_t)MR16(RAM_terrain_rows + (uint32_t)((y >> 4) << 1)));
+    uint32_t rec = MR32(GAMEPLAY_tile_attributes + (uint32_t)(int32_t)code);
     return (MR8(rec + 4u) >> 4) & 1;
 }
 
@@ -192,9 +197,10 @@ static void takeoff_grunt(M68KCtx *ctx) {
         sd[i] = ctx->D[i];
         sa[i] = ctx->A[i];
     }
-    ctx->A[3] = (MR16(ctx->A[5] + 0x1098u) == 1) ? ctx->A[5] + 0x6DD4u : MR32(ctx->A[5] - 0x273Cu);
+    ctx->A[3] =
+        (MR16(GAMEPLAY_player_item_type) == 1) ? GAMEPLAY_sound_shoes : MR32(GAMEPLAY_sound_grunt);
     ctx->D[6] = 0;
-    rt_call(ctx, ctx->image, 0x0058656Eu);
+    rt_call(ctx, ctx->image, GAMEPLAY_sound_start);
     for (int i = 0; i < 8; i++) {
         ctx->D[i] = sd[i];
         ctx->A[i] = sa[i];
@@ -372,8 +378,9 @@ static void flight_rise(M68KCtx *ctx) {
 
     /* Carried-MM trail record, as the arc does ($579D88..A2, table $5d02). */
     if (ctx->D[4] & (1u << 14)) {
-        uint32_t slot = 0x5A4526u + (uint32_t)((MR16(ctx->A[5] + 0xFA2u) & 0xFu) << 6);
-        MW16(slot, (uint16_t)(y - (int16_t)MR16(ctx->A[5] + 0x5D02u + (uint32_t)s_d5)));
+        uint32_t slot =
+            RAM_merry_man_trail + (uint32_t)((MR16(GAMEPLAY_frame_counter) & 0xFu) << 6);
+        MW16(slot, (uint16_t)(y - (int16_t)MR16(GAMEPLAY_carried_man_offsets + (uint32_t)s_d5)));
     }
 
     int dx = phys_dx(ctx, x, y);
@@ -384,11 +391,11 @@ static void flight_rise(M68KCtx *ctx) {
     if (s_vy >= 0) {
         /* Apex: hand off to the fall state exactly like the arc's own tail
          * ($579DD2 + the $579DB6 bookkeeping). */
-        MW32(ctx->A[0], ST_FALL);
-        MW16(ctx->A[5] + 0xF6Eu, 0xE);
+        MW32(ctx->A[0], GAMEPLAY_player_state_fall);
+        MW16(GAMEPLAY_player_fall_time, 0xE);
         ctx->D[4] |= 1u << 6;
     } else {
-        MW32(ctx->A[0], ST_HOP);
+        MW32(ctx->A[0], GAMEPLAY_player_state_hop);
     }
 }
 
@@ -404,13 +411,13 @@ static void flight_fall(M68KCtx *ctx) {
 
     /* $f6e fall-time meter, +2/frame — the landing state's fall-damage input.
      * Past ramp index 6 vanilla clears the anim cell ($579F50). */
-    uint16_t f6e = MR16(ctx->A[5] + 0xF6Eu);
+    uint16_t f6e = MR16(GAMEPLAY_player_fall_time);
     if (s_roll && s_fly) {
         flight_anim(ctx); /* roll through the descent */
     } else if ((uint16_t)(f6e + 2) >= 6) {
         ctx->D[3] = (ctx->D[3] & 0xFFFF0000u); /* vanilla fall anim clear */
     }
-    MW16(ctx->A[5] + 0xF6Eu, (uint16_t)(f6e + 2));
+    MW16(GAMEPLAY_player_fall_time, (uint16_t)(f6e + 2));
 
     /* Vertical: vy integration replaces the $3b2e ramp. */
     s_vy += t_gravity();
@@ -427,13 +434,14 @@ static void flight_fall(M68KCtx *ctx) {
      * with d1 saved/restored exactly as vanilla does. */
     if (ctx->D[4] & (1u << 3)) {
         uint32_t d1 = ctx->D[1];
-        rt_call(ctx, ctx->image, 0x00579A00u);
+        rt_call(ctx, ctx->image, GAMEPLAY_player_state_roll);
         ctx->D[1] = (ctx->D[1] & 0xFFFF0000u) | (uint16_t)d1;
     }
 
     /* Carried-MM trail record ($579F66..80). */
     if (ctx->D[4] & (1u << 14)) {
-        uint32_t slot = 0x5A4526u + (uint32_t)((MR16(ctx->A[5] + 0xFA2u) & 0xFu) << 6);
+        uint32_t slot =
+            RAM_merry_man_trail + (uint32_t)((MR16(GAMEPLAY_frame_counter) & 0xFu) << 6);
         MW16(slot, (uint16_t)(y - 6));
     }
 
@@ -454,14 +462,14 @@ static void flight_fall(M68KCtx *ctx) {
  * Held UP re-hops after landing, exactly as vanilla re-commits. */
 void native_pf_hop(M68KCtx *ctx) {
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override", "[pf] hop  prev=%08X fly=%d vy=%d\n",
-                         MR32(ctx->A[5] + 0xF78u), s_fly, s_vy);
+                         MR32(GAMEPLAY_player_state_before), s_fly, s_vy);
     if (!pf_active(ctx)) {
         s_fly = s_track = 0;
-        rt_call(ctx, ctx->image, 0x00579D84u);
+        rt_call(ctx, ctx->image, GAMEPLAY_player_state_hop);
         return;
     }
 
-    uint32_t prev = MR32(ctx->A[5] + 0xF78u);
+    uint32_t prev = MR32(GAMEPLAY_player_state_before);
     if (prev == 0 || !is_air_state(prev)) {
         flight_start(ctx, 0);        /* grounded commit -> native takeoff */
         s_fire_jump = !jump_input(); /* neither Up nor Hop: the jump button did it */
@@ -479,7 +487,7 @@ void native_pf_hop(M68KCtx *ctx) {
 void native_pf_lj(M68KCtx *ctx) {
     if (!pf_active(ctx)) {
         s_fly = s_track = 0;
-        rt_call(ctx, ctx->image, 0x00579A62u);
+        rt_call(ctx, ctx->image, GAMEPLAY_player_state_long_jump);
         return;
     }
     flight_start(ctx, 0);
@@ -494,7 +502,7 @@ void native_pf_lj(M68KCtx *ctx) {
 void native_pf_diag(M68KCtx *ctx) {
     if (!pf_active(ctx)) {
         s_fly = s_track = 0;
-        rt_call(ctx, ctx->image, 0x00579E02u);
+        rt_call(ctx, ctx->image, GAMEPLAY_player_state_diagonal_hop);
         return;
     }
     flight_start(ctx, 0);
@@ -506,7 +514,7 @@ void native_pf_diag(M68KCtx *ctx) {
 void native_pf_fall(M68KCtx *ctx) {
     if (!pf_active(ctx)) {
         s_fly = s_track = 0;
-        rt_call(ctx, ctx->image, 0x00579F3Au);
+        rt_call(ctx, ctx->image, GAMEPLAY_player_state_fall);
         return;
     }
 
@@ -547,7 +555,7 @@ static void air_track(M68KCtx *ctx, uint32_t original_address) {
 
     int fresh = !s_track;
     int16_t x_in = (int16_t)(uint16_t)ctx->D[1];
-    uint32_t state_in = MR32(ctx->A[5] + 0xF70u);
+    uint32_t state_in = MR32(GAMEPLAY_player_state);
 
     rt_call(ctx, ctx->image, original_address);
 
@@ -586,7 +594,7 @@ static void air_track(M68KCtx *ctx, uint32_t original_address) {
 
     /* The arc's own hand-off to fall is kept; when it fires, mark the model
      * live so the fall entry preserves the tracked momentum. */
-    if (MR32(ctx->A[5] + 0xF70u) == ST_FALL) {
+    if (MR32(GAMEPLAY_player_state) == GAMEPLAY_player_state_fall) {
         s_fly = 1;
         s_track = 0;
     }
@@ -597,11 +605,12 @@ static void air_track(M68KCtx *ctx, uint32_t original_address) {
  * height). Each is a move of its own that the player's state calls, and all end
  * in one shared body at $579D52. The hook belongs on the six: the shared body is
  * branched to, so it has no return of its own to run back to. */
-static const uint32_t k_cut_arcs[] = {0x579D00u, 0x579D0Eu, 0x579D1Cu,
-                                      0x579D2Au, 0x579D38u, 0x579D46u};
+static const uint32_t k_cut_arcs[] = {GAMEPLAY_player_state_cut_0, GAMEPLAY_player_state_cut_1,
+                                      GAMEPLAY_player_state_cut_2, GAMEPLAY_player_state_cut_3,
+                                      GAMEPLAY_player_state_cut_4, GAMEPLAY_player_state_cut_5};
 
 static void native_pf_cut_arc(M68KCtx *ctx) {
-    air_track(ctx, MR32(ctx->A[5] + 0xF70u));
+    air_track(ctx, MR32(GAMEPLAY_player_state));
 }
 
 void platformer_register_cut_arcs(void) {
@@ -610,7 +619,7 @@ void platformer_register_cut_arcs(void) {
     }
 }
 void native_pf_longjump(M68KCtx *ctx) {
-    air_track(ctx, 0x00579DDCu);
+    air_track(ctx, GAMEPLAY_player_state_bounce);
 }
 
 /* ── FALL DAMAGE scaling ("fall_damage": vanilla | light | none) ──────────────
@@ -633,7 +642,7 @@ static void fall_dmg_scale(M68KCtx *ctx, int mode, uint16_t energy_before) {
 void native_pf_landing_impact(M68KCtx *ctx) {
     int mode = pc_cheat_fall_damage();
     uint16_t before = MR16(0x1Cu);
-    rt_call(ctx, ctx->image, 0x00579F86u);
+    rt_call(ctx, ctx->image, GAMEPLAY_player_state_landing);
     if (mode) {
         fall_dmg_scale(ctx, mode, before);
     }
@@ -643,7 +652,7 @@ void native_pf_landing_impact(M68KCtx *ctx) {
 void native_pf_collision(M68KCtx *ctx) {
     int dmg_mode = pc_cheat_fall_damage();
     uint16_t energy_before = MR16(0x1Cu);
-    rt_call(ctx, ctx->image, 0x0057A934u);
+    rt_call(ctx, ctx->image, GAMEPLAY_player_terrain);
     if (dmg_mode) {
         fall_dmg_scale(ctx, dmg_mode, energy_before);
     }
@@ -653,13 +662,13 @@ void native_pf_collision(M68KCtx *ctx) {
     s_jump_prev = j;
 
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "override", "[pf] trig j=%d edge=%d st=%08X\n", j,
-                         edge, MR32(ctx->A[5] + 0xF70u));
+                         edge, MR32(GAMEPLAY_player_state));
 
     if (!pf_active(ctx)) {
         return;
     }
 
-    uint32_t st = MR32(ctx->A[5] + 0xF70u);
+    uint32_t st = MR32(GAMEPLAY_player_state);
     if (!is_air_state(st)) {
         s_fly = s_track = 0;
     } /* landed / left the air */
@@ -674,16 +683,16 @@ void native_pf_collision(M68KCtx *ctx) {
     if (st != 0) {
         return;
     }
-    if (MR16(ctx->A[5] + 0xF82u) == 0x14) {
+    if (MR16(GAMEPLAY_player_substate) == 0x14) {
         return; /* vanilla's own gate */
     }
-    int x = (int16_t)MR16(ctx->A[5] + 0x10A6u);
-    int y = (int16_t)MR16(ctx->A[5] + 0x10A8u);
+    int x = (int16_t)MR16(GAMEPLAY_player_x);
+    int y = (int16_t)MR16(GAMEPLAY_player_y);
     if (tile_nojump(ctx, x, y)) {
         return; /* no-jump tile (water etc.) */
     }
 
-    MW32(ctx->A[5] + 0xF70u, ST_HOP);
+    MW32(GAMEPLAY_player_state, GAMEPLAY_player_state_hop);
 }
 
 void platformer_state_parts(void) {

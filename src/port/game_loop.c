@@ -22,6 +22,11 @@
 #include <setjmp.h>
 #include <stdatomic.h>
 
+#include "gameplay_symbols.h"
+#include "main_symbols.h"
+#include "ram_symbols.h"
+#include "title_symbols.h"
+
 #ifdef HARNESS_BUILD
 #include "harness/puae_state.h"
 #endif
@@ -42,7 +47,7 @@ static void pc_state_reset_defaults(void) {
     memset(&g_state, 0, sizeof g_state);
     s_diwstrt = 0x2C81;
     s_diwstop = 0x2CC1;
-    g_gameplay_entry = 0x00003330u;
+    g_gameplay_entry = TITLE_title_start;
 }
 
 void pc_set_harness_mode(int on) {
@@ -145,10 +150,10 @@ void pc_complete_level(void) {
     if (!g_gameplay_active || !g_mem) {
         return;
     }
-    if (((g_mem[0x20] << 8) | g_mem[0x21]) == 60) {
-        g_mem[0x3C] = 0xFF;
+    if (((g_mem[RAM_level] << 8) | g_mem[RAM_level + 1]) == 60) {
+        g_mem[RAM_no_banner] = 0xFF;
     }
-    g_mem[0x0057FEBEu] |= 0x20;
+    g_mem[GAMEPLAY_player_flags] |= 0x20;
 }
 
 /* Debug: force GAME OVER. Death sets bit15 of the end-of-level flags word
@@ -158,7 +163,7 @@ void pc_debug_game_over(void) {
     if (!g_gameplay_active || !g_mem) {
         return;
     }
-    g_mem[0x0057FEBEu] |= 0x80;
+    g_mem[GAMEPLAY_player_flags] |= 0x80;
 }
 
 /* Native level-select. The gameplay dispatcher at $5779AA reads $20.w
@@ -209,7 +214,7 @@ int pc_get_start_level(void) {
         return g_pc_start_level;
     }
     if (g_mem) {
-        const int guest = ((int)g_mem[0x20] << 8) | g_mem[0x21];
+        const int guest = ((int)g_mem[RAM_level] << 8) | g_mem[RAM_level + 1];
         if (guest >= 1 && guest <= pc_num_levels_ui()) {
             return guest;
         }
@@ -239,8 +244,8 @@ int g_pc_restart_reinit = 0;
  * s_turn: 1 = the game thread runs, 0 = the main thread runs (game parked). */
 /* The update state the log has already reported, so a transition is logged once. */
 static PcUpdateState s_update_logged = PC_UPDATE_IDLE;
-static uint32_t s_game_entry = 0x003000u; /* address the game thread runs from */
-static int s_game_resume = 0;             /* 1 = continue at the wait it was parked in */
+static uint32_t s_game_entry = MAIN_intro_start; /* address the game thread runs from */
+static int s_game_resume = 0;                    /* 1 = continue at the wait it was parked in */
 static int s_game_stale = 0; /* the thread's place is not the guest's: start it again there */
 /* As the game thread parked: guest calls its native overrides still wait for,
  * and how many overrides it is inside. -1 = it has not parked yet. */
@@ -759,7 +764,7 @@ static void pc_cps_reset(void) {
     game_thread_stop();
     memset(&s_game_ctx, 0, sizeof s_game_ctx);
     rt_context_reset(&s_game_ctx, BENEFACTOR_IMAGE_MAIN);
-    s_game_entry = 0x003000u;
+    s_game_entry = MAIN_intro_start;
     s_game_resume = 0;
     game_thread_spawn();
 }
@@ -822,7 +827,7 @@ int pc_init_from_disk(const char **disks, int n_disks) {
         native_overlay_load();
         rt_activate_image(NULL, BENEFACTOR_IMAGE_TITLE);
         pc_register_wait_idioms(BENEFACTOR_IMAGE_MASK_TITLE, 0u, (uint32_t)RT_MEM_SIZE);
-        pc_cps_start_at(0x00003330u, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
+        pc_cps_start_at(TITLE_title_start, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
         benefactor_log_write(BENEFACTOR_LOG_INFO, "game",
                              "[pc] disk boot: skip_intro -> poster ($003330)\n");
         return 0;
@@ -859,7 +864,7 @@ void pc_request_credits_start(void) {
     overlay_load_credits();
     pc_register_wait_idioms(BENEFACTOR_IMAGE_MASK_CREDITS, 0u, (uint32_t)RT_MEM_SIZE);
     g_pc_screen = PC_SCR_CREDITS;
-    pc_cps_start_at(0x00003330u, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
+    pc_cps_start_at(TITLE_title_start, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
     benefactor_log_write(BENEFACTOR_LOG_INFO, "game",
                          "[pc] credits drive: flow restart at $003330 (credits bank)\n");
 }
@@ -869,7 +874,7 @@ void pc_request_cold_restart(void) {
     native_overlay_load();     /* reload title/intro overlay + block-copy */
     rt_activate_image(NULL, BENEFACTOR_IMAGE_TITLE);
     pc_register_wait_idioms(BENEFACTOR_IMAGE_MASK_TITLE, 0u, (uint32_t)RT_MEM_SIZE);
-    pc_cps_start_at(0x00003330u, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
+    pc_cps_start_at(TITLE_title_start, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
     benefactor_log_write(BENEFACTOR_LOG_INFO, "game",
                          "[pc] exit-to-menu: flow restart at $003330 (poster)\n");
 }
@@ -922,13 +927,14 @@ int pc_init_to_gameplay(const char **disks, int n_disks, int level) {
     if (level > 60) {
         level = 60;
     }
-    g_mem[0x20] = 0;
-    g_mem[0x21] = (uint8_t)level;
+    g_mem[RAM_level] = 0;
+    g_mem[RAM_level + 1] = (uint8_t)level;
 
     /* Enter the gameplay engine at $577000 directly. $577000 does its own
      * a5/a7/a6 init; the d5=$1000/d6=$FFFF loader-handoff values come from us. */
-    g_gameplay_entry = 0x00577000u;
-    pc_cps_start_at(0x00577000u, 0x0057EE12u, /*gameplay=*/1, /*d5=*/0x1000u, /*d6=*/0xFFFFu);
+    g_gameplay_entry = GAMEPLAY_game_start;
+    pc_cps_start_at(GAMEPLAY_game_start, 0x0057EE12u, /*gameplay=*/1, /*d5=*/0x1000u,
+                    /*d6=*/0xFFFFu);
 
     benefactor_log_write(BENEFACTOR_LOG_INFO, "game",
                          "[pc] direct-to-gameplay: entering $577000 at level %d\n", level);
@@ -1010,7 +1016,7 @@ int pc_step_threaded(void) {
     }
     if (g_pc_enter_title) { /* title overlay loaded off-flow: host owns the restart */
         g_pc_enter_title = 0;
-        pc_cps_start_at(0x00003330u, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
+        pc_cps_start_at(TITLE_title_start, 0x0000511Eu, /*gameplay=*/0, /*d5=*/0, /*d6=*/0);
         benefactor_log_write(BENEFACTOR_LOG_INFO, "game",
                              "[game] restarting game thread at the poster $003330\n");
         return 0;
@@ -1024,13 +1030,13 @@ int pc_step_threaded(void) {
          * (current level) across the reload. */
         if (g_pc_restart_reinit) {
             g_pc_restart_reinit = 0;
-            uint8_t lv = g_mem[0x21];
+            uint8_t lv = g_mem[RAM_level + 1];
             uint8_t extra = g_mem[0x38]; /* extra-levels (Disk.4) mode flag */
             native_overlay_load_d0();
             gameplay_handoff_prepare_low_memory();
             pc_preload_all_level_names();
-            g_mem[0x20] = 0x00;
-            g_mem[0x21] = lv;
+            g_mem[RAM_level] = 0x00;
+            g_mem[RAM_level + 1] = lv;
             g_mem[0x38] = extra;
         }
         pc_cps_start_at(g_gameplay_entry, 0x0057EE12u, /*gameplay=*/1,

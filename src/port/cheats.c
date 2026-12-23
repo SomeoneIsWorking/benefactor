@@ -9,9 +9,8 @@
 #include <string.h>
 #include <strings.h>
 
-#define LEVEL_KIND 0x1Fu        /* $1E.w low byte; 8 = the title's demo */
-#define LEVEL_FLAGS 0x57FEBEu   /* $10AC(a5): bit 5 of this byte = won, bit 7 = over */
-#define LEVEL_RUNNING 0x57FEA5u /* $1093(a5): bit 7 = the level's own loop has started */
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
 
 enum { ROW_SKIP = 0, ROW_INVINCIBLE, ROW_FALL_DAMAGE, ROW_UNLOCK_ALL, ROW_BACK, NUM_ROWS };
 
@@ -36,8 +35,8 @@ int pc_cheat_invincible(void) {
 }
 
 int pc_level_skip_ready(void) {
-    return g_gameplay_active && g_mem && g_mem[LEVEL_KIND] != 8 &&
-           (g_mem[LEVEL_RUNNING] & 0x80) != 0 && (g_mem[LEVEL_FLAGS] & 0xA0) == 0;
+    return g_gameplay_active && g_mem && g_mem[RAM_game_mode + 1] != 8 &&
+           (g_mem[GAMEPLAY_level_flags] & 0x80) != 0 && (g_mem[GAMEPLAY_player_flags] & 0xA0) == 0;
 }
 
 void pc_level_skip(void) {

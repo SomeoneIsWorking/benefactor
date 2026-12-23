@@ -19,10 +19,12 @@
  */
 #include "port/port_internal.h"
 
+#include "main_symbols.h"
+
 void native_post_blit_handler(M68KCtx *ctx) {
     ctx->A[1] = ctx->D[0];
-    ctx->A[2] = r32(ctx->A[5] - 0x101Eu);
-    ctx->A[4] = ctx->A[5] - 0x1020u;
+    ctx->A[2] = r32(MAIN_crawl_line);
+    ctx->A[4] = MAIN_crawl_step;
     ctx->A[1] += 0xFA0u;
 
     uint16_t prev = r16(ctx->A[4]);
@@ -33,18 +35,18 @@ void native_post_blit_handler(M68KCtx *ctx) {
          * instantly on PC so the blitter-wait inside $0052F0 returns at once —
          * no stall occurs.  PUAE harness also runs the blit instantly (v=19
          * compositing in the same retro_run), so deferral is incorrect. */
-        rt_call(ctx, ctx->image, 0x0052F0u);
+        rt_call(ctx, ctx->image, MAIN_crawl_draw_row);
         return;
     }
 
     w16(ctx->A[4], 0xFFFFu);
     ctx->A[2] += 0x14u;
     if (r8(ctx->A[2]) == 0) {
-        ctx->A[2] = 0x442Eu;
-        w8(ctx->A[5] - 0x1CB4u, 0xFFu);
+        ctx->A[2] = MAIN_crawl_text;
+        w8(MAIN_crawl_wrapped, 0xFFu);
     }
 
-    w32(ctx->A[5] - 0x101Eu, ctx->A[2]);
+    w32(MAIN_crawl_line, ctx->A[2]);
     hw_write32(ctx->A[6] + 0x52u, ctx->A[1]);
     hw_write32(ctx->A[6] + 0x3Eu, 0x01000000u);
     hw_write16(ctx->A[6] + 0x64u, 0);

@@ -58,6 +58,8 @@
 #include <string.h>
 #include <strings.h> /* strcasecmp */
 
+#include "gameplay_symbols.h"
+
 extern void hw_widescreen_refresh(void);
 extern int hw_pad_count(void);
 
@@ -855,7 +857,7 @@ extern void pc_request_cold_restart(void);
  * pc_step_threaded — so this is safe to call from inside the game thread too
  * (e.g. the native game-over transition). Exposed for src/port/overrides/gameplay.c. */
 void pc_request_level_restart(void) {
-    g_gameplay_entry = 0x577000u;
+    g_gameplay_entry = GAMEPLAY_game_start;
     g_enter_gameplay = 1;
     g_pc_restart_reinit = 1; /* re-decrunch overlay + re-pin card sentinels on restart */
     /* We're restarting into gameplay; set the screen so dispatch routes to the

@@ -21,17 +21,19 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools.control_port import unshared_port
+from tools.game_symbols import address
 from tools.menu_soak import Game, GameDied, StepMissed, choose_menu_row, start
 from tools.paths import ROOT
 
-ENERGY = 0x1C
-PLAYER = 0x57EE12
-PLAYER_X, PLAYER_Y = PLAYER + 0x10A6, PLAYER + 0x10A8
-OVER = PLAYER + 0x10AC
-LEVEL_PHASE = PLAYER + 0x1093
+ENERGY = address("ram", "energy")
+PLAYER_X = address("gameplay", "player_x")
+PLAYER_Y = address("gameplay", "player_y")
+OVER = address("gameplay", "player_flags")
+LEVEL_PHASE = address("gameplay", "level_flags")
 """Bit 7: the level's own loop has started; bit 5: a card or banner has the screen."""
 
-TILE_MAP, MAP_ROWS = 0x5A5D9E, 0x5A211C
+TILE_MAP = address("ram", "special_map")
+MAP_ROWS = address("ram", "terrain_rows") + 2
 TRAP = 0x16
 """The tile of the hidden traps in levels 57 and 58."""
 
@@ -111,7 +113,7 @@ def ending(game: Game) -> None:
     choose_menu_row(game, "SKIP LEVEL")
     game.until("the ending", lambda state: state["credits_active"], 1500)
     game.get("/key?name=tab&down=1")
-    game.play_until(
+    game.until(
         "the title after the ending", lambda state: not state["credits_active"], ENDING_FRAMES
     )
     game.settle(200)

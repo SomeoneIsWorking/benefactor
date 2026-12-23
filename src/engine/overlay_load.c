@@ -8,17 +8,25 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "credits_symbols.h"
+#include "gameplay_symbols.h"
+#include "loader_symbols.h"
+#include "main_symbols.h"
+#include "ram_symbols.h"
+#include "title_symbols.h"
+
 extern uint8_t *g_mem;
 
 /* main / intro bank: the boot loader's Load(Disk.1 @$1880, $2442E -> $3000) +
  * ATN! decrunch. Mirrors the step in pc_common_bringup. */
 void overlay_load_main(void) {
-    int got = disk_boot_load(1, 0x1880u, 0x3000u, 0x2442Eu);
-    uint32_t m = ((uint32_t)g_mem[0x3000] << 24) | ((uint32_t)g_mem[0x3001] << 16) |
-                 ((uint32_t)g_mem[0x3002] << 8) | g_mem[0x3003];
+    int got = disk_boot_load(1, 0x1880u, MAIN_intro_start, 0x2442Eu);
+    uint32_t m = ((uint32_t)g_mem[MAIN_intro_start] << 24) |
+                 ((uint32_t)g_mem[MAIN_intro_start + 1] << 16) |
+                 ((uint32_t)g_mem[MAIN_intro_start + 2] << 8) | g_mem[MAIN_intro_start + 3];
     benefactor_log_write(BENEFACTOR_LOG_DEBUG, "overlay",
                          "main image load got=%d magic@3000=$%08X (ATN!=$41544E21)", got, m);
-    atn_decrunch(0x3000u);
+    atn_decrunch(MAIN_intro_start);
 }
 
 /* The $6D714 block copy ($6D734 -> $150, $2A08 bytes) relocates the loader
@@ -34,21 +42,21 @@ void overlay_load_main(void) {
  * self-sufficient instead of contracting "overlay_load_main() must precede". */
 static void loader_block_copy(void) {
     overlay_load_main();
-    memcpy(g_mem + 0x150u, g_mem + 0x6D734u, 0x2A08u);
+    memcpy(g_mem + LOADER_overlay_load, g_mem + MAIN_overlay_loader_body, 0x2A08u);
 }
 
 /* gp / title bank: loader block copy, then two title chunks:
  * E1 raw -> $50000, E2 ATN! -> $3330 (decrunch). */
 void overlay_load_title(void) {
     loader_block_copy();
-    disk_boot_load(1, 0x0F3780u, 0x00050000u, 0x1880u);  /* E1: raw */
-    disk_boot_load(1, 0x026270u, 0x00003330u, 0x2E2E4u); /* E2: ATN! crunched */
-    atn_decrunch(0x00003330u);
+    disk_boot_load(1, 0x0F3780u, 0x00050000u, 0x1880u);        /* E1: raw */
+    disk_boot_load(1, 0x026270u, TITLE_title_start, 0x2E2E4u); /* E2: ATN! crunched */
+    atn_decrunch(TITLE_title_start);
     /* Dest-pointer stack the original loader builds at $100/$104 (big-endian). */
-    g_mem[0x100] = 0x00;
-    g_mem[0x101] = 0x05;
-    g_mem[0x102] = 0x00;
-    g_mem[0x103] = 0x00;
+    g_mem[RAM_loaded_chunks] = 0x00;
+    g_mem[RAM_loaded_chunks + 1] = 0x05;
+    g_mem[RAM_loaded_chunks + 2] = 0x00;
+    g_mem[RAM_loaded_chunks + 3] = 0x00;
     g_mem[0x104] = 0x00;
     g_mem[0x105] = 0x00;
     g_mem[0x106] = 0x33;
@@ -65,17 +73,17 @@ void overlay_load_gameplay(void) {
     } ch[3] = {
         {0x0548A0u, 0x06E000u, 0x001D1Au},
         {0x0565BAu, 0x003330u, 0x012404u},
-        {0x0689BEu, 0x577000u, 0x012A1Cu},
+        {0x0689BEu, GAMEPLAY_game_start, 0x012A1Cu},
     };
     loader_block_copy();
     for (int i = 0; i < 3; i++) {
         disk_boot_load(1, ch[i].off, ch[i].dst, ch[i].len);
         atn_decrunch(ch[i].dst);
     }
-    g_mem[0x100] = 0x00;
-    g_mem[0x101] = 0x06;
-    g_mem[0x102] = 0xE0;
-    g_mem[0x103] = 0x00;
+    g_mem[RAM_loaded_chunks] = 0x00;
+    g_mem[RAM_loaded_chunks + 1] = 0x06;
+    g_mem[RAM_loaded_chunks + 2] = 0xE0;
+    g_mem[RAM_loaded_chunks + 3] = 0x00;
     g_mem[0x104] = 0x00;
     g_mem[0x105] = 0x00;
     g_mem[0x106] = 0x33;
@@ -100,7 +108,7 @@ void overlay_load_gameplay(void) {
      * writing into a4=$577000. pass1 base=$577000, pass2 base=$3330; each = 2
      * blocks of [count, base-adjust, offsets...]; *(a4+off) += running base. */
     {
-        uint32_t a0 = 0x06E000u, a4 = 0x577000u;
+        uint32_t a0 = 0x06E000u, a4 = GAMEPLAY_game_start;
         uint32_t base[2] = {a4, 0x00003330u};
         for (int pass = 0; pass < 2; pass++) {
             uint32_t d1 = base[pass];
@@ -124,10 +132,10 @@ void overlay_load_gameplay(void) {
 /* credits / end-game bank ($150 d0=3): one Disk.3 chunk -> $3330 (ATN!), then
  * jmp via mem[$100] = $3330. Self-contained (no $6D734 block copy). */
 void overlay_load_credits(void) {
-    disk_boot_load(3, 0x000C7100u, 0x00003330u, 0x0001888Cu);
-    atn_decrunch(0x00003330u);
-    g_mem[0x100] = 0x00;
-    g_mem[0x101] = 0x00;
-    g_mem[0x102] = 0x33;
-    g_mem[0x103] = 0x30;
+    disk_boot_load(3, 0x000C7100u, CREDITS_credits_start, 0x0001888Cu);
+    atn_decrunch(CREDITS_credits_start);
+    g_mem[RAM_loaded_chunks] = 0x00;
+    g_mem[RAM_loaded_chunks + 1] = 0x00;
+    g_mem[RAM_loaded_chunks + 2] = 0x33;
+    g_mem[RAM_loaded_chunks + 3] = 0x30;
 }

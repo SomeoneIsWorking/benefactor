@@ -30,6 +30,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gameplay_symbols.h"
+#include "ram_symbols.h"
+
 /* Bitplane/copper source for the renderer. The Amiga blitter is timed (writes
  * become visible ~1 frame after the blit is kicked); the PC blitter is
  * synchronous, so disk-boot would display each frame's freshly-blitted scroll
@@ -556,7 +559,6 @@ void native_render_frame(void) {
  *   palette  = per-scanline copper (already in s_scan[y].palette from walk_copper)
  * Tilemap (~$552A0) and tile gfx (~$5D9xxx, >512KB) are read straight from g_mem
  * (they don't change within a level), NOT via the 512KB chip_r16 window. */
-#define WS_TILEMAP 0x000552A0u
 #define WS_LAYER_MIN 2560 /* object-layer floor width (px); grows per level */
 int g_ws_view_left = 0,
     g_ws_view_w = 0; /* last wide-render view mapping (worldX = view_left + x) */
@@ -813,7 +815,6 @@ static void scene_load_palrows(void) {
     }
 }
 
-#define WS_GFXTAB 0x005A539Eu
 #define WS_GAMEPLAY_COP1LC 0x003484u
 
 /* Pixel decoder reads delayed chip snapshot for parity, but presentation
@@ -929,12 +930,12 @@ static void native_wstiles_compose(int pf_top, int pf_bot, int rowstride, int mi
             if (wx < 0 || wx + 16 > s_layer_w) {
                 continue;
             }
-            uint32_t mo = WS_TILEMAP + (uint32_t)r * (uint32_t)rowstride + (uint32_t)col * 2u;
+            uint32_t mo = RAM_tile_map + (uint32_t)r * (uint32_t)rowstride + (uint32_t)col * 2u;
             if (mo + 1u >= RT_MEM_SIZE) {
                 continue;
             }
             uint16_t w = gmem_r16(M, mo);
-            uint32_t gfx = gmem_r32(M, WS_GFXTAB + (uint32_t)(w & 0xFFFEu));
+            uint32_t gfx = gmem_r32(M, RAM_tile_images + (uint32_t)(w & 0xFFFEu));
             if (gfx < 0x1000u || gfx + 160u > RT_MEM_SIZE) {
                 continue; /* void: no tile here */
             }
@@ -1223,7 +1224,6 @@ static void native_wschar_compose(int pf_top, int pf_bot) {
 /* The static-object queue base (executor $57D6C4 plays it; built by $57B0B4). Fixed
  * literal in the gameplay bank ($57D5C6 / $57B0CC: lea $5a39ec,a0/a2). 24-byte
  * descriptors, terminated by a zero BLTSIZE word. */
-#define WS_STATIC_QUEUE 0x5A39ECu
 #define WS_STATIC_DESC 24
 
 /* native_wsstatic_compose: per-frame inspector counts (REPL `wsstatic`). */
@@ -1317,11 +1317,7 @@ static void ws_draw_static(const uint8_t *M, int pf_top, int pf_bot, int wx0, in
  * note described the superseded record-walking resolver and is RETIRED. (Untested: a Marry Man
  * in a pose whose sub-handler never reaches the build — it would be absent both on-screen and
  * off, matching vanilla.) Remaining sprite gap is the separate GET READY setup queue, not this. */
-#define WS_REC_BASE 0x5A4562u
 #define WS_REC_STRIDE 64
-#define WS_MM_HANDLER 0x57C13Au
-#define WS_GFX_TABLE 0x4A72u  /* a5-relative: $583884 */
-#define WS_ANIM_TABLE 0x5D5Au /* a5-relative: $584B6C ($57C13A anim) */
 #define WS_GFX_DATA_ADD 0xEEFAu
 #define WS_GFX_MASK_ADD 0x12E7Eu
 #define WS_GFX_BLIND_ADD 0x4C38u /* blind/gray = red gfx + $4C38 (RE: $57B856 vs $57B4F6) */
@@ -1335,8 +1331,6 @@ extern int native_wsbuild_cloud(int i, int *x, int *y, int *idx);
  * phase table $57B61C (word, byte-indexed by rec+$A) → gfx triple at $57B700
  * {stride-unit w0, BLTSIZE, yoff}; data = 5*w0 + $1876A, mask = w0 + $19A3E,
  * BMOD=-2; x = recX-12, y = recY + yoff (no $D7 clamp on this leg). */
-#define WS_CLOUD_PHASE_TBL 0x57B61Cu
-#define WS_CLOUD_GFX_TBL 0x57B700u /* = a5 - $3712 */
 #define WS_CLOUD_DATA_ADD 0x1876Au
 #define WS_CLOUD_MASK_ADD 0x19A3Eu
 
@@ -1351,7 +1345,6 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
     (void)cam16;
     s_wsstatic_dbg_bp0 = (s_nanchors >= 1) ? s_anchors[0].ptr[0] : 0u;
     s_wsstatic_dbg_first = 0;
-    uint32_t a5 = 0x57EE12u, gtab = a5 + WS_GFX_TABLE;
 
     /* Resolve each captured Marry Man EXACTLY as the engine does (RE'd in
      * src/port/overrides/gameplay.c wsbuild_capture): the build indexes $4a72(a5) at
@@ -1371,7 +1364,7 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
         if (frame2 < 0) {
             continue;
         }
-        uint32_t e = gtab + (uint32_t)frame2 * 8u;
+        uint32_t e = GAMEPLAY_merry_man_images + (uint32_t)frame2 * 8u;
         if (e + 8u > RT_MEM_SIZE) {
             continue;
         }
@@ -1401,8 +1394,8 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
          * engine's queue order. All inputs resolved the engine's way. */
         int cx, cy, cidx;
         if (native_wsbuild_cloud(i, &cx, &cy, &cidx)) {
-            uint32_t d7 = gmem_r16(M, WS_CLOUD_PHASE_TBL + (uint32_t)cidx);
-            uint32_t t = WS_CLOUD_GFX_TBL + d7;
+            uint32_t d7 = gmem_r16(M, GAMEPLAY_merry_man_dust_phases + (uint32_t)cidx);
+            uint32_t t = GAMEPLAY_merry_man_dust_images + d7;
             uint16_t w0 = gmem_r16(M, t);
             uint16_t cbsz = gmem_r16(M, t + 2u);
             int16_t cyoff = (int16_t)gmem_r16(M, t + 4u);
@@ -1430,7 +1423,6 @@ static void native_wsstatic_compose(int pf_top, int pf_bot, int cam16) {
  * horizontally centered in the (possibly wide) output; everything else hangs off it. */
 #define WS_PAGE_RS 46          /* playfield page row stride (bytes)     */
 #define WS_TEL_PSTRIDE 0x0A80u /* teleport-anim plane stride            */
-#define WS_FONT_BASE 0x5A0E00u /* banner font (column-major, 8px)       */
 #define WS_FONT_RS 0x56u       /* font glyph row stride                 */
 
 /* The banner is screen-fixed UI, drawn directly into `out` ON TOP of everything (after
@@ -1589,7 +1581,7 @@ static void native_wsbanner_compose(int ow, int cam, int pf_top) {
                     if (ch < 0x20) {
                         continue;
                     }
-                    uint32_t glyph = WS_FONT_BASE + (uint32_t)(ch - 0x20);
+                    uint32_t glyph = GAMEPLAY_banner_font + (uint32_t)(ch - 0x20);
                     for (int r = 0; r < 16; r++) {
                         uint32_t ga = glyph + (uint32_t)r * WS_FONT_RS;
                         if (ga >= RT_MEM_SIZE) {

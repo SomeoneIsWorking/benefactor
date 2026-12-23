@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "gameplay_symbols.h"
+
 /* OCS audio register offsets (local, relative to DFF000) */
 #define _AUD0LCH 0x0A0
 #define _AUD0LCL 0x0A2
@@ -126,7 +128,8 @@ static void hw_audio_mix(short *buf, int nsamples) {
          * right) and replaces the streamer-fed channel for that channel. */
         if (ch < 2) {
             SfxVoice *v = &s_sfx[ch];
-            uint8_t flg = (ch == 0) ? g_mem[0x57fe4e] : g_mem[0x57fe4f];
+            uint8_t flg =
+                (ch == 0) ? g_mem[GAMEPLAY_sound_pending_0] : g_mem[GAMEPLAY_sound_pending_1];
             if (v->active && !flg) {
                 v->active = 0; /* engine ended the sound */
             }
