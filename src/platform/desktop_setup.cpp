@@ -135,7 +135,8 @@ extern "C" int desktop_setup_disks(const char **disks, int capacity, int may_ask
     }
     const auto directory = user_data_directory();
     if (!directory) {
-        return cannot_start("The folder for its settings and disks could not be made.", may_ask != 0);
+        return cannot_start("The folder for its settings and disks could not be made.",
+                            may_ask != 0);
     }
 
     const auto &store_root = *directory;
