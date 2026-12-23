@@ -1,4 +1,6 @@
-# Linux, Windows and the browser copy are built by tools.release on the maintainer's computer.
+# Linux, Windows, macOS and the browser copy are built on the maintainer's own computers
+# (tools/release_build.py). A tag builds Android here; macOS is built here only when
+# `tools.release check --macos-from github` asks for it, because the Mac cannot be had.
 # The revisions of the shared code named here are the ones that every build uses.
 name: Release artifacts
 
@@ -9,6 +11,10 @@ on:
     inputs:
       verify_release_signing:
         description: Verify the published Android signer without creating a GitHub Release
+        type: boolean
+        default: false
+      macos:
+        description: Build the macOS app alone, and add it to the draft when run on a tag
         type: boolean
         default: false
 
@@ -24,6 +30,7 @@ env:
 jobs:
   macos:
     name: macOS app
+    if: inputs.macos
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -74,7 +81,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 237c8439b756d664dcd2e587ea4ea8247aad352d
+          ref: ff0dff1c8a5920cf9ae5394b9ba8f21d51a2a258
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi
@@ -103,6 +110,7 @@ jobs:
 
   android:
     name: Android arm64-v8a APK
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -167,7 +175,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 237c8439b756d664dcd2e587ea4ea8247aad352d
+          ref: ff0dff1c8a5920cf9ae5394b9ba8f21d51a2a258
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned shared setup screen
@@ -211,7 +219,9 @@ jobs:
 
   publish:
     name: Add the packages to the draft release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v')
+      && (github.event_name == 'push' || inputs.macos) }}
     needs: [macos, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -231,13 +241,11 @@ jobs:
           pattern: Benefactor-*
           merge-multiple: true
           path: build/release/downloaded
-      # tools.release check signs these two only when GitHub says they were built here, from the tag.
+      # tools.release check signs them only when GitHub says they were built here, from the tag.
       - name: Attest that this run built the packages
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            build/release/downloaded/Benefactor-macos-arm64.zip
-            build/release/downloaded/Benefactor-arm64-v8a-release.apk
+          subject-path: build/release/downloaded/Benefactor-*
       - name: Set up locked Python tooling
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:

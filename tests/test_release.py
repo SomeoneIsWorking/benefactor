@@ -30,7 +30,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual("v0.6.5", command[3])
 
     def test_each_package_is_vouched_for_in_its_own_way(self) -> None:
-        command = sign_command("0.9.0", "a" * 40, Path("packages"))
+        command = sign_command(
+            "0.9.0", "a" * 40, Path("packages"), release.BUILT_HERE | release.MACOS, release.ANDROID
+        )
         self.assertEqual("a" * 40, command[command.index("--commit") + 1])
         self.assertIn(".github/workflows/release.yml", command)
         here = [command[at + 1] for at, word in enumerate(command) if word == "--built-here"]
@@ -38,22 +40,17 @@ class ReleaseTests(unittest.TestCase):
             [
                 "linux-x86_64=Benefactor-x86_64.AppImage",
                 "windows-x86_64=Benefactor-windows-x86_64.zip",
+                "macos-arm64=Benefactor-macos-arm64.zip",
             ],
             here,
         )
         attested = [word for word in command if "=" in word and word not in here]
-        self.assertEqual(
-            [
-                "macos-arm64=Benefactor-macos-arm64.zip",
-                "android-arm64=Benefactor-arm64-v8a-release.apk",
-            ],
-            attested,
-        )
+        self.assertEqual(["android-arm64=Benefactor-arm64-v8a-release.apk"], attested)
 
     def test_the_sums_name_every_package(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
-            packages = (*release.BUILT_HERE.values(), *release.BUILT_BY_GITHUB.values())
+            packages = (release.BUILT_HERE | release.MACOS | release.ANDROID).values()
             for package in packages:
                 (folder / package).write_bytes(package.encode())
             write_sums(folder)

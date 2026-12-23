@@ -1,16 +1,18 @@
 """Make a release: hold it to the checks, tag it, check its packages, put it on the web.
 
     python -m tools.release cut 0.6.7 --notes-file NOTES.md   # checks, commit, draft, tag
-    python -m tools.release check 0.6.7   # waits for the packages, tries them, publishes
+    python -m tools.release check 0.6.7   # waits for the other packages, signs, publishes
     python -m tools.release web 0.6.7     # browser copy and links in the sibling pages repository
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
 It builds the AppImage, the Windows package and the browser copy, here or on the computer
 --builder names, and plays the two packages here before anything is tagged; those same files
 are the ones released.
-The release is a draft, made here with its notes before the tag is pushed. The workflow
-adds the macOS and Android packages; `check` adds the others, signs all four for the updater
-and publishes the release. It is made and published from here because GitHub mails every
+The release is a draft, made here with its notes before the tag is pushed. The workflow adds
+the Android package. A Mac builds its own from the tag and sends it to build/release-packages
+(release_build.py --macos-key); `--macos-from github` has the workflow do it when there is no
+Mac. `check` adds what was built here, signs all four for the updater and publishes the
+release. It is made and published from here because GitHub mails every
 watcher about a release its workflow account makes, and because the signing key is on no
 other computer.
 The Windows package runs under Wine; nothing here runs on Windows itself, and nothing runs
@@ -56,10 +58,8 @@ WORKFLOW = "release.yml"
 PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
 BUILT_HERE = {"linux-x86_64": APPIMAGE, "windows-x86_64": WINDOWS_PACKAGE}
-BUILT_BY_GITHUB = {
-    "macos-arm64": "Benefactor-macos-arm64.zip",
-    "android-arm64": "Benefactor-arm64-v8a-release.apk",
-}
+MACOS = {"macos-arm64": publish_release.MACOS_PACKAGE}
+ANDROID = {"android-arm64": publish_release.ANDROID_PACKAGE}
 SIGNED_LIST = ("self-update.json", "self-update.json.minisig")
 """What the updater trusts: the packages' sums, signed with a key that is only on this computer."""
 
@@ -216,25 +216,25 @@ def take_back(commit: str) -> None:
     run(PREFIX, ["git", "reset", "--quiet", "--keep", f"{commit}~1"])
 
 
-def finished_run(version: str) -> int:
-    """The tag's workflow run, once it has ended well."""
+def finished_run(version: str, event: str) -> None:
+    """Wait until the tag's newest workflow run of this kind has ended well."""
     while True:
         listed = json.loads(
             output(
                 *("gh", "run", "list", "--repo", REPOSITORY, "--workflow", WORKFLOW),
-                *("--branch", f"v{version}", "--limit", "1"),
+                *("--branch", f"v{version}", "--event", event, "--limit", "1"),
                 *("--json", "databaseId,status,conclusion"),
             )
         )
         if listed and listed[0]["status"] == "completed":
             if listed[0]["conclusion"] != "success":
                 refuse(PREFIX, f"run {listed[0]['databaseId']} ended: {listed[0]['conclusion']}")
-            return listed[0]["databaseId"]
+            return
         time.sleep(20)
 
 
 def write_sums(folder: Path) -> None:
-    names = sorted((*BUILT_HERE.values(), *BUILT_BY_GITHUB.values()))
+    names = sorted((BUILT_HERE | MACOS | ANDROID).values())
     lines = [f"{digest((folder / name).read_bytes())}  {name}\n" for name in names]
     (folder / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
 
@@ -267,27 +267,47 @@ def check_launcher(program: Path, profile: dict, folder: Path) -> None:
     refuse(PREFIX, f"the game did not read {settings}; see {log}")
 
 
-def check(version: str) -> None:
+def macos_by_github(version: str) -> None:
+    """Have the workflow build the macOS package from the tag, and wait for it."""
+    asked = ["gh", "workflow", "run", WORKFLOW, "--repo", REPOSITORY, "--ref", f"v{version}"]
+    run(PREFIX, [*asked, "--field", "macos=true"])
+    time.sleep(20)  # until GitHub lists the new run
+    finished_run(version, "workflow_dispatch")
+
+
+def check(version: str, macos_from: str) -> None:
     if is_draft_release(f"v{version}") is not True:
         refuse(PREFIX, f"GitHub has no draft of v{version} to finish")
-    finished_run(version)
+    here, hosted = BUILT_HERE | MACOS, ANDROID
+    if macos_from == "github":
+        here, hosted = BUILT_HERE, ANDROID | MACOS
+        macos_by_github(version)
+    elif not (built_packages(version) / publish_release.MACOS_PACKAGE).is_file():
+        refuse(PREFIX, "the Mac has not sent its package; or use --macos-from github")
+    finished_run(version, "push")
     # Only the newest release's packages are kept here; GitHub has the others.
     replace_directory(ROOT / "build/release-check")
     folder = ROOT / "build/release-check" / version
     packages = folder / "packages"
     packages.mkdir(parents=True)
     download = ["gh", "release", "download", f"v{version}", "--repo", REPOSITORY]
-    for name in BUILT_BY_GITHUB.values():
+    for name in hosted.values():
         run(PREFIX, [*download, "--pattern", name, "--dir", str(packages)])
-        publish_release.inspect_package(packages / name)
-    profile = json.loads(LAUNCHER_PROFILE.read_bytes())
-    same_profile(packages / BUILT_BY_GITHUB["macos-arm64"], profile)
-    for name in BUILT_HERE.values():
+    for name in here.values():
         shutil.copy2(built_packages(version) / name, packages / name)
+    if macos_from == "mac":
+        tool = str(shared_tool("self-update", "release_signing.py"))
+        sent = built_packages(version) / publish_release.MACOS_PACKAGE
+        run(PREFIX, [sys.executable, tool, "receive", "mac", str(sent)])
+    for name in (*MACOS.values(), *ANDROID.values()):
+        publish_release.inspect_package(packages / name)
+    same_profile(
+        packages / publish_release.MACOS_PACKAGE, json.loads(LAUNCHER_PROFILE.read_bytes())
+    )
     write_sums(packages)
     commit = output("git", "rev-list", "-n1", f"v{version}").strip()
-    run(PREFIX, sign_command(version, commit, packages))
-    added = (*BUILT_HERE.values(), "SHA256SUMS", *SIGNED_LIST)
+    run(PREFIX, sign_command(version, commit, packages, here, hosted))
+    added = (*here.values(), "SHA256SUMS", *SIGNED_LIST)
     files = tuple(packages / name for name in added)
     run(PREFIX, publish_release.upload_command(f"v{version}", files))
     # What GitHub now holds is what was signed.
@@ -295,8 +315,8 @@ def check(version: str) -> None:
     publish = ["gh", "release", "edit", f"v{version}", "--repo", REPOSITORY, "--draft=false"]
     run(PREFIX, publish)
     print(
-        f"release: v{version} is public with the Linux and Windows packages that `cut` played "
-        "and the macOS and Android packages that GitHub built"
+        f"release: v{version} is public with the Linux and Windows packages that `cut` played, "
+        f"the macOS package from {macos_from} and the Android package from github"
     )
     update_the_previous(version, folder)
 
@@ -306,13 +326,15 @@ def signing(step: str, packages: Path) -> list[str]:
     return [sys.executable, tool, step, str(packages), "--repository", REPOSITORY]
 
 
-def sign_command(version: str, commit: str, packages: Path) -> list[str]:
+def sign_command(
+    version: str, commit: str, packages: Path, here: dict[str, str], hosted: dict[str, str]
+) -> list[str]:
     """Each package is vouched for in the one way named here; the tool never tries the other."""
     command = [*signing("sign", packages), "--product", "Benefactor"]
     command += ["--version", version, "--commit", commit, "--checkout", str(ROOT)]
     command += ["--workflow", f".github/workflows/{WORKFLOW}"]
-    command += [f"{system}={name}" for system, name in BUILT_BY_GITHUB.items()]
-    for system, name in BUILT_HERE.items():
+    command += [f"{system}={name}" for system, name in hosted.items()]
+    for system, name in here.items():
         command += ["--built-here", f"{system}={name}"]
     return command
 
@@ -408,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--builder", default="", help="cut: a computer of yours, for ssh, to build on"
     )
+    parser.add_argument("--macos-from", choices=("mac", "github"), default="mac", help="for check")
     parser.add_argument("--through", default="", help="cut: what starts a heavy command there")
     options = parser.parse_args(argv)
     if VERSION_PATTERN.fullmatch(options.version) is None:
@@ -424,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
             options.through,
         )
     elif options.step == "check":
-        check(options.version)
+        check(options.version, options.macos_from)
     else:
         web(options.version, options.trailer)
     return 0

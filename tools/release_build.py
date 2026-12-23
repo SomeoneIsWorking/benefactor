@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from tools.build_wasm import EMSCRIPTEN_PATH
-from tools.publish_release import inspect_package
+from tools.publish_release import MACOS_PACKAGE, inspect_package
 from tools.release_common import ROOT, digest, ensure_disk_free, refuse, replace_directory, run
 from tools.shared_checkouts import (
     SDL3,
@@ -151,6 +151,21 @@ def make(folder: Path) -> None:
         refuse(PREFIX, f"the browser copy names the folder it was built in, {ROOT}")
 
 
+def make_macos(folder: Path, ssh_key: Path, send: str) -> None:
+    """The macOS package, from a clone of the tag on a Mac, sent with the Mac's word on it."""
+    replace_directory(folder)
+    ensure_shared_checkouts()
+    resolve_tree(TARGET_PLATFORM)
+    made = folder / MACOS_PACKAGE
+    command = [sys.executable, "-m", "tools.build_desktop", "--platform", "macos", "--release"]
+    command += ["--output", str(made)]
+    signing("build", "--tree", str(ROOT), "--output", str(made), "--", *command)
+    inspect_package(made)
+    signing("state", str(made), "--ssh-key", str(ssh_key))
+    sent = sorted(str(path) for path in folder.iterdir())
+    run(PREFIX, ["scp", "-q", *sent, send])
+
+
 def check_web(web: Path) -> None:
     missing = [name for name in WEB_NAMES if not (web / name).is_file()]
     if missing:
@@ -159,9 +174,17 @@ def check_web(web: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=make.__doc__)
+    parser = argparse.ArgumentParser(description="Build the packages of this very checkout.")
     parser.add_argument("folder", type=Path)
-    make(parser.parse_args().folder.resolve())
+    parser.add_argument("--macos-key", type=Path, help="on a Mac: the SSH key that signs its word")
+    parser.add_argument("--send", help="on a Mac: HOST:FOLDER, where `check` looks for the package")
+    options = parser.parse_args()
+    if bool(options.macos_key) != bool(options.send):
+        parser.error("a Mac needs both --macos-key and --send")
+    if options.macos_key:
+        make_macos(options.folder.resolve(), options.macos_key.expanduser(), options.send)
+    else:
+        make(options.folder.resolve())
     return 0
 
 

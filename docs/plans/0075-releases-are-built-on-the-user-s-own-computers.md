@@ -20,8 +20,10 @@ them in `.github/workflows/release.yml`, and a release waits for that, or fails 
   before that, the version's commit is taken back. `check` signs exactly these files with `--built-here`.
 - The AppImage needs no container for its glibc: target-platform's compiler builds against Ubuntu 22.04's libraries.
 - The record finds mistakes. It protects nobody from someone who controls one of these computers.
-- macOS: built on the user's Mac by its session. It has to say how that file is vouched for: the signing tool knows
-  files built on this PC and files GitHub attests, not files from another computer.
+- macOS: built on the user's Mac from a clone of the tag (`tools.release_build --macos-key`). This PC cannot reach the
+  Mac, so the Mac signs the build's record with its SSH key and sends both; `check` takes them only with a signature
+  by the one public key kept here for it (`~/.config/port-signing/mac.builder`). When the Mac is not to be had,
+  `check --macos-from github` runs the workflow for that package, and GitHub's attestation vouches for it.
 - Android: the key that signs the published app is known to exist only among the repository's GitHub secrets, which
   cannot be read back. Until the user has a copy of it, GitHub has to sign this package; another key would make
   every installed copy refuse the update.
@@ -34,5 +36,5 @@ them in `.github/workflows/release.yml`, and a release waits for that, or fails 
   Linux computer built all three. The AppImage and, under Wine, the Windows package played 12 levels and the ending; the
   browser copy reached the first level in Chrome with the disks. The files were signed with a throwaway key.
 - [ ] A release made this way.
-- [ ] macOS.
+- [ ] macOS: written and tested with made-up packages; not built on the Mac yet, and the GitHub way not run.
 - [ ] Android.

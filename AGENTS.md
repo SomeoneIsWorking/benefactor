@@ -128,8 +128,10 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   browser copy in a clone of the release's commit with the pinned shared code:
   here, or on another of the maintainer's Linux computers with `cut --builder
   HOST --through COMMAND`. Leave `build/release-packages` alone between `cut`
-  and `web`. GitHub builds only the
-  macOS and Android packages (plan 0075).
+  and `web`. After `cut`, a Mac builds its package from a fresh clone of the tag
+  with `python -m tools.release_build FOLDER --macos-key KEY --send HOST:FOLDER`
+  into this PC's `build/release-packages/VERSION`; without a Mac, `check
+  --macos-from github`. GitHub always builds the Android package (plan 0075).
 - Updates: `src/port/update.h` is what the menus see. The shared self-update module
   does the work (`src/platform/game_update.cpp`), on Android through the system's
   installer; a build for a store must leave the module out. Nothing else performs

@@ -20,22 +20,26 @@ class ReleasePublicationTests(unittest.TestCase):
     def test_publication_stages_only_asset_free_packages(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             activity = Path(name)
-            macos, android = (activity / each for each in publish_release.PACKAGE_NAMES)
+            macos = activity / publish_release.MACOS_PACKAGE
+            android = activity / publish_release.ANDROID_PACKAGE
             app = {
                 "Benefactor.app/": b"",
                 "Benefactor.app/Contents/MacOS/Benefactor": b"synthetic",
                 "recomplauncher.json": b"{}",
             }
-            fill(android, {"lib/arm64-v8a/libmain.so": b"synthetic", "resources.arsc": b"s"})
+            with self.assertRaisesRegex(SystemExit, "makes the macOS package or"):
+                publish_release.stage_assets(activity)
             fill(macos, app)
             assets = publish_release.stage_assets(activity)
-            self.assertEqual((macos, android), assets)
+            self.assertEqual((macos,), assets)
             command = publish_release.upload_command("v1.0.0", assets)
             self.assertEqual(["gh", "release", "upload", "v1.0.0"], command[:4])
             self.assertLessEqual({str(path) for path in assets}, set(command))
-            android.unlink()
-            with self.assertRaisesRegex(SystemExit, "is missing: Benefactor-arm64"):
+            fill(android, {"lib/arm64-v8a/libmain.so": b"synthetic", "resources.arsc": b"s"})
+            with self.assertRaisesRegex(SystemExit, "makes the macOS package or"):
                 publish_release.stage_assets(activity)
+            macos.unlink()
+            self.assertEqual((android,), publish_release.stage_assets(activity))
 
     def test_a_package_with_the_wrong_content_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as name:
