@@ -50,9 +50,8 @@ Left out: moving the touch buttons, which the game cannot do, and ambient darkne
 - Portrait Short, public: https://youtu.be/hEMuV12XWoU.
 - Both were unlisted until YouTube's check reported no copyrighted content. The recordings are not kept:
   `python -m tools.trailer OUT` and `OUT --cut` make them again.
-- Two earlier uploads are private. The first (MEFes_LCZ_k, mhNRfjrxn1c) had the game's own music under the trailer's.
-  The second (DybzYrOMnpo, KcEGItkvCx0) had sound effects that did not belong to its pictures: its takes were filmed
-  with `mute_music`, which also stops the level at GET READY. Takes are filmed with `audio_sfx_only` now, which leaves
-  out the music alone.
+- Two earlier uploads were replaced and deleted. The first had the game's own music under the trailer's. The second had
+  sound effects that did not belong to its pictures: its takes were filmed with `mute_music`, which also stops the level
+  at GET READY. Takes are filmed with `audio_sfx_only` now, which leaves out the music alone.
 - The README's Showcase links the trailer through its own picture, `docs/screenshots/trailer.webp`. YouTube did not take
   an uploaded thumbnail for the video.
