@@ -130,20 +130,13 @@ static int16_t s_line_xoff[HW_DISPLAY_H], s_line_scr1[HW_DISPLAY_H];
 static uint8_t s_line_bpu[HW_DISPLAY_H];
 static int16_t s_line_width[HW_DISPLAY_H];
 
-/* Title intro: the story-text scroller is implemented natively (see
- * draw_title_text) because the prior host blitter path corrupted the composited
- * text buffer ($077E60) via the A-shift carry. On the title we render the
- * starfield (PF1) from chip RAM and draw the text (PF2) cleanly ourselves. */
-static uint32_t s_cur_cop1lc = 0;
-
 /* ── Copper list walker ─────────────────────────────────────────────── */
 static void walk_copper(void) {
     uint32_t cop1lc = ((uint32_t)s_regs[RIDX_COP1LCH] << 16) | (uint32_t)s_regs[RIDX_COP1LCL];
     cop1lc &= 0xFFFFEu;
-    if (cop1lc < 0x1000u || cop1lc >= 0x80000u) {
-        cop1lc = 0x7BC8u; /* fallback: title copper list */
+    if (cop1lc < 0x1000u) {
+        cop1lc = 0x80000u; /* no list given yet: nothing to walk, the whole picture is border */
     }
-    s_cur_cop1lc = cop1lc;
 
     s_nanchors = 0;
 
