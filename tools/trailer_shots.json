@@ -1,0 +1,18 @@
+{
+  "music": "music.mov", "music_from": 70.56, "bpm": 125, "music_db": 8, "sfx_db": 10,
+  "caption": {"font": "Adwaita-Sans-Black", "text": "#ffd34a", "band": "#10142c", "accent": "#f0c23c"},
+  "shots": [
+    {"name": "wide", "src": "wide.mov", "frame": 25, "beats": 10, "paspect": 1.7778, "caption": "Widescreen and ultrawide"},
+    {"name": "touch", "src": "touch.mov", "frame": 95, "beats": 8, "paspect": 1.7778, "caption": "Touch controls", "caption_at": "top"},
+    {"name": "shadows", "src": "shadows.mov", "frame": 50, "beats": 7, "paspect": 1.25, "caption": "Drop shadows"},
+    {"name": "smooth", "src": "smooth.mov", "frame": 60, "beats": 8, "paspect": 1.7778, "caption": "Smooth motion (here 4x slower)"},
+    {"name": "rewind", "src": "rewind.mov", "frame": 118, "beats": 7, "zoom": 1.35, "cx": 0.26, "cy": 0.37, "py": 0.5, "paspect": 1.0, "caption": "Rewind a mistake"},
+    {"name": "states", "src": "states.mov", "frame": 165, "beats": 8, "paspect": 1.25, "caption": "Save states with pictures", "caption_at": "top"},
+    {"name": "jump", "src": "jump.mov", "frame": 235, "beats": 6, "zoom": 2.2, "cx": 0.52, "cy": 0.38, "pzoom": 1.8, "paspect": 1.0, "caption": "Steer jumps in the air"},
+    {"name": "camera", "src": "camera.mov", "frame": 60, "beats": 6, "paspect": 1.25, "caption": "Free camera"},
+    {"name": "select", "sfx_db": -60, "src": "select.mov", "frame": 95, "beats": 6, "zoom": 1.25, "cy": 0.5, "paspect": 1.15, "caption": "Level select"},
+    {"name": "cheats", "src": "cheats.mov", "frame": 170, "beats": 6, "zoom": 1.6, "cy": 0.5, "paspect": 1.0, "caption": "Cheats"},
+    {"name": "keys", "src": "keys.mov", "frame": 285, "beats": 6, "zoom": 1.25, "cy": 0.56, "paspect": 1.15, "caption": "Set your own keys"}
+  ],
+  "card": {"landscape": "card-landscape.mov", "portrait": "card-portrait.mov", "frame": 0, "beats": 8}
+}
