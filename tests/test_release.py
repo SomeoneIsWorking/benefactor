@@ -4,10 +4,11 @@ import hashlib
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
-from tools import release
+from tools import release, release_build
 from tools.release import draft_command, relink, sign_command, take_back, write_sums
 
 ENTRY = """release: {
@@ -59,6 +60,19 @@ class ReleaseTests(unittest.TestCase):
                 sorted(f"{hashlib.sha256(each.encode()).hexdigest()}  {each}" for each in packages),
                 sorted(lines),
             )
+
+    def test_a_package_that_names_the_builders_folder_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            package = folder / "a.zip"
+            for text, private in ((b"src/main.c", False), (bytes(Path.home()) + b"/a.c", True)):
+                with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("program", b"code\0" + text + b"\0more")
+                if private:
+                    with self.assertRaisesRegex(SystemExit, "program in a.zip names a folder"):
+                        release_build.check_anonymous(folder)
+                else:
+                    release_build.check_anonymous(folder)
 
     def test_a_failed_cut_takes_back_only_its_own_commit(self) -> None:
         with tempfile.TemporaryDirectory() as name:

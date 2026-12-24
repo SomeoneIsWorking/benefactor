@@ -57,7 +57,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/target-platform
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 1d77f23c11866e5f50351be7603f64577687a118
+          ref: f1667779552ea241cac94459e1db34b5dc8e24bf
           path: shared/target-platform
           persist-credentials: false
       - name: Check out pinned Lucent

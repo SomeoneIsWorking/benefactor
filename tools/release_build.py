@@ -12,6 +12,9 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
+import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 
 from tools.build_wasm import EMSCRIPTEN_PATH
@@ -147,8 +150,39 @@ def make(folder: Path) -> None:
         inspect_package(folder / name)
     run(PREFIX, [*module, "tools.build_wasm", *jobs, "--output", str(folder / WEB)])
     check_web(folder / WEB)
-    if str(ROOT).encode() in (folder / WEB / "benefactor.wasm").read_bytes():
-        refuse(PREFIX, f"the browser copy names the folder it was built in, {ROOT}")
+    check_anonymous(folder)
+
+
+def contents(package: Path) -> Iterator[tuple[str, bytes]]:
+    """Every file a player gets with this package, as it is once unpacked."""
+    if package.suffix == ".zip":
+        with zipfile.ZipFile(package) as archive:
+            for name in archive.namelist():
+                yield name, archive.read(name)
+        return
+    yield package.name, package.read_bytes()
+    if package.suffix != ".AppImage":
+        return
+    with tempfile.TemporaryDirectory() as unpacked:
+        package.chmod(0o755)
+        extract = [str(package), "--appimage-extract"]
+        subprocess.run(extract, cwd=unpacked, check=True, stdout=subprocess.DEVNULL)
+        for path in sorted(Path(unpacked).rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                yield path.name, path.read_bytes()
+
+
+def check_anonymous(folder: Path) -> None:
+    """Refuse packages that tell players whose computer, and which folder, they were built in."""
+    private = {str(ROOT).encode(), str(Path.home()).encode(), str(Path.home().resolve()).encode()}
+    for package in sorted(path for path in folder.rglob("*") if path.is_file()):
+        for name, content in contents(package):
+            for place in private:
+                at = content.find(place)
+                if at >= 0:
+                    shown = content[at : at + 120].split(b"\0")[0].decode(errors="replace")
+                    refuse(PREFIX, f"{name} in {package.name} names a folder here: {shown}")
+    print("release: no package names a folder of this computer")
 
 
 def make_macos(folder: Path, ssh_key: Path, send: str) -> None:
@@ -161,6 +195,7 @@ def make_macos(folder: Path, ssh_key: Path, send: str) -> None:
     command += ["--output", str(made)]
     signing("build", "--tree", str(ROOT), "--output", str(made), "--", *command)
     inspect_package(made)
+    check_anonymous(folder)
     signing("state", str(made), "--ssh-key", str(ssh_key))
     sent = sorted(str(path) for path in folder.iterdir())
     run(PREFIX, ["scp", "-q", *sent, send])
