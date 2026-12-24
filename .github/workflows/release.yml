@@ -68,7 +68,7 @@ jobs:
         with:
           repository: SomeoneIsWorking/self-update
           token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 612d268de9c24d004e188f5aeb824b388e913aaf
+          ref: 9bb7015586389d22e22152b0457f4e9090bc0af2
           path: shared/self-update
           persist-credentials: false
       - name: Check out pinned RmlUi

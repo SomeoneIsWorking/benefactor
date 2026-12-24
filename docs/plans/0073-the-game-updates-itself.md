@@ -42,4 +42,8 @@ how a copy is replaced, what is signed, and what that does not protect against. 
   runs with the channel on were touched by it.
 - [x] 0.10.1 is the first release with it on macOS and Android. The public 0.9.0 packages for Linux and Windows (Wine) replaced themselves with it from
   the release page.
+- [x] Looking for a newer version takes none of the 60 requests an hour that GitHub's API gives a whole network, as
+  long as nothing is newer (self-update 9bb7015): the signed list on the release page is read first. Three checks by
+  0.10.1's version number against the public page used none, one by 0.9.0's used one (2026-12-24). It reaches players
+  with the release after 0.10.1.
 - [ ] A Mac app and an Android app that update themselves from the release page: possible from the release after 0.10.1.
