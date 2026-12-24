@@ -123,7 +123,7 @@ def _android(name: str, variable: str, revision: str) -> SharedTree:
 
 
 ANDROID_PORT = _android(
-    "android-port", "BENEFACTOR_ANDROID_PORT_DIR", "195684c35a109bdd58029830121828bb1274908e"
+    "android-port", "BENEFACTOR_ANDROID_PORT_DIR", "a4ed10a33daf9979f26cdbfa9f44ba781d7e46b7"
 )
 ANDROID_TREES = (
     ANDROID_PORT,

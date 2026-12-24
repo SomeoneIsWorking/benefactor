@@ -71,7 +71,6 @@ def required_jdk() -> Path:
 
 def configure_native(ndk: Path, profile, definitions: list[str], jobs: int) -> Path:
     native = BUILD / "native"
-    toolchain = ndk / "build/cmake/android.toolchain.cmake"
     run(
         [
             "cmake",
@@ -81,10 +80,7 @@ def configure_native(ndk: Path, profile, definitions: list[str], jobs: int) -> P
             str(native),
             "-G",
             "Ninja",
-            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-            f"-DANDROID_ABI={ABI}",
-            f"-DANDROID_PLATFORM=android-{MIN_API}",
-            "-DANDROID_STL=c++_shared",
+            *shared_android_port_tool().toolchain_arguments(ndk, ABI, MIN_API),
             "-DCMAKE_BUILD_TYPE=Release",
             f"-DBENEFACTOR_SDL3_PREFIX={profile.prefix}",
             *definitions,

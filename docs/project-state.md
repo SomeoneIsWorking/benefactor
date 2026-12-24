@@ -321,7 +321,11 @@ Evidence: `tools.release_build --android` builds it from a clone of the release'
 pinned android-port, touch-ui and port-assets, signs it with the published app's key and refuses
 another signer (`PUBLISHED_CERT_SHA256`).
 
-Gap: device performance is not measured, and no package built this way was installed yet.
+A test copy installed on an Android 12 tablet (2026-12-25) opens the setup screen. The package holds the stripped
+library: a crash made in it resolves to functions and lines with `ndk-stack -sym build/android/native`. The
+unstripped `libmain.so` of a release stays in `build/release-source` only until the next release.
+
+Gap: device performance is not measured, and the release package itself was not installed yet.
 
 ### S030 — WASM Pages delivery
 
