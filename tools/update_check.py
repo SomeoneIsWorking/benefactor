@@ -223,6 +223,7 @@ def update_installed(system: str, program: Path, old: str, new: str, api: str) -
 def check_live(system: str, version: str, package: Path, old: str) -> None:
     replace_directory(FOLDER / system)
     program = install(system, package, FOLDER / system / "Spiele ż")
+    run(PREFIX, [sys.executable, str(shared_tool("self-update", "github_limit.py"))])
     update_installed(system, program, old, version, "")
 
 
