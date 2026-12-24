@@ -26,7 +26,6 @@ from tools.release_common import (
 
 MACOS_PACKAGE = "Benefactor-macos-arm64.zip"
 ANDROID_PACKAGE = "Benefactor-arm64-v8a-release.apk"
-"""A tag's run makes the Android one; a run for macOS alone makes the other."""
 FORBIDDEN_FILENAMES = {
     "disk.1",
     "disk.2",
@@ -85,10 +84,8 @@ def stage_assets(root: Path) -> tuple[Path, ...]:
         raise SystemExit(f"release: downloaded artifacts are missing: {root}")
     ensure_disk_free(root, "release")
     packages = tuple(sorted(root.iterdir()))
-    if [path.name for path in packages] not in ([MACOS_PACKAGE], [ANDROID_PACKAGE]):
-        raise SystemExit(
-            f"release: a run makes the macOS package or the Android one, not {packages}"
-        )
+    if [path.name for path in packages] != [MACOS_PACKAGE]:
+        raise SystemExit(f"release: the workflow makes the macOS package alone, not {packages}")
     for path in packages:
         inspect_package(path)
     return packages

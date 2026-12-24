@@ -8,6 +8,7 @@ builders of the packages it signs and records what they made.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shlex
 import subprocess
@@ -18,9 +19,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from tools.build_wasm import EMSCRIPTEN_PATH
-from tools.publish_release import MACOS_PACKAGE, inspect_package
+from tools.publish_release import ANDROID_PACKAGE, MACOS_PACKAGE, inspect_package
 from tools.release_common import ROOT, digest, ensure_disk_free, refuse, replace_directory, run
 from tools.shared_checkouts import (
+    ANDROID_TREES,
     SDL3,
     TARGET_PLATFORM,
     ensure_shared_checkouts,
@@ -40,6 +42,9 @@ PACKAGES = {
     APPIMAGE: ["tools.build_appimage"],
     WINDOWS_PACKAGE: ["tools.build_desktop", "--platform", "windows"],
 }
+ANDROID_KEY = Path("~/.config/port-signing/android/benefactor.json").expanduser()
+"""The key of the published app and its passwords, as build_android's variables name them. It is on
+no other computer of the maintainer's, so the Android package is always built where `cut` runs."""
 WEB = "web"
 WEB_NAMES = (
     "index.html",
@@ -96,6 +101,18 @@ def clone_script(commit: str, origin: str, received: str, source: str) -> str:
     )
 
 
+def clone_here(commit: str) -> None:
+    SOURCE.parent.mkdir(parents=True, exist_ok=True)
+    origin = output(["git", "remote", "get-url", "origin"])
+    run(PREFIX, ["sh", "-c", clone_script(commit, origin, str(ROOT), str(SOURCE))])
+
+
+def make_here(folder: Path, *options: str) -> None:
+    path = {"PATH": f"{EMSCRIPTEN_PATH}:{os.environ['PATH']}"}
+    command = " ".join((make_command(str(folder)), *options))
+    run(PREFIX, ["sh", "-c", command], cwd=SOURCE, environment=os.environ | path)
+
+
 def make_command(folder: str) -> str:
     made = shlex.quote(folder)
     return f"env PYTHONUNBUFFERED=1 uv run --frozen python -m tools.release_build {made}"
@@ -107,18 +124,16 @@ def build(commit: str, folder: Path, builder: str = "", through: str = "") -> No
     `builder` is another of the maintainer's computers, as ssh knows it; `through` is what starts a
     heavy command there."""
     replace_directory(folder)
+    clone_here(commit)
+    if builder:
+        build_there(commit, folder, builder, through)
+    else:
+        make_here(folder)
+    make_here(folder, "--android")
+
+
+def build_there(commit: str, folder: Path, builder: str, through: str) -> None:
     origin = output(["git", "remote", "get-url", "origin"])
-    if not builder:
-        SOURCE.parent.mkdir(parents=True, exist_ok=True)
-        run(PREFIX, ["sh", "-c", clone_script(commit, origin, str(ROOT), str(SOURCE))])
-        path = {"PATH": f"{EMSCRIPTEN_PATH}:{os.environ['PATH']}"}
-        run(
-            PREFIX,
-            ["sh", "-c", make_command(str(folder))],
-            cwd=SOURCE,
-            environment=os.environ | path,
-        )
-        return
     there = ["ssh", "-o", "BatchMode=yes", "--", builder]
     received, source, made = f"{THERE}/received.git", f"{THERE}/source/benefactor", f"{THERE}/made"
     run(PREFIX, [*there, f"git init --quiet --bare {received}"])
@@ -153,9 +168,28 @@ def make(folder: Path) -> None:
     check_anonymous(folder)
 
 
+def make_android(folder: Path) -> None:
+    """The Android package, signed with the published app's key; the others stay in `folder`."""
+    if not ANDROID_KEY.is_file() or ANDROID_KEY.stat().st_mode & 0o077:
+        refuse(PREFIX, f"{ANDROID_KEY} is missing, or others can read it")
+    ensure_shared_checkouts()
+    for tree in ANDROID_TREES:
+        resolve_tree(tree)
+    os.environ.pop("BENEFACTOR_ANDROID_EPHEMERAL_SIGNING", None)
+    os.environ.update(json.loads(ANDROID_KEY.read_text(encoding="utf-8")))
+    made = folder / ANDROID_PACKAGE
+    command = [sys.executable, "-m", "tools.build_android", "--release", "--jobs", "3"]
+    signing(
+        *("build", "--tree", str(ROOT), "--output", str(made)),
+        *("--", *command, "--output", str(made)),
+    )
+    inspect_package(made)
+    check_anonymous(folder)
+
+
 def contents(package: Path) -> Iterator[tuple[str, bytes]]:
     """Every file a player gets with this package, as it is once unpacked."""
-    if package.suffix == ".zip":
+    if package.suffix in (".zip", ".apk"):
         with zipfile.ZipFile(package) as archive:
             for name in archive.namelist():
                 yield name, archive.read(name)
@@ -211,6 +245,7 @@ def check_web(web: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build the packages of this very checkout.")
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--android", action="store_true", help="only the Android package")
     parser.add_argument("--macos-key", type=Path, help="on a Mac: the SSH key that signs its word")
     parser.add_argument("--send", help="on a Mac: HOST:FOLDER, where `check` looks for the package")
     options = parser.parse_args()
@@ -218,6 +253,8 @@ def main() -> int:
         parser.error("a Mac needs both --macos-key and --send")
     if options.macos_key:
         make_macos(options.folder.resolve(), options.macos_key.expanduser(), options.send)
+    elif options.android:
+        make_android(options.folder.resolve())
     else:
         make(options.folder.resolve())
     return 0

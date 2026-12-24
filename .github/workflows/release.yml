@@ -1,22 +1,10 @@
-# Linux, Windows, macOS and the browser copy are built on the maintainer's own computers
-# (tools/release_build.py). A tag builds Android here; macOS is built here only when
-# `tools.release check --macos-from github` asks for it, because the Mac cannot be had.
-# The revisions of the shared code named here are the ones that every build uses.
-name: Release artifacts
+# Releases are built on the maintainer's own computers (tools/release_build.py). This builds the
+# macOS app alone, when `tools.release check --macos-from github` asks for it on a tag because the
+# Mac cannot be had. The revisions of the shared code named here are the ones every build uses.
+name: macOS package
 
 on:
-  push:
-    tags: ["v*.*.*"]
   workflow_dispatch:
-    inputs:
-      verify_release_signing:
-        description: Verify the published Android signer without creating a GitHub Release
-        type: boolean
-        default: false
-      macos:
-        description: Build the macOS app alone, and add it to the draft when run on a tag
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -30,7 +18,6 @@ env:
 jobs:
   macos:
     name: macOS app
-    if: inputs.macos
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -108,121 +95,10 @@ jobs:
           path: build/release/Benefactor-macos-arm64.zip
           if-no-files-found: error
 
-  android:
-    name: Android arm64-v8a APK
-    if: ${{ !inputs.macos }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      BENEFACTOR_AMIGAPORT_DIR: ${{ github.workspace }}/shared/amigaport
-      BENEFACTOR_ANDROID_PORT_DIR: ${{ github.workspace }}/shared/android-port
-      BENEFACTOR_ANDROID_EPHEMERAL_SIGNING: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.verify_release_signing) && '0' || '1' }}
-      BENEFACTOR_ANDROID_KEYSTORE_B64: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.verify_release_signing) && secrets.BENEFACTOR_ANDROID_KEYSTORE_B64 || '' }}
-      BENEFACTOR_ANDROID_KEY_ALIAS: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.verify_release_signing) && secrets.BENEFACTOR_ANDROID_KEY_ALIAS || '' }}
-      BENEFACTOR_ANDROID_STORE_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.verify_release_signing) && secrets.BENEFACTOR_ANDROID_STORE_PASSWORD || '' }}
-      BENEFACTOR_ANDROID_KEY_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.verify_release_signing) && secrets.BENEFACTOR_ANDROID_KEY_PASSWORD || '' }}
-    steps:
-      - name: Check out full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Fetch the game's symbol map and the tool that reads it
-        run: git submodule update --init vendor/benefactor-decomp vendor/symbol-constants
-      - name: Check out pinned shared runtime
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/amigaport
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: a5cda8f2560da2cde7ce839eed39ca336591b9ca
-          path: shared/amigaport
-          submodules: recursive
-          persist-credentials: false
-      - name: Check out pinned Android build owner
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/android-port
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 195684c35a109bdd58029830121828bb1274908e
-          path: shared/android-port
-          persist-credentials: false
-      - name: Check out pinned Lucent
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/lucent
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: fb9066ce3d151653c7a25379f2f4ae5ba1eff403
-          path: dependencies/lucent
-          persist-credentials: false
-      - name: Check out pinned shared touch controls
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/touch-ui
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 7fde6fb0124b9a9d79d862523d37a8c9ad29f905
-          path: shared/touch-ui
-          persist-credentials: false
-      - name: Check out pinned shared port art
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/port-assets
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: 140c856630c4717b0f668717128526d9c7e6c426
-          path: shared/port-assets
-          persist-credentials: false
-      - name: Check out the pinned updater
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/self-update
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ff0dff1c8a5920cf9ae5394b9ba8f21d51a2a258
-          path: shared/self-update
-          persist-credentials: false
-      - name: Check out pinned shared setup screen
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: SomeoneIsWorking/setup-ui
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ec189df25a079e5887d2da45d7d7edf4889d8252
-          path: shared/setup-ui
-          persist-credentials: false
-      - name: Check out pinned RmlUi
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: mikke89/RmlUi
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
-          ref: ba95ffe8bfb6370efb2cdcca927eaad4710c5413
-          path: dependencies/RmlUi
-          persist-credentials: false
-      - name: Set up Python and uv
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-      - name: Set up JDK 26
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "26"
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version: "0.10.12"
-      - name: Install the pinned Android NDK
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"'
-      - name: Build Android APK
-        run: uv run --frozen python -m tools.build_android --release
-      - name: Upload Android APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Benefactor-android-arm64-v8a
-          path: build/android/Benefactor-arm64-v8a-release.apk
-          if-no-files-found: error
-
   publish:
     name: Add the packages to the draft release
-    if: >-
-      ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v')
-      && (github.event_name == 'push' || inputs.macos) }}
-    needs: [macos, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -241,11 +117,11 @@ jobs:
           pattern: Benefactor-*
           merge-multiple: true
           path: build/release/downloaded
-      # tools.release check signs them only when GitHub says they were built here, from the tag.
+      # tools.release check signs it only when GitHub says it was built here, from the tag.
       - name: Attest that this run built the packages
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: build/release/downloaded/Benefactor-*
+          subject-path: build/release/downloaded/Benefactor-macos-arm64.zip
       - name: Set up locked Python tooling
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:

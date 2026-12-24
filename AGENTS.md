@@ -131,7 +131,10 @@ Derivation: `docs/issues/0007-interpreter-boundaries-and-beam-time.md` and
   and `web`. After `cut`, a Mac builds its package from a fresh clone of the tag
   with `python -m tools.release_build FOLDER --macos-key KEY --send HOST:FOLDER`
   into this PC's `build/release-packages/VERSION`; without a Mac, `check
-  --macos-from github`. GitHub always builds the Android package (plan 0075).
+  --macos-from github`, which is all that GitHub ever builds. The Android package
+  is built where `cut` runs, because the published app's key is only there:
+  `~/.config/port-signing/android/benefactor.json`. Never print it, copy it or
+  put it in a repository; another key could not update players' copies.
 - Updates: `src/port/update.h` is what the menus see. The shared self-update module
   does the work (`src/platform/game_update.cpp`), on Android through the system's
   installer; a build for a store must leave the module out. Nothing else performs
@@ -176,7 +179,7 @@ that stops occurring fails too. The scan skips every path where
 Shared trees: `tools/shared_checkouts.py` reads the revisions
 `.github/workflows/release.yml` pins and gives CMake paths for amigaport,
 lucent, setup-ui, self-update and RmlUi (and Freetype when the host has no font engine);
-`--packages` adds target-platform and SDL3, whose revision it names itself. An
+`--packages` adds target-platform and SDL3, whose revision it names itself. The Android build's three own trees are pinned there too. An
 existing checkout is used; a clean one behind the pin is fast-forwarded; one
 carrying its own work is used untouched and reported; a missing one is checked
 out at the pin under `shared/` or `dependencies/`. `BENEFACTOR_*_DIR` and

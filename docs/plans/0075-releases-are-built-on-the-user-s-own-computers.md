@@ -24,14 +24,16 @@ them in `.github/workflows/release.yml`, and a release waits for that, or fails 
   Mac, so the Mac signs the build's record with its SSH key and sends both; `check` takes them only with a signature
   by the one public key kept here for it (`~/.config/port-signing/mac.builder`). When the Mac is not to be had,
   `check --macos-from github` runs the workflow for that package, and GitHub's attestation vouches for it.
-- Android: the key that signs the published app is known to exist only among the repository's GitHub secrets, which
-  cannot be read back. Until the user has a copy of it, GitHub has to sign this package; another key would make
-  every installed copy refuse the update.
+- Android: built and signed where `cut` runs. The key of the published app was only among the repository's GitHub
+  secrets until 2026-12-24, when the user agreed to have it copied to this PC: a one-time job encrypted it to a key made
+  here, and its run, file and branch were deleted. Its certificate is the published app's. It lies outside every
+  repository, readable by the user's account alone.
+- A tag starts nothing on GitHub. The workflow stays for a macOS package without the Mac, and as the list of pins.
 
 ## Progress
 
-- [x] `cut` builds the Android package as it is released, so that a fault Android's own checks find stops it before
-  the tag. Version 0.10.0 was tagged and never published because of one.
+- [x] The Android package is built as it is released before the tag, so that a fault Android's own checks find stops the
+  release. Version 0.10.0 was tagged and never published because of one.
 - [x] Linux, Windows and the browser copy are built this way; the workflow no longer makes them. On 2026-12-24 a second
   Linux computer built all three. The AppImage and, under Wine, the Windows package played 12 levels and the ending; the
   browser copy reached the first level in Chrome with the disks. The files were signed with a throwaway key.
@@ -39,4 +41,5 @@ them in `.github/workflows/release.yml`, and a release waits for that, or fails 
 - [ ] macOS: the Mac built and checked the package from `e14c450` on 2026-12-24, but could not sign its record: the
   Mac's login key has a passphrase. A key of its own for build records is suggested and waits for the user's answer.
   Until then `check --macos-from github` makes the package; that way has not been run.
-- [ ] Android.
+- [x] Android: built here on 2026-12-24 with the copied key. The package has the published app's signer and the same files
+  as 0.10.1's; it was not installed on a phone.

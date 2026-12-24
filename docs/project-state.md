@@ -58,7 +58,7 @@ the reporter's entry route, but the general sweep does not need it.
 | S026 | The release tool builds an asset-free Windows package from the native/interpreter product | verified | The package is cross-built with llvm-mingw and plays under Wine before a release is tagged (issue 0062; the releases from v0.5.1 to v0.7.1 closed at start). Not run on Windows itself | G004 |
 | S027 | macOS CI produces an Apple Silicon `.app` from the native/interpreter product | verified | Hosted release run `34704766306`, macOS job `103582713792`, built and uploaded the CMake bundle with current pinned shared runtime, SDL3, and Lucent inputs. | G004 |
 | S028 | The release tool builds an asset-free x86-64 AppImage | verified | Plan 0075: built from a clean clone on one of the maintainer's computers; that file played 12 levels and the ending (2026-12-24) | G003, G004 |
-| S029 | Android CI produces a signed arm64-v8a release APK | partial | Hosted release run `34704766306`, Android job `103582713838`, assembled an arm64-v8a APK with a CI-only ephemeral key. Manual signing-verification run `34694150527` passed Android job `103554610317` using the existing persistent release secrets and checking against the v0.1.0 public signer fingerprint; a hosted tagged build, device performance, and gameplay evidence remain open. | G003, G004 |
+| S029 | The release tool builds an arm64-v8a APK signed with the published app's key | partial | Plan 0075: built on the maintainer's computer (2026-12-24), same signer and files as the published 0.10.1; not installed yet, and device performance is not measured | G003, G004 |
 | S030 | WASM builds and deploys the same product boundary to GitHub Pages | verified | Release `v0.5.5` (run `51060477282`): the live route serves that package byte for byte; imported the disk ZIP and played into the title crawl in Chrome. Later play in the browser is not qualified | G004 |
 | S031 | Desktop and browser first-run setup browse for and validate the three player disks | partial | S004, S026-S030; ordinary ADFs of the CLS version, `.ipf`, extended `.adf` and `.lha` are taken too (plans 0063, 0065; the published v0.8.0 AppImage started from a ZIP of ADFs); desktop and browser now render the same in-app setup screen over the same staged-set resolver, and a headless-Chrome run imported a `benefactor-disks.zip` through the screen, published an identity-checked set, and booted the game. On macOS the chooser froze the screen until the bundle got an identifier and the picker was called outside the flow's lock; the user chose a set through it and the game booted (issue 0034, 2026-12-15). No desktop run has exercised the ZIP path end to end, and no browser run has exercised a multi-file selection (the browser chooser is one document picker whose multi-file result the bridge already covers by test) | G004 |
 | S032 | A version tag publishes one GitHub Release with all four native packages | verified | S026-S031; `v0.8.0` (run `51171904145`, 2026-12-23): four packages match `SHA256SUMS`, the AppImage and, under Wine, the Windows package play 12 levels and the ending. The published Mac ZIP of `v0.8.2` plays level 5 on a Mac without Homebrew (issue 0068) | G004 |
@@ -317,17 +317,11 @@ before tagging.
 
 ### S029 — Android release APK
 
-The workflow provisions pinned `amigaport`, `android-port`, and Lucent checkouts,
-builds the shared SDL3 and Android application-framework prefix from the title's
-profile, then invokes the Android builder for arm64-v8a and inspects the APK.
-Hosted run `34691039895` passed job `103546198330` using an explicit CI-only
-ephemeral test key. Existing GitHub signing secrets now feed version-tag builds;
-the shared `apksigner` verifier passed on the published v0.1.0 APK and returned
-its public certificate SHA-256 fingerprint, which the title builder checks for
-future non-ephemeral release APKs.
+Evidence: `tools.release_build --android` builds it from a clone of the release's commit with the
+pinned android-port, touch-ui and port-assets, signs it with the published app's key and refuses
+another signer (`PUBLISHED_CERT_SHA256`).
 
-Gap: the new tag-signing path still needs a hosted run with the existing key;
-Android device performance and gameplay evidence are not yet available.
+Gap: device performance is not measured, and no package built this way was installed yet.
 
 ### S030 — WASM Pages delivery
 

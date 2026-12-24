@@ -13,7 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tools.paths import BESIDE
 from tools.product_version import read_version, version_code
 from tools.release_common import (
     add_package_options,
@@ -21,7 +20,7 @@ from tools.release_common import (
     refuse,
     require_runtime,
 )
-from tools.shared_checkouts import shared_tree
+from tools.shared_checkouts import ANDROID_PORT, ANDROID_TREES, resolve_tree, shared_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,26 +53,14 @@ def android_ndk(sdk: Path) -> Path:
 
 
 def shared_android_port_tool():
-    configured = os.environ.get("BENEFACTOR_ANDROID_PORT_DIR")
-    candidates = (
-        [Path(configured).expanduser()] if configured else [BESIDE / "shared" / "android-port"]
-    )
-    for candidate in candidates:
-        tool = candidate.resolve() / "tools" / "android_port.py"
-        if not tool.is_file():
-            continue
-        specification = importlib.util.spec_from_file_location("benefactor_android_port", tool)
-        if specification is None or specification.loader is None:
-            break
-        module = importlib.util.module_from_spec(specification)
-        sys.modules[specification.name] = module
-        specification.loader.exec_module(module)
-        return module
-    refuse(
-        "android",
-        "cannot find shared Android packaging tool; tried: "
-        + ", ".join(str(path) for path in candidates),
-    )
+    tool = resolve_tree(ANDROID_PORT) / "tools/android_port.py"
+    specification = importlib.util.spec_from_file_location("benefactor_android_port", tool)
+    if not tool.is_file() or specification is None or specification.loader is None:
+        refuse("android", f"cannot find shared Android packaging tool {tool}")
+    module = importlib.util.module_from_spec(specification)
+    sys.modules[specification.name] = module
+    specification.loader.exec_module(module)
+    return module
 
 
 def required_jdk() -> Path:
@@ -163,8 +150,9 @@ def prepare_signing_environment(environment: dict[str, str], jdk: Path) -> Path 
             refuse("android", "BENEFACTOR_ANDROID_KEYSTORE_B64 decoded to an empty keystore")
         keystore = BUILD / "release.keystore"
         keystore.parent.mkdir(parents=True, exist_ok=True)
+        keystore.unlink(missing_ok=True)
+        keystore.touch(mode=0o600)
         keystore.write_bytes(decoded)
-        keystore.chmod(0o600)
         environment["BENEFACTOR_ANDROID_KEYSTORE"] = str(keystore)
         return keystore
     configured = [environment.get(name) for name in signing_names]
@@ -261,6 +249,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     shared = require_runtime("android")
+    for tree in ANDROID_TREES:
+        resolve_tree(tree)
     sdk = android_sdk()
     ndk = android_ndk(sdk)
     jdk = required_jdk()

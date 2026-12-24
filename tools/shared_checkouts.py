@@ -111,6 +111,28 @@ SDL3 = SharedTree(
 """Compiled into the browser copy alone; target-platform brings it to the others."""
 
 
+def _android(name: str, variable: str, revision: str) -> SharedTree:
+    return SharedTree(
+        name=name,
+        repository=f"SomeoneIsWorking/{name}",
+        variable=variable,
+        candidates=(BESIDE / "shared" / name, ROOT / "shared" / name),
+        provision=ROOT / "shared" / name,
+        revision=revision,
+    )
+
+
+ANDROID_PORT = _android(
+    "android-port", "BENEFACTOR_ANDROID_PORT_DIR", "195684c35a109bdd58029830121828bb1274908e"
+)
+ANDROID_TREES = (
+    ANDROID_PORT,
+    _android("touch-ui", "BENEFACTOR_TOUCH_UI_DIR", "7fde6fb0124b9a9d79d862523d37a8c9ad29f905"),
+    _android("port-assets", "PORT_ASSETS_DIR", "140c856630c4717b0f668717128526d9c7e6c426"),
+)
+"""What the Android package takes besides the others."""
+
+
 def shared_tree(name: str) -> Path:
     """The checkout of this shared tree, fetched when missing."""
     return resolve_tree(next(tree for tree in TREES if tree.name == name))
@@ -355,7 +377,7 @@ def vendored_subtrees() -> tuple[Path, ...]:
     paths the resolver may fill and nothing else.
     """
     inside = []
-    for tree in (*TREES, FREETYPE, TARGET_PLATFORM, SDL3):
+    for tree in (*TREES, FREETYPE, TARGET_PLATFORM, SDL3, *ANDROID_TREES):
         for path in (*tree.candidates, tree.provision):
             if path.is_relative_to(ROOT) and path != ROOT and path not in inside:
                 inside.append(path)

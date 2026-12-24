@@ -6,15 +6,14 @@
 
 `cut` is the only way a tag is made, so no release exists that skipped the checks.
 It builds the AppImage, the Windows package and the browser copy, here or on the computer
---builder names, and plays the two packages here before anything is tagged; those same files
-are the ones released.
-The release is a draft, made here with its notes before the tag is pushed. The workflow adds
-the Android package. A Mac builds its own from the tag and sends it to build/release-packages
-(release_build.py --macos-key); `--macos-from github` has the workflow do it when there is no
-Mac. `check` adds what was built here, signs all four for the updater and publishes the
-release. It is made and published from here because GitHub mails every
-watcher about a release its workflow account makes, and because the signing key is on no
-other computer.
+--builder names, and the Android package here, where its key is. It plays the first two before
+anything is tagged; those same files are the ones released.
+The release is a draft, made here with its notes before the tag is pushed. A Mac builds its
+package from the tag and sends it to build/release-packages (release_build.py --macos-key);
+`--macos-from github` has the workflow do it when there is no Mac. `check` signs all four for
+the updater, adds them to the draft and publishes it. It is made and published from here because
+GitHub mails every watcher about a release its workflow account makes, and because the signing
+key is on no other computer.
 The Windows package runs under Wine; nothing here runs on Windows itself, and nothing runs
 the macOS or Android package.
 """
@@ -57,9 +56,12 @@ PREFIX = "release"
 WORKFLOW = "release.yml"
 PAGES = ROOT.parent / "pages"
 LIVE = "https://someoneisworking.github.io/benefactor/"
-BUILT_HERE = {"linux-x86_64": APPIMAGE, "windows-x86_64": WINDOWS_PACKAGE}
+BUILT_HERE = {
+    "linux-x86_64": APPIMAGE,
+    "windows-x86_64": WINDOWS_PACKAGE,
+    "android-arm64": publish_release.ANDROID_PACKAGE,
+}
 MACOS = {"macos-arm64": publish_release.MACOS_PACKAGE}
-ANDROID = {"android-arm64": publish_release.ANDROID_PACKAGE}
 SIGNED_LIST = ("self-update.json", "self-update.json.minisig")
 """What the updater trusts: the packages' sums, signed with a key that is only on this computer."""
 
@@ -152,15 +154,6 @@ def draft_command(version: str, notes: Path) -> list[str]:
     return [*command, "--title", f"Benefactor v{version}", "--notes-file", str(notes)]
 
 
-def build_android() -> None:
-    """The package as players get it, but for its key: a test build skips Android's own checks."""
-    command = [sys.executable, "-m", "tools.build_android", "--release", "--jobs", "3"]
-    print("release:", " ".join(command[1:]), flush=True)
-    environment = os.environ | {"BENEFACTOR_ANDROID_EPHEMERAL_SIGNING": "1"}
-    if subprocess.run(command, cwd=ROOT, env=environment, check=False).returncode != 0:
-        refuse(PREFIX, "the Android package does not build")
-
-
 def cut(version: str, notes: Path, trailer: str, builder: str, through: str) -> None:
     if not notes.is_file() or not notes.read_text(encoding="utf-8").strip():
         refuse(PREFIX, f"{notes} holds no release notes")
@@ -186,7 +179,6 @@ def cut(version: str, notes: Path, trailer: str, builder: str, through: str) -> 
     require_pinned_revisions()
     run(PREFIX, ["cmake", "--build", "build/run", "-j3"])
     run(PREFIX, [sys.executable, "-m", "tools.verify"])
-    build_android()
 
     VERSION_FILE.write_text(version + "\n", encoding="utf-8")
     message = ["-m", f"chore(release): {version}"] + (["-m", trailer] if trailer else [])
@@ -202,7 +194,6 @@ def cut(version: str, notes: Path, trailer: str, builder: str, through: str) -> 
     except BaseException:
         take_back(commit)
         raise
-    # The workflow the tag starts fails without the draft.
     run(PREFIX, draft_command(version, notes.resolve()))
     run(PREFIX, ["git", "tag", f"v{version}", commit])
     run(PREFIX, ["git", "push", "--quiet", "origin", f"v{version}"])
@@ -216,13 +207,13 @@ def take_back(commit: str) -> None:
     run(PREFIX, ["git", "reset", "--quiet", "--keep", f"{commit}~1"])
 
 
-def finished_run(version: str, event: str) -> None:
-    """Wait until the tag's newest workflow run of this kind has ended well."""
+def finished_run(version: str) -> None:
+    """Wait until the newest workflow run on the tag has ended well."""
     while True:
         listed = json.loads(
             output(
                 *("gh", "run", "list", "--repo", REPOSITORY, "--workflow", WORKFLOW),
-                *("--branch", f"v{version}", "--event", event, "--limit", "1"),
+                *("--branch", f"v{version}", "--limit", "1"),
                 *("--json", "databaseId,status,conclusion"),
             )
         )
@@ -234,7 +225,7 @@ def finished_run(version: str, event: str) -> None:
 
 
 def write_sums(folder: Path) -> None:
-    names = sorted((BUILT_HERE | MACOS | ANDROID).values())
+    names = sorted((BUILT_HERE | MACOS).values())
     lines = [f"{digest((folder / name).read_bytes())}  {name}\n" for name in names]
     (folder / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
 
@@ -270,21 +261,20 @@ def check_launcher(program: Path, profile: dict, folder: Path) -> None:
 def macos_by_github(version: str) -> None:
     """Have the workflow build the macOS package from the tag, and wait for it."""
     asked = ["gh", "workflow", "run", WORKFLOW, "--repo", REPOSITORY, "--ref", f"v{version}"]
-    run(PREFIX, [*asked, "--field", "macos=true"])
+    run(PREFIX, asked)
     time.sleep(20)  # until GitHub lists the new run
-    finished_run(version, "workflow_dispatch")
+    finished_run(version)
 
 
 def check(version: str, macos_from: str) -> None:
     if is_draft_release(f"v{version}") is not True:
         refuse(PREFIX, f"GitHub has no draft of v{version} to finish")
-    here, hosted = BUILT_HERE | MACOS, ANDROID
+    here, hosted = BUILT_HERE | MACOS, {}
     if macos_from == "github":
-        here, hosted = BUILT_HERE, ANDROID | MACOS
+        here, hosted = BUILT_HERE, MACOS
         macos_by_github(version)
     elif not (built_packages(version) / publish_release.MACOS_PACKAGE).is_file():
         refuse(PREFIX, "the Mac has not sent its package; or use --macos-from github")
-    finished_run(version, "push")
     # Only the newest release's packages are kept here; GitHub has the others.
     replace_directory(ROOT / "build/release-check")
     folder = ROOT / "build/release-check" / version
@@ -299,8 +289,7 @@ def check(version: str, macos_from: str) -> None:
         tool = str(shared_tool("self-update", "release_signing.py"))
         sent = built_packages(version) / publish_release.MACOS_PACKAGE
         run(PREFIX, [sys.executable, tool, "receive", "mac", str(sent)])
-    for name in (*MACOS.values(), *ANDROID.values()):
-        publish_release.inspect_package(packages / name)
+    publish_release.inspect_package(packages / publish_release.MACOS_PACKAGE)
     same_profile(
         packages / publish_release.MACOS_PACKAGE, json.loads(LAUNCHER_PROFILE.read_bytes())
     )
@@ -316,7 +305,7 @@ def check(version: str, macos_from: str) -> None:
     run(PREFIX, publish)
     print(
         f"release: v{version} is public with the Linux and Windows packages that `cut` played, "
-        f"the macOS package from {macos_from} and the Android package from github"
+        f"the macOS package from {macos_from} and the Android package"
     )
     update_the_previous(version, folder)
 

@@ -27,7 +27,7 @@ class ReleasePublicationTests(unittest.TestCase):
                 "Benefactor.app/Contents/MacOS/Benefactor": b"synthetic",
                 "recomplauncher.json": b"{}",
             }
-            with self.assertRaisesRegex(SystemExit, "makes the macOS package or"):
+            with self.assertRaisesRegex(SystemExit, "makes the macOS package alone"):
                 publish_release.stage_assets(activity)
             fill(macos, app)
             assets = publish_release.stage_assets(activity)
@@ -36,10 +36,8 @@ class ReleasePublicationTests(unittest.TestCase):
             self.assertEqual(["gh", "release", "upload", "v1.0.0"], command[:4])
             self.assertLessEqual({str(path) for path in assets}, set(command))
             fill(android, {"lib/arm64-v8a/libmain.so": b"synthetic", "resources.arsc": b"s"})
-            with self.assertRaisesRegex(SystemExit, "makes the macOS package or"):
+            with self.assertRaisesRegex(SystemExit, "makes the macOS package alone"):
                 publish_release.stage_assets(activity)
-            macos.unlink()
-            self.assertEqual((android,), publish_release.stage_assets(activity))
 
     def test_a_package_with_the_wrong_content_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as name:
